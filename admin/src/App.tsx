@@ -566,7 +566,7 @@ export default function App() {
                     className="attention-item"
                     onClick={() => navigate("projects")}
                   >
-                    <span className="attention-icon sage">
+                    <span className="attention-icon sand">
                       <FolderKanban size={19} />
                     </span>
                     <span>
@@ -1746,7 +1746,7 @@ function ProjectPage({
             </div>
             {d.intakes.slice(0, 2).map((i) => (
               <div className="recent-intake" key={i.id}>
-                <span className="attention-icon sage">
+                <span className="attention-icon sand">
                   <FileText size={18} />
                 </span>
                 <div>

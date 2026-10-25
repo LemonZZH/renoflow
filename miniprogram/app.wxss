@@ -1,6 +1,6 @@
 page {
-  background: #f6f6f3;
-  color: #272b25;
+  background: #f7f6f2;
+  color: #282623;
   font-family: -apple-system, "PingFang SC", sans-serif;
   font-size: 28rpx;
   line-height: 1.65;
@@ -10,6 +10,8 @@ input,
 textarea,
 button {
   box-sizing: border-box;
+
+  border: 1rpx solid #dfd4c6;
 }
 .page {
   padding: 36rpx 32rpx 64rpx;
@@ -18,15 +20,15 @@ button {
   font-size: 37rpx;
   font-weight: 750;
   letter-spacing: -1rpx;
-  color: #293225;
+  color: #302c27;
 }
 .brand-dot {
-  color: #e46340;
+  color: #ba4b31;
 }
 .eyebrow {
   font-size: 18rpx;
   letter-spacing: 2rpx;
-  color: #8d9686;
+  color: #938e89;
   margin: 20rpx 0 14rpx;
 }
 .heading {
@@ -37,13 +39,13 @@ button {
   letter-spacing: -1rpx;
 }
 .sub {
-  color: #858d7f;
+  color: #8b8681;
   font-size: 25rpx;
   margin-bottom: 30rpx;
 }
 .card {
   background: #fff;
-  border: 1rpx solid #e6e8df;
+  border: 1rpx solid #e7e4e0;
   border-radius: 25rpx;
   padding: 30rpx;
   margin-bottom: 26rpx;
@@ -52,7 +54,7 @@ button {
   font-size: 30rpx;
   font-weight: 650;
   margin-bottom: 18rpx;
-  color: #343e2e;
+  color: #40372e;
 }
 .row {
   display: flex;
@@ -65,12 +67,12 @@ button {
   font-size: 20rpx;
   padding: 6rpx 14rpx;
   border-radius: 8rpx;
-  background: #edf2e7;
-  color: #6d805c;
+  background: #f7ede2;
+  color: #96683e;
   white-space: nowrap;
 }
 .muted {
-  color: #818b76;
+  color: #716b62;
   font-size: 22rpx;
 }
 .body {
@@ -78,6 +80,8 @@ button {
   line-height: 1.9;
   white-space: pre-wrap;
   word-break: break-all;
+
+  color: #575047;
 }
 .primary,
 .secondary,
@@ -89,9 +93,15 @@ button {
   margin: 24rpx 0 0;
   line-height: 2.3;
   min-height: 88rpx;
+
+  background: #302c27;
+
+  color: #8c6044;
+
+  border: 1rpx solid #dfd1bf;
 }
 .primary {
-  background: #e76a47;
+  background: #ba4b31;
   color: white;
 }
 .primary text {
@@ -99,11 +109,11 @@ button {
 }
 .secondary {
   background: #fff;
-  color: #647455;
-  border: 1rpx solid #dce3d3;
+  color: #8c6044;
+  border: 1rpx solid #dfd1bf;
 }
 .dark-button {
-  background: #34442e;
+  background: #302c27;
   color: #fff;
   display: flex;
   align-items: center;
@@ -120,29 +130,33 @@ button[disabled] {
 }
 .label {
   font-size: 25rpx;
-  color: #6e7e60;
+  color: #776551;
   margin-bottom: 12rpx;
 }
 input,
 textarea {
-  border: 1rpx solid #dce3d4;
+  border: 1rpx solid #dfd4c6;
   border-radius: 13rpx;
   background: #fff;
   width: 100%;
   font-size: 26rpx;
   padding: 20rpx;
-  color: #35412b;
+  color: #383634;
 }
 input {
   height: 88rpx;
+
+  border: 1rpx solid #dfd4c6;
 }
 textarea {
   height: 260rpx;
   line-height: 1.8;
+
+  border: 1rpx solid #dfd4c6;
 }
 .checkline {
   font-size: 23rpx;
-  color: #7d8c6d;
+  color: #827d77;
   display: flex;
   align-items: flex-start;
   margin: 22rpx 0;
@@ -152,15 +166,15 @@ checkbox {
   margin-left: -8rpx;
 }
 .upload {
-  background: #f0f3eb;
-  border: 1rpx dashed #c5d0b7;
+  background: #f2efec;
+  border: 1rpx dashed #cbc4bc;
   border-radius: 17rpx;
   padding: 22rpx;
   margin-bottom: 20rpx;
 }
 .file {
   font-size: 23rpx;
-  color: #758868;
+  color: #7d7873;
   padding: 12rpx 0;
   word-break: break-all;
 }
@@ -173,7 +187,7 @@ checkbox {
   margin: 20rpx 0;
 }
 .list-item {
-  border-bottom: 1rpx solid #edf0e5;
+  border-bottom: 1rpx solid #efebe6;
   padding: 22rpx 0;
   font-size: 26rpx;
 }
@@ -183,14 +197,14 @@ checkbox {
 .empty {
   padding: 55rpx 25rpx;
   text-align: center;
-  color: #87947a;
+  color: #8c8782;
   font-size: 25rpx;
 }
 .empty.compact {
   padding: 25rpx 0;
 }
 .link {
-  color: #6c7f55;
+  color: #6f6a65;
   text-decoration: underline;
   font-size: 24rpx;
   margin: 20rpx 0;
@@ -200,8 +214,8 @@ checkbox {
   width: 90rpx;
   height: 90rpx;
   border-radius: 50%;
-  background: #e7eddf;
-  color: #788f5d;
+  background: #ebe6e1;
+  color: #7b7671;
   text-align: center;
   line-height: 90rpx;
   font-size: 45rpx;
@@ -218,7 +232,7 @@ checkbox {
 }
 .fine {
   font-size: 20rpx;
-  color: #8d9980;
+  color: #928d87;
   margin-top: 22rpx;
 }
 .app-header {
@@ -233,13 +247,13 @@ checkbox {
 .profile-mark {
   width: 76rpx;
   height: 76rpx;
-  background: #e9eddf;
+  background: #eee1d0;
   border: 5rpx solid white;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #76845f;
+  color: #9a7352;
   font-weight: 600;
 }
 .home-greeting {
@@ -254,26 +268,28 @@ checkbox {
   font-size: 23rpx;
 }
 .project-snapshot {
-  background: #e9eddf;
-  border: 1rpx solid #e2e7d6;
+  background: #efe4d5;
+  border: 1rpx solid #e3dfda;
   border-radius: 25rpx;
   padding: 32rpx;
   margin: 22rpx 0 28rpx;
+
+  border-color: #e6d8c6;
 }
 .snapshot-kicker {
   font-size: 21rpx;
-  color: #7a8869;
+  color: #8a725b;
 }
 .snapshot-title {
   font-size: 33rpx;
   font-weight: 650;
   line-height: 1.45;
-  color: #36442b;
+  color: #483b2d;
   margin: 22rpx 0 12rpx;
   overflow-wrap: break-word;
 }
 .project-snapshot .badge {
-  background: #f7f9f2;
+  background: #f7f6f4;
 }
 .progress-heading {
   display: flex;
@@ -287,11 +303,11 @@ checkbox {
   font-weight: 600;
   letter-spacing: -3rpx;
   line-height: 1.2;
-  color: #3b4d30;
+  color: #4a3829;
 }
 .progress-unit {
   font-size: 32rpx;
-  color: #74865e;
+  color: #9b7756;
   margin-left: 4rpx;
 }
 .snapshot-stats {
@@ -300,7 +316,7 @@ checkbox {
   gap: 16rpx;
   margin-top: 28rpx;
   padding-top: 23rpx;
-  border-top: 1rpx solid #d7e0ca;
+  border-top: 1rpx solid #ddcbb5;
 }
 .snapshot-stats > view {
   flex: 1;
@@ -308,19 +324,21 @@ checkbox {
 .metric-value {
   font-size: 35rpx;
   font-weight: 600;
-  color: #485a39;
+  color: #614832;
 }
 .snapshot-stats .muted {
   font-size: 20rpx;
   margin-top: 6rpx;
+
+  color: #81694e;
 }
 .progress-caption {
   font-size: 19rpx;
   margin-top: 20rpx;
-  color: #8b9879;
+  color: #8e8983;
 }
 .welcome-card {
-  background: #e9eddf;
+  background: #efe4d5;
   padding: 34rpx;
   border-radius: 25rpx;
 }
@@ -331,7 +349,7 @@ checkbox {
 }
 .welcome-card .body {
   font-size: 23rpx;
-  color: #82906e;
+  color: #857f79;
 }
 .quick-actions {
   display: flex;
@@ -344,7 +362,7 @@ checkbox {
   flex: 1;
   text-align: center;
   font-size: 22rpx;
-  color: #758465;
+  color: #7a756f;
   line-height: 1.7;
   padding: 0;
   background: transparent;
@@ -361,16 +379,16 @@ checkbox {
   margin: 0 auto 12rpx;
 }
 .coral {
-  background: #fbe9e0;
-  color: #d77a56;
+  background: #fbe5da;
+  color: #ba4b31;
 }
-.olive {
-  background: #e8eedf;
-  color: #849a65;
+.sand {
+  background: #f0e1cf;
+  color: #ae8155;
 }
 .neutral {
-  background: #eceee8;
-  color: #89957a;
+  background: #efebe7;
+  color: #8d8882;
 }
 .section-title {
   display: flex;
@@ -387,17 +405,17 @@ checkbox {
 }
 .pill {
   font-size: 19rpx;
-  color: #83956e;
-  background: #f1f5eb;
+  color: #87827c;
+  background: #f3f0ed;
   padding: 5rpx 12rpx;
   border-radius: 8rpx;
 }
 .coral-text {
-  color: #ce8464;
-  background: #fff2e9;
+  color: #ba4b31;
+  background: #fbece3;
 }
 .refresh-button {
-  color: #859673 !important;
+  color: #9a7151!important;
   font-size: 21rpx !important;
   padding: 7rpx 16rpx !important;
   background: transparent !important;
@@ -409,7 +427,7 @@ checkbox {
   align-items: flex-start;
   gap: 16rpx;
   padding: 23rpx 0;
-  border-bottom: 1rpx solid #edf0e7;
+  border-bottom: 1rpx solid #efece8;
 }
 .task-card:last-child {
   border-bottom: 0;
@@ -417,7 +435,7 @@ checkbox {
 .task-indicator {
   width: 29rpx;
   height: 29rpx;
-  border: 2rpx solid #c7d3b6;
+  border: 2rpx solid #ccc5bd;
   border-radius: 50%;
   flex-shrink: 0;
   margin-top: 6rpx;
@@ -431,12 +449,12 @@ checkbox {
   background: #f8e6da;
 }
 .task-indicator.done {
-  background: #92a975;
-  border-color: #92a975;
+  background: #899975;
+  border-color: #899975;
 }
 .task-indicator.cancelled {
-  border-color: #dfe3d7;
-  background: #f2f3ed;
+  border-color: #e1ddd9;
+  background: #f3f0ed;
 }
 .task-copy {
   flex: 1;
@@ -445,7 +463,7 @@ checkbox {
 .task-title {
   font-size: 25rpx;
   font-weight: 550;
-  color: #586b44;
+  color: #5a4b3c;
   line-height: 1.7;
 }
 .task-copy .muted {
@@ -460,7 +478,7 @@ checkbox {
 .receipt-label {
   font-size: 19rpx;
   letter-spacing: 1rpx;
-  color: #90a179;
+  color: #928d88;
   margin-bottom: 16rpx;
 }
 .receipt-id {
@@ -483,7 +501,7 @@ checkbox {
   text-align: center;
   font-size: 19rpx;
   line-height: 1.9;
-  color: #9aa68a;
+  color: #928779;
   margin: 32rpx 0 15rpx;
 }
 .project-list-card .row {
@@ -492,8 +510,8 @@ checkbox {
 .project-symbol {
   width: 70rpx;
   height: 70rpx;
-  background: #f0f4e8;
-  color: #92a878;
+  background: #f6eadc;
+  color: #b1845b;
   border-radius: 18rpx;
   font-size: 45rpx;
   line-height: 70rpx;
@@ -507,7 +525,7 @@ checkbox {
 }
 .metric-small {
   font-size: 22rpx;
-  color: #7e9467;
+  color: #837e78;
 }
 .project-list-card .secondary {
   display: flex;
@@ -542,7 +560,7 @@ checkbox {
 .task-tabs {
   display: flex;
   gap: 8rpx;
-  border-bottom: 1rpx solid #edf1e5;
+  border-bottom: 1rpx solid #efebe7;
   padding-bottom: 13rpx;
 }
 .task-tabs button {
@@ -551,12 +569,12 @@ checkbox {
   font-size: 22rpx;
   line-height: 1.7;
   background: transparent;
-  color: #98a788;
+  color: #857565;
   border-radius: 9rpx;
 }
 .task-tabs button.active {
-  background: #eef3e5;
-  color: #758d58;
+  background: #f8e8dc;
+  color: #aa5137;
 }
 .filter-note {
   padding-top: 20rpx;
@@ -564,11 +582,11 @@ checkbox {
 }
 .change-card {
   padding: 22rpx 0;
-  border-bottom: 1rpx solid #edf0e7;
+  border-bottom: 1rpx solid #efece8;
 }
 .change-card > .body {
   font-size: 23rpx;
-  color: #899976;
+  color: #8d8882;
   margin-top: 14rpx;
 }
 .change-card .row {
@@ -579,5 +597,5 @@ checkbox {
 }
 .report-card .body {
   font-size: 25rpx;
-  color: #748662;
+  color: #6e5f4f;
 }

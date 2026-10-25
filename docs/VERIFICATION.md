@@ -35,6 +35,16 @@
 - 新截图：`artifacts/browser/company-overview.png`、`company-project.png`、`company-marketing.png`、`mobile-company.png`，以及客户视图截图。日志：`artifacts/redesign-browser-result.log`、`redesign-api-result.json`。
 - 微信模拟器与真机限制未变化；以上小程序证据不表示已经完成真实平台运行验收。
 
+## 配色调整复验（2026-10-25）
+
+后台与小程序配色统一为暖灰白 / 炭黑 / 陶土橙；本次仅修改样式与颜色对应的类名，保留业务逻辑。
+
+- 后台构建、小程序构建与官方 WXML/WXSS 编译通过。
+- 更新 Docker 后完整浏览器回放通过，包含 390px 布局、项目导航、上传重试、人工审批、客户变更确认、报告、营销草稿与撤权。
+- 主要按钮白字与陶土橙对比度约 5.07:1，正文与页面背景约 13.95:1。
+- 实际页面截图已检查；日志保存于忽略的 `artifacts/palette-browser-result.log`。
+- 小程序模拟器与真机仍待有效 AppID；未将模板编译当作平台运行结果。
+
 ## 仍待外部账号配置
 
 - 已尝试微信开发者工具 CLI 自动化启动，游客占位 `touristappid` 返回 `APPID_ERROR`，未进入模拟器。需要真实 AppID 后完成开发者工具页面回放、隐私声明/弹窗、聊天文件选择、相册/拍照、真机网络、微信登录与审核。

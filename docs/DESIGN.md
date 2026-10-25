@@ -2,11 +2,15 @@
 
 2026-10-25，按用户选定的三组参考，在现有功能上优化。
 
-- 后台视觉：[Workload – Construction Project Dashboard UI](https://dribbble.com/shots/26014883-Workload-Construction-Project-Dashboard-UI)。借鉴中性浅色、鼠尾草绿重点色、紧凑统计与清晰任务状态。
+- 后台视觉：[Workload – Construction Project Dashboard UI](https://dribbble.com/shots/26014883-Workload-Construction-Project-Dashboard-UI)。借鉴紧凑统计、明暗层级与清晰任务状态；品牌配色按后续要求单独调整。
 - 项目结构：[Equal – Interior designers platform](https://dribbble.com/shots/19722507-Dashboards-for-an-Interior-designers-platform)。采用工作区导航 + 项目快捷切换 + 项目内导航的两级组织方式。
 - 小程序：[Construction Management App](https://dribbble.com/shots/27338822-Construction-Management-App)。借鉴项目摘要、任务进度、待办列表和橙色操作重点。
 
 以上仅作布局、配色和信息层级参考。项目使用自己的中文内容、现有 Lucide 图标和原生控件；未将参考作品的图片或品牌资产加入产品。
+
+## 当前配色
+
+按用户后续要求，将后台与小程序统一为暖灰白底、炭黑文字、陶土橙强调色：背景 `#F7F6F2`，正文 `#282623`，主色 `#BA4B31`，米砂色承托项目摘要。同步应用于登录页、导航、按钮、表单焦点、进度条及隐私弹窗。已确认、警示、拒绝继续使用各自的语义色。
 
 ## 后台
 
