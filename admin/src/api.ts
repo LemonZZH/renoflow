@@ -1,0 +1,172 @@
+export const API = import.meta.env.VITE_API_BASE_URL || "";
+export type User = {
+  id: string;
+  name: string;
+  role: string;
+  organization_id: string;
+};
+export type Session = { access_token: string; user: User };
+export type Lead = {
+  id: string;
+  customer_name: string;
+  contact: string | null;
+  status: string;
+  source: string;
+  marketing_consent: boolean;
+  profile_json: Record<string, string>;
+  created_at: string;
+};
+export type Project = {
+  id: string;
+  lead_id: string;
+  name: string;
+  address: string | null;
+  status: string;
+  created_at: string;
+};
+export type Task = {
+  id: string;
+  title: string;
+  owner_role: string | null;
+  due_date: string | null;
+  status: string;
+};
+export type Change = {
+  id: string;
+  title: string;
+  description: string;
+  impact: string | null;
+  status: string;
+};
+export type Facts = {
+  summary: string;
+  lead_profile: Record<string, string>;
+  requirements: string[];
+  decisions: string[];
+  tasks: Omit<Task, "id" | "status">[];
+  risks: { description: string; severity: string }[];
+  questions: string[];
+  changes: Omit<Change, "id" | "status">[];
+  confidence: number;
+  requires_human_review: true;
+};
+export type Analysis = {
+  id: string;
+  intake_id: string;
+  status: string;
+  result_json: Partial<Facts>;
+  error: string | null;
+  created_at: string;
+  provider: string;
+};
+export type Intake = {
+  id: string;
+  lead_id: string;
+  text: string;
+  asset_ids: string[];
+  created_at: string;
+};
+export type Draft = {
+  id: string;
+  project_id: string;
+  draft_type: string;
+  title: string;
+  body: string;
+  tags_json: string[];
+};
+export type Update = { id: string; body: string; status: string };
+export type Detail = {
+  intakes: Intake[];
+  assets: Asset[];
+  project: Project;
+  lead: Lead;
+  tasks: Task[];
+  changes: Change[];
+  analyses: Analysis[];
+  marketing_drafts: Draft[];
+  updates: Update[];
+};
+export type LeadDetail = {
+  lead: Lead;
+  intakes: Intake[];
+  analyses: Analysis[];
+  project_id: string | null;
+  assets: Asset[];
+};
+export type Audit = {
+  id: string;
+  action: string;
+  entity_type: string;
+  entity_id: string;
+  created_at: string;
+  detail: Record<string, string>;
+};
+export type Asset = { id: string; filename: string; parse_note: string | null };
+
+export async function api<T>(
+  path: string,
+  token = "",
+  method = "GET",
+  data?: unknown,
+): Promise<T> {
+  const form = data instanceof FormData;
+  const response = await fetch(API + "/api/v1" + path, {
+    method,
+    headers: {
+      ...(token ? { Authorization: "Bearer " + token } : {}),
+      ...(!form && data !== undefined
+        ? { "Content-Type": "application/json" }
+        : {}),
+    },
+    body: data === undefined ? undefined : form ? data : JSON.stringify(data),
+  });
+  if (!response.ok) {
+    const error = await response
+      .json()
+      .catch(() => ({ detail: "服务暂时不可用" }));
+    const message =
+      typeof error.detail === "string"
+        ? error.detail
+        : JSON.stringify(error.detail);
+    throw new Error(
+      response.status === 401 ? "登录已失效，请退出并重新进入演示。" : message,
+    );
+  }
+  return response.status === 204 ? (undefined as T) : response.json();
+}
+export const post = <T>(path: string, token: string, data: unknown = {}) =>
+  api<T>(path, token, "POST", data);
+export const patch = <T>(path: string, token: string, data: unknown) =>
+  api<T>(path, token, "PATCH", data);
+export const label = (value: string) =>
+  ({
+    new: "新线索",
+    qualified: "已核对",
+    converted: "已转项目",
+    planning: "方案阶段",
+    todo: "待处理",
+    doing: "进行中",
+    done: "已完成",
+    cancelled: "已取消",
+    draft: "草稿",
+    completed: "待确认",
+    approved: "已确认",
+    needs_review: "待人工处理",
+    requested: "客户申请",
+    awaiting_customer: "待客户确认",
+    confirmed: "已确认",
+    rejected: "已拒绝",
+    published: "已发布",
+    moments: "朋友圈短文",
+    case_study: "装修案例",
+    follow_up: "客户跟进",
+  })[value] || value;
+export const date = (value: string) =>
+  new Date(value + "Z").toLocaleString("zh-CN", {
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+export const sample =
+  "我们准备改造一套89平米两居室，喜欢原木奶油风。厨房希望增加收纳，台面想换成岩板，颜色未确认，可能影响安装时间。阳台需要洗烘一体柜。预算20到25万元，计划下个月开始。";

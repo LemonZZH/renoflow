@@ -1,0 +1,481 @@
+from contextlib import asynccontextmanager
+from pathlib import Path
+import hashlib
+import json
+
+import httpx
+from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, Response
+from sqlalchemy import delete, select, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from . import models as m, schemas as s
+from .config import settings
+from .db import Base, engine, get_db, SessionLocal
+from .security import CurrentUser, create_token, get_current_user, require_staff
+from .services.agent import (get_provider, parse_analysis, generate_marketing_copy,
+                             generate_client_update, redact)
+from .services.files import save_upload
+from .workflow import approved_facts, audit, materialize, owned
+
+
+@asynccontextmanager
+async def lifespan(app):
+    if settings.app_env != "development" and settings.secret_key in {"local-development-key", "change-me-in-production"}:
+        raise RuntimeError("请配置独立 SECRET_KEY 后运行非开发环境")
+    Base.metadata.create_all(engine)
+    with SessionLocal() as db:
+        if not db.get(m.Organization, "default"):
+            db.add(m.Organization(id="default", name="RenoFlow 家装工作室"))
+            db.commit()
+    yield
+
+
+app = FastAPI(title="RenoFlow Mini", version="0.1.0", lifespan=lifespan)
+app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins.split(","),
+                   allow_methods=["GET", "POST", "PATCH", "DELETE"],
+                   allow_headers=["Authorization", "Content-Type"])
+PREFIX = "/api/v1"
+
+
+@app.get("/healthz")
+def health():
+    return {"status": "ok", "provider": settings.ai_provider, "mock_login": settings.app_env == "development"}
+
+
+@app.post(PREFIX + "/auth/mock-login", response_model=s.LoginResponse)
+def login(body: s.MockLoginRequest, db: Session = Depends(get_db)):
+    if settings.app_env != "development":
+        raise HTTPException(403, "Mock 登录只在 development 环境开放")
+    user = m.User(organization_id="default", name=body.name, role=body.role)
+    db.add(user)
+    db.flush()
+    audit(db, CurrentUser(user.id, user.organization_id, user.name, user.role), "mock_login", user)
+    db.commit()
+    return {"access_token": create_token(user), "user": user}
+
+
+@app.post(PREFIX + "/auth/wechat-login")
+def wechat_login():
+    raise HTTPException(501, "v1 仅预留接口：配置 AppID 并实现服务端 code2Session 后启用真实微信登录")
+
+
+@app.get(PREFIX + "/auth/me", response_model=s.UserOut)
+def me(user: CurrentUser = Depends(get_current_user)):
+    return user
+
+
+@app.post(PREFIX + "/assets", response_model=s.UploadOut, status_code=201)
+async def upload_asset(file: UploadFile = File(...), processing_consent: bool = Form(False),
+                       original_filename: str | None = Form(None),
+                       user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    if not processing_consent:
+        raise HTTPException(422, "请先同意资料处理说明")
+    if original_filename:
+        file.filename = original_filename[:240]
+    path, mime, size, text, note = await save_upload(file)
+    asset = m.Asset(organization_id=user.organization_id, uploaded_by=user.id,
+                    filename=(file.filename or "附件")[:240], mime_type=mime, path=path,
+                    size_bytes=size, extracted_text=text, parse_note=note)
+    try:
+        db.add(asset)
+        db.flush()
+        audit(db, user, "upload_asset", asset, {"size_bytes": size})
+        db.commit()
+    except Exception:
+        Path(path).unlink(missing_ok=True)
+        raise
+    return asset
+
+
+@app.get(PREFIX + "/assets/{asset_id}/download")
+def download_asset(asset_id: str, user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    asset = owned(db, m.Asset, asset_id, user)
+    if not Path(asset.path).is_file():
+        raise HTTPException(404, "附件文件不存在")
+    return FileResponse(asset.path, media_type=asset.mime_type, filename=asset.filename)
+
+
+def create_intake(body, user, db):
+    digest = hashlib.sha256(json.dumps(body.model_dump(), sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    def previous():
+        receipt = db.scalar(select(m.IntakeReceipt).where(m.IntakeReceipt.user_id == user.id,
+                            m.IntakeReceipt.request_id == body.request_id))
+        if receipt:
+            if receipt.digest != digest:
+                raise HTTPException(409, "这次提交已接收，请查看原结果；修改内容请发起新提交")
+            return owned(db, m.Intake, receipt.intake_id, user)
+    if body.request_id:
+        existing = previous()
+        if existing:
+            return existing
+    project = owned(db, m.Project, body.project_id, user) if body.project_id else None
+    lead_id = project.lead_id if project else body.lead_id
+    lead = owned(db, m.Lead, lead_id, user) if lead_id else None
+    assets = [owned(db, m.Asset, aid, user) for aid in body.asset_ids]
+    if any(a.lead_id or a.project_id or a.uploaded_by != user.id for a in assets):
+        raise HTTPException(409, "附件已被使用或不属于当前上传者，请重新上传")
+    if lead is None:
+        lead = m.Lead(organization_id=user.organization_id, customer_user_id=user.id,
+                      customer_name=body.customer_name, contact=body.contact,
+                      source="mini_program" if user.role == "customer" else "staff_intake",
+                      marketing_consent=body.marketing_consent if user.role == "customer" else False,
+                      consent_at=m.now() if body.marketing_consent and user.role == "customer" else None)
+        db.add(lead)
+        db.flush()
+    intake = m.Intake(organization_id=user.organization_id, lead_id=lead.id,
+                      project_id=project.id if project else None, text=body.text, asset_ids=body.asset_ids)
+    db.add(intake)
+    db.flush()
+    for asset in assets:
+        asset.lead_id = lead.id
+        asset.project_id = intake.project_id
+    audit(db, user, "create_intake", intake, {"processing_consent": True})
+    if body.request_id:
+        db.add(m.IntakeReceipt(user_id=user.id, request_id=body.request_id, intake_id=intake.id, digest=digest))
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        if body.request_id:
+            existing = previous()
+            if existing:
+                return existing
+        raise
+    return intake
+
+
+@app.post(PREFIX + "/intakes", response_model=s.IntakeOut, status_code=201)
+def submit_intake(body: s.IntakeCreate, user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    return create_intake(body, user, db)
+
+
+@app.get(PREFIX + "/me/intakes", response_model=list[s.IntakeOut])
+def my_intakes(user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    query = select(m.Intake).join(m.Lead).where(m.Intake.organization_id == user.organization_id,
+             m.Lead.customer_user_id == user.id)
+    query = query.where(m.Intake.id.in_(select(m.AuditEvent.entity_id).where(
+        m.AuditEvent.action == "create_intake", m.AuditEvent.actor_user_id == user.id)))
+    return db.scalars(query.order_by(m.Intake.created_at.desc())).all()
+
+
+@app.get(PREFIX + "/intakes/{intake_id}")
+def intake_detail(intake_id: str, user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    intake = owned(db, m.Intake, intake_id, user)
+    return {"intake": s.IntakeOut.model_validate(intake),
+            "lead": s.LeadOut.model_validate(owned(db, m.Lead, intake.lead_id, user)),
+            "assets": [s.UploadOut.model_validate(owned(db, m.Asset, aid, user)) for aid in intake.asset_ids],
+            "analyses": [s.AnalysisOut.model_validate(r) for r in db.scalars(select(m.AnalysisRun).where(m.AnalysisRun.intake_id == intake.id).order_by(m.AnalysisRun.created_at.desc()))]}
+
+
+def run_analysis(intake, user, db, provider):
+    existing = db.scalar(select(m.AnalysisRun).where(m.AnalysisRun.intake_id == intake.id,
+                         m.AnalysisRun.status.in_(["completed", "approved"])))
+    if existing:
+        return existing
+    assets = [db.get(m.Asset, aid) for aid in intake.asset_ids]
+    text = "\n".join([intake.text] + [a.extracted_text for a in assets if a.extracted_text])
+    run = m.AnalysisRun(organization_id=user.organization_id, intake_id=intake.id,
+                        project_id=intake.project_id, provider=settings.ai_provider)
+    try:
+        if len(text) > 80000:
+            raise ValueError("资料总文本过长，请拆成多次提交")
+        result = parse_analysis(provider, text, assets)
+        run.result_json = result.model_dump()
+        run.status = "completed"
+        intake.status = "analyzed"
+    except (httpx.HTTPError, ValueError, TypeError, KeyError, IndexError, OSError):
+        run.status = "needs_review"
+        run.result_json = {}
+        run.error = "模型调用或格式校验失败，请检查模型/视觉配置、缩短资料或手动填写分析。未生成任何任务。"
+        intake.status = "needs_review"
+    db.add(run)
+    db.flush()
+    audit(db, user, "extract_project_facts", run, {"status": run.status, "provider": settings.ai_provider})
+    db.commit()
+    return run
+
+
+@app.post(PREFIX + "/intakes/{intake_id}/analyze", response_model=s.AnalysisOut)
+def analyze_intake(intake_id: str, user: CurrentUser = Depends(get_current_user),
+                   db: Session = Depends(get_db), provider=Depends(get_provider)):
+    return run_analysis(owned(db, m.Intake, intake_id, user), user, db, provider)
+
+
+@app.get(PREFIX + "/leads", response_model=list[s.LeadOut])
+def leads(user: CurrentUser = Depends(require_staff), db: Session = Depends(get_db)):
+    return db.scalars(select(m.Lead).where(m.Lead.organization_id == user.organization_id).order_by(m.Lead.created_at.desc())).all()
+
+
+@app.get(PREFIX + "/leads/{lead_id}")
+def lead_detail(lead_id: str, user: CurrentUser = Depends(require_staff), db: Session = Depends(get_db)):
+    lead = owned(db, m.Lead, lead_id, user)
+    intakes = db.scalars(select(m.Intake).where(m.Intake.lead_id == lead.id).order_by(m.Intake.created_at.desc())).all()
+    runs = db.scalars(select(m.AnalysisRun).where(m.AnalysisRun.intake_id.in_([i.id for i in intakes])).order_by(m.AnalysisRun.created_at.desc())).all()
+    project = db.scalar(select(m.Project).where(m.Project.lead_id == lead.id))
+    return {"lead": s.LeadOut.model_validate(lead), "intakes": [s.IntakeOut.model_validate(i) for i in intakes],
+            "assets": [s.UploadOut.model_validate(a) for a in db.scalars(select(m.Asset).where(m.Asset.lead_id == lead.id))],
+            "analyses": [s.AnalysisOut.model_validate(r) for r in runs], "project_id": project.id if project else None}
+
+
+@app.post(PREFIX + "/leads/{lead_id}/consent", response_model=s.LeadOut)
+@app.patch(PREFIX + "/leads/{lead_id}/consent", response_model=s.LeadOut)
+def consent(lead_id: str, body: s.ConsentUpdate, user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    lead = owned(db, m.Lead, lead_id, user)
+    if user.role != "customer" or lead.customer_user_id != user.id:
+        raise HTTPException(403, "营销授权必须由客户本人操作")
+    lead.marketing_consent = body.marketing_consent
+    lead.consent_at = m.now() if body.marketing_consent else None
+    if not body.marketing_consent:
+        projects = select(m.Project.id).where(m.Project.lead_id == lead.id)
+        db.execute(delete(m.MarketingDraft).where(m.MarketingDraft.project_id.in_(projects)))
+    audit(db, user, "marketing_consent", lead, {"granted": body.marketing_consent})
+    db.commit()
+    return lead
+
+
+@app.post(PREFIX + "/leads/{lead_id}/convert-project", response_model=s.ProjectOut)
+def convert(lead_id: str, body: s.ProjectCreate, user: CurrentUser = Depends(require_staff), db: Session = Depends(get_db)):
+    lead = owned(db, m.Lead, lead_id, user)
+    existing = db.scalar(select(m.Project).where(m.Project.lead_id == lead.id))
+    if existing:
+        return existing
+    project = m.Project(organization_id=user.organization_id, lead_id=lead.id, **body.model_dump())
+    db.add(project)
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        return db.scalar(select(m.Project).where(m.Project.lead_id == lead_id))
+    lead.status = "converted"
+    intakes = db.scalars(select(m.Intake).where(m.Intake.lead_id == lead.id)).all()
+    for intake in intakes:
+        intake.project_id = project.id
+    for asset in db.scalars(select(m.Asset).where(m.Asset.lead_id == lead.id)):
+        asset.project_id = project.id
+    for run in db.scalars(select(m.AnalysisRun).where(m.AnalysisRun.intake_id.in_([i.id for i in intakes]))):
+        run.project_id = project.id
+        materialize(db, run)
+    audit(db, user, "convert_project", project)
+    db.commit()
+    return project
+
+
+@app.post(PREFIX + "/analyses/{run_id}/approve", response_model=s.AnalysisOut)
+def approve(run_id: str, body: s.Approval, user: CurrentUser = Depends(require_staff), db: Session = Depends(get_db)):
+    run = owned(db, m.AnalysisRun, run_id, user)
+    if run.approved_at:
+        return run
+    result = body.result
+    if result is None:
+        if run.status != "completed":
+            raise HTTPException(409, "请先补充有效的人工分析结果")
+        result = s.AnalysisResult.model_validate(run.result_json)
+    changed = db.execute(update(m.AnalysisRun).where(m.AnalysisRun.id == run.id, m.AnalysisRun.approved_at.is_(None)).values(
+        approved_at=m.now(), status="approved", result_json=result.model_dump(), error=None))
+    if changed.rowcount:
+        db.refresh(run)
+        intake = db.get(m.Intake, run.intake_id)
+        lead = db.get(m.Lead, intake.lead_id)
+        lead.profile_json = {**lead.profile_json, **result.lead_profile}
+        if lead.status != "converted":
+            lead.status = "qualified"
+        intake.status = "approved"
+        materialize(db, run)
+        audit(db, user, "approve_analysis", run, {"edited": body.result is not None})
+    db.commit()
+    return run
+
+
+@app.get(PREFIX + "/projects", response_model=list[s.ProjectOut])
+def projects(user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    query = select(m.Project).where(m.Project.organization_id == user.organization_id)
+    if user.role == "customer":
+        query = query.join(m.Lead).where(m.Lead.customer_user_id == user.id)
+    return db.scalars(query.order_by(m.Project.created_at.desc())).all()
+
+
+@app.get(PREFIX + "/projects/{project_id}")
+def project_detail(project_id: str, user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    project = owned(db, m.Project, project_id, user)
+    staff = user.role != "customer"
+    tasks = db.scalars(select(m.Task).where(m.Task.project_id == project.id)).all()
+    changes = db.scalars(select(m.ChangeRequest).where(m.ChangeRequest.project_id == project.id)).all()
+    updates = db.scalars(select(m.ClientUpdate).where(m.ClientUpdate.project_id == project.id).order_by(m.ClientUpdate.created_at.desc())).all()
+    return {"project": s.ProjectOut.model_validate(project), "lead": s.LeadOut.model_validate(db.get(m.Lead, project.lead_id)),
+            "tasks": [s.TaskOut.model_validate(t) for t in tasks],
+            "changes": [s.ChangeRequestOut.model_validate(c) for c in changes if staff or c.status != "draft"],
+            "intakes": [s.IntakeOut.model_validate(i) for i in db.scalars(select(m.Intake).where(m.Intake.project_id == project.id).order_by(m.Intake.created_at.desc()))] if staff else [],
+            "assets": [s.UploadOut.model_validate(a) for a in db.scalars(select(m.Asset).where(m.Asset.project_id == project.id))] if staff else [],
+            "analyses": [s.AnalysisOut.model_validate(r) for r in db.scalars(select(m.AnalysisRun).where(m.AnalysisRun.project_id == project.id).order_by(m.AnalysisRun.created_at.desc()))] if staff else [],
+            "marketing_drafts": [s.MarketingDraftOut.model_validate(d) for d in db.scalars(select(m.MarketingDraft).where(m.MarketingDraft.project_id == project.id))] if staff else [],
+            "updates": [{"id": u.id, "body": u.body, "status": u.status, "created_at": u.created_at} for u in updates if staff or u.status == "published"]}
+
+
+@app.patch(PREFIX + "/projects/{project_id}", response_model=s.ProjectOut)
+def update_project(project_id: str, body: s.ProjectCreate, user: CurrentUser = Depends(require_staff), db: Session = Depends(get_db)):
+    project = owned(db, m.Project, project_id, user)
+    project.name, project.address = body.name, body.address
+    audit(db, user, "update_project", project)
+    db.commit()
+    return project
+
+
+@app.post(PREFIX + "/projects/{project_id}/analyze", response_model=s.AnalysisOut)
+def analyze_project(project_id: str, body: s.IntakeCreate, user: CurrentUser = Depends(get_current_user),
+                    db: Session = Depends(get_db), provider=Depends(get_provider)):
+    owned(db, m.Project, project_id, user)
+    if body.lead_id or (body.project_id and body.project_id != project_id):
+        raise HTTPException(422, "资料目标与项目不一致")
+    intake = create_intake(body.model_copy(update={"project_id": project_id}), user, db)
+    return run_analysis(intake, user, db, provider)
+
+
+@app.patch(PREFIX + "/tasks/{task_id}", response_model=s.TaskOut)
+def update_task(task_id: str, body: s.TaskUpdate, user: CurrentUser = Depends(require_staff), db: Session = Depends(get_db)):
+    task = owned(db, m.Task, task_id, user)
+    for key, value in body.model_dump(exclude_unset=True).items():
+        if key == "status" and value is None:
+            raise HTTPException(422, "任务状态不能为空")
+        setattr(task, key, value)
+    audit(db, user, "update_task", task)
+    db.commit()
+    return task
+
+
+@app.post(PREFIX + "/projects/{project_id}/change-requests", response_model=s.ChangeRequestOut, status_code=201)
+def create_change(project_id: str, body: s.ChangeRequestCreate, user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    owned(db, m.Project, project_id, user)
+    change = m.ChangeRequest(organization_id=user.organization_id, project_id=project_id,
+                             status="requested" if user.role == "customer" else "draft", **body.model_dump())
+    db.add(change)
+    db.flush()
+    audit(db, user, "draft_change_order", change)
+    db.commit()
+    return change
+
+
+@app.post(PREFIX + "/change-requests/{change_id}", response_model=s.ChangeRequestOut)
+@app.patch(PREFIX + "/change-requests/{change_id}", response_model=s.ChangeRequestOut)
+def update_change(change_id: str, body: s.ChangeUpdate, user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    change = owned(db, m.ChangeRequest, change_id, user)
+    if user.role == "customer":
+        if change.status != "awaiting_customer" or body.status not in {"confirmed", "rejected"} or body.description is not None or body.impact is not None:
+            raise HTTPException(403, "客户只能确认或拒绝待确认变更")
+    elif body.status not in {"draft", "awaiting_customer", "rejected"} or change.status == "confirmed":
+        raise HTTPException(409, "最终确认由客户完成；已确认变更请重新发起申请")
+    for key, value in body.model_dump(exclude_unset=True).items():
+        if value is not None:
+            setattr(change, key, value)
+    audit(db, user, "update_change", change, {"status": change.status})
+    db.commit()
+    return change
+
+
+@app.post(PREFIX + "/projects/{project_id}/client-updates", status_code=201)
+def draft_update(project_id: str, user: CurrentUser = Depends(require_staff), db: Session = Depends(get_db)):
+    project = owned(db, m.Project, project_id, user)
+    facts = approved_facts(db, project)
+    tasks = db.scalars(select(m.Task).where(m.Task.project_id == project.id)).all()
+    changes = db.scalars(select(m.ChangeRequest).where(m.ChangeRequest.project_id == project.id)).all()
+    report = m.ClientUpdate(organization_id=user.organization_id, project_id=project.id,
+                           body=generate_client_update(facts, tasks, changes))
+    db.add(report)
+    db.flush()
+    audit(db, user, "generate_client_update", report)
+    db.commit()
+    return {"id": report.id, "body": report.body, "status": report.status}
+
+
+@app.patch(PREFIX + "/client-updates/{update_id}")
+def publish_update(update_id: str, body: s.UpdateEdit, user: CurrentUser = Depends(require_staff), db: Session = Depends(get_db)):
+    report = owned(db, m.ClientUpdate, update_id, user)
+    report.body, report.status = body.body, body.status
+    audit(db, user, "update_client_report", report, {"status": body.status})
+    db.commit()
+    return {"id": report.id, "body": report.body, "status": report.status}
+
+
+@app.post(PREFIX + "/projects/{project_id}/marketing-drafts", response_model=s.MarketingDraftOut, status_code=201)
+def marketing(project_id: str, body: s.MarketingDraftCreate, user: CurrentUser = Depends(require_staff),
+              db: Session = Depends(get_db), provider=Depends(get_provider)):
+    project = owned(db, m.Project, project_id, user)
+    lead = db.get(m.Lead, project.lead_id)
+    if not lead.marketing_consent:
+        raise HTTPException(403, "客户尚未授权使用资料进行营销")
+    facts = approved_facts(db, project)
+    private = [lead.customer_name, lead.contact, project.address, project.name]
+    context = redact("\n".join(facts), private)
+    try:
+        result = generate_marketing_copy(provider, context, body.draft_type)
+    except (httpx.HTTPError, ValueError, TypeError, KeyError, IndexError):
+        audit(db, user, "marketing_failed", project)
+        db.commit()
+        raise HTTPException(502, "模型未返回有效文案，请重试或检查模型配置")
+    # Consent may be withdrawn while the model request is in flight.
+    db.refresh(lead)
+    if not lead.marketing_consent:
+        raise HTTPException(403, "客户已撤回营销授权")
+    draft = m.MarketingDraft(organization_id=user.organization_id, project_id=project.id,
+                             draft_type=body.draft_type, title=redact(result.title, private),
+                             body=redact(result.body, private), tags_json=[redact(t, private) for t in result.tags])
+    db.add(draft)
+    db.flush()
+    audit(db, user, "generate_marketing_copy", draft, {"type": body.draft_type})
+    db.commit()
+    return draft
+
+
+@app.get(PREFIX + "/marketing-drafts", response_model=list[s.MarketingDraftOut])
+def drafts(user: CurrentUser = Depends(require_staff), db: Session = Depends(get_db)):
+    return db.scalars(select(m.MarketingDraft).where(m.MarketingDraft.organization_id == user.organization_id).order_by(m.MarketingDraft.created_at.desc())).all()
+
+
+@app.patch(PREFIX + "/marketing-drafts/{draft_id}", response_model=s.MarketingDraftOut)
+def edit_draft(draft_id: str, body: s.MarketingEdit, user: CurrentUser = Depends(require_staff), db: Session = Depends(get_db)):
+    draft = owned(db, m.MarketingDraft, draft_id, user)
+    project = db.get(m.Project, draft.project_id)
+    lead = db.get(m.Lead, project.lead_id)
+    if not lead.marketing_consent:
+        raise HTTPException(403, "客户已撤回授权")
+    private = [lead.customer_name, lead.contact, project.address, project.name]
+    draft.title, draft.body = redact(body.title, private), redact(body.body, private)
+    audit(db, user, "edit_marketing_copy", draft)
+    db.commit()
+    return draft
+
+
+@app.get(PREFIX + "/audit-events")
+def events(user: CurrentUser = Depends(require_staff), db: Session = Depends(get_db)):
+    rows = db.scalars(select(m.AuditEvent).where(m.AuditEvent.organization_id == user.organization_id).order_by(m.AuditEvent.created_at.desc()).limit(200))
+    return [{"id": e.id, "action": e.action, "entity_type": e.entity_type, "entity_id": e.entity_id,
+             "detail": e.detail_json, "created_at": e.created_at} for e in rows]
+
+
+@app.delete(PREFIX + "/me/data", status_code=204)
+def delete_my_data(user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    if user.role != "customer":
+        raise HTTPException(403, "该入口仅供客户删除自己提交的资料")
+    lead_ids = list(db.scalars(select(m.Lead.id).where(m.Lead.customer_user_id == user.id)))
+    project_ids = list(db.scalars(select(m.Project.id).where(m.Project.lead_id.in_(lead_ids))))
+    intake_ids = list(db.scalars(select(m.Intake.id).where(m.Intake.lead_id.in_(lead_ids))))
+    assets = db.scalars(select(m.Asset).where((m.Asset.lead_id.in_(lead_ids)) | (m.Asset.uploaded_by == user.id))).all()
+    paths = [a.path for a in assets]
+    for model in (m.MarketingDraft, m.ClientUpdate, m.Task, m.ChangeRequest):
+        db.execute(delete(model).where(model.project_id.in_(project_ids)))
+    db.execute(delete(m.AnalysisRun).where(m.AnalysisRun.intake_id.in_(intake_ids)))
+    db.execute(delete(m.IntakeReceipt).where(m.IntakeReceipt.intake_id.in_(intake_ids)))
+    db.execute(delete(m.Intake).where(m.Intake.id.in_(intake_ids)))
+    for asset in assets:
+        db.delete(asset)
+    db.flush()
+    db.execute(delete(m.Project).where(m.Project.id.in_(project_ids)))
+    db.execute(delete(m.Lead).where(m.Lead.id.in_(lead_ids)))
+    entity = db.get(m.User, user.id)
+    audit(db, user, "delete_customer_data", entity)
+    db.commit()
+    for path in paths:
+        Path(path).unlink(missing_ok=True)
+    return Response(status_code=204)

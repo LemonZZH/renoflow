@@ -1,0 +1,212 @@
+from datetime import datetime
+from typing import Any, Literal
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+
+class Input(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+class ORMModel(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+
+class MockLoginRequest(Input):
+    name: str = Field(default="演示管理员", min_length=1, max_length=120)
+    role: Literal["company_admin", "staff", "customer"] = "company_admin"
+
+
+class UserOut(ORMModel):
+    id: str
+    name: str
+    role: str
+    organization_id: str
+
+
+class LoginResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: UserOut
+
+
+class IntakeCreate(Input):
+    request_id: str | None = Field(default=None, min_length=1, max_length=80)
+    lead_id: str | None = None
+    project_id: str | None = None
+    customer_name: str = Field(default="未命名客户", min_length=1, max_length=120)
+    contact: str | None = Field(default=None, max_length=160)
+    text: str = Field(default="", max_length=20000)
+    asset_ids: list[str] = Field(default_factory=list, max_length=6)
+    processing_consent: Literal[True]
+    marketing_consent: bool = False
+
+    @model_validator(mode="after")
+    def content_required(self):
+        if not self.text and not self.asset_ids:
+            raise ValueError("请填写需求或上传资料")
+        if len(set(self.asset_ids)) != len(self.asset_ids):
+            raise ValueError("附件不能重复")
+        if self.lead_id and self.project_id:
+            raise ValueError("请选择线索或项目中的一个")
+        return self
+
+
+class IntakeOut(ORMModel):
+    id: str
+    lead_id: str | None
+    project_id: str | None
+    text: str
+    asset_ids: list[str]
+    status: str
+    created_at: datetime
+
+
+class LeadOut(ORMModel):
+    id: str
+    customer_name: str
+    contact: str | None
+    source: str
+    status: str
+    profile_json: dict[str, Any]
+    marketing_consent: bool
+    created_at: datetime
+
+
+class ProjectCreate(Input):
+    name: str = Field(min_length=1, max_length=160)
+    address: str | None = Field(default=None, max_length=240)
+
+
+class TaskResult(Input):
+    title: str = Field(min_length=1, max_length=240)
+    owner_role: str | None = Field(default=None, max_length=80)
+    due_date: str | None = Field(default=None, max_length=40)
+
+
+class RiskResult(Input):
+    description: str = Field(min_length=1, max_length=1000)
+    severity: Literal["low", "medium", "high"] = "medium"
+
+
+class ChangeResult(Input):
+    title: str = Field(min_length=1, max_length=240)
+    description: str = Field(default="", max_length=3000)
+    impact: str | None = Field(default=None, max_length=1000)
+
+
+class AnalysisResult(Input):
+    summary: str = Field(min_length=1, max_length=3000)
+    lead_profile: dict[str, str] = Field(default_factory=dict)
+    requirements: list[str] = Field(max_length=30)
+    decisions: list[str] = Field(max_length=30)
+    tasks: list[TaskResult] = Field(max_length=30)
+    risks: list[RiskResult] = Field(max_length=30)
+    questions: list[str] = Field(max_length=30)
+    changes: list[ChangeResult] = Field(default_factory=list, max_length=20)
+    confidence: float = Field(ge=0, le=1)
+    requires_human_review: Literal[True] = True
+
+
+class AnalysisOut(ORMModel):
+    id: str
+    intake_id: str | None
+    project_id: str | None
+    status: str
+    result_json: dict[str, Any]
+    error: str | None
+    approved_at: datetime | None
+    provider: str
+    created_at: datetime
+
+
+class Approval(Input):
+    result: AnalysisResult | None = None
+
+
+class ProjectOut(ORMModel):
+    id: str
+    lead_id: str | None
+    name: str
+    address: str | None
+    status: str
+    created_at: datetime
+
+
+class TaskOut(ORMModel):
+    id: str
+    project_id: str
+    title: str
+    owner_role: str | None
+    status: str
+    due_date: str | None
+    created_at: datetime
+
+
+class TaskUpdate(Input):
+    status: Literal["todo", "doing", "done", "cancelled"] | None = None
+    owner_role: str | None = Field(default=None, max_length=80)
+    due_date: str | None = Field(default=None, max_length=40)
+
+
+class ChangeRequestCreate(ChangeResult):
+    pass
+
+
+class ChangeRequestOut(ORMModel):
+    id: str
+    project_id: str
+    title: str
+    description: str
+    impact: str | None
+    status: str
+    created_at: datetime
+
+
+class ChangeUpdate(Input):
+    status: Literal["draft", "awaiting_customer", "confirmed", "rejected"]
+    description: str | None = Field(default=None, max_length=3000)
+    impact: str | None = Field(default=None, max_length=1000)
+
+
+class MarketingDraftCreate(Input):
+    draft_type: Literal["moments", "case_study", "follow_up"] = "moments"
+
+
+class CopyResult(Input):
+    title: str = Field(min_length=1, max_length=240)
+    body: str = Field(min_length=1, max_length=10000)
+    tags: list[str] = Field(default_factory=list, max_length=10)
+
+
+class MarketingEdit(Input):
+    title: str = Field(min_length=1, max_length=240)
+    body: str = Field(min_length=1, max_length=10000)
+
+
+class MarketingDraftOut(ORMModel):
+    id: str
+    project_id: str
+    draft_type: str
+    title: str
+    body: str
+    tags_json: list[str]
+    status: str
+    consent_required: bool
+    created_at: datetime
+
+
+class ConsentUpdate(Input):
+    marketing_consent: bool
+
+
+class UploadOut(ORMModel):
+    id: str
+    filename: str
+    mime_type: str
+    size_bytes: int
+    parse_note: str | None
+
+
+class UpdateEdit(Input):
+    body: str = Field(min_length=1, max_length=10000)
+    status: Literal["draft", "published"] = "draft"

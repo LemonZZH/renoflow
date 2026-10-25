@@ -1,0 +1,342 @@
+from io import BytesIO
+from pathlib import Path
+import json
+
+import pytest
+from docx import Document
+from PIL import Image
+from pypdf import PdfWriter
+
+from app import models as m
+from app.config import settings
+from app.db import SessionLocal
+from app.main import app
+from app.security import create_token
+from app.services.agent import get_provider, MockProvider, OpenAICompatibleProvider, extract_project_facts
+
+P = "/api/v1"
+
+
+def login(c, role="customer", name="林女士"):
+    r = c.post(P + "/auth/mock-login", json={"name": name, "role": role})
+    assert r.status_code == 200, r.text
+    return {"Authorization": "Bearer " + r.json()["access_token"]}
+
+
+def submit(c, customer, consent=False, assets=None):
+    r = c.post(P + "/intakes", headers=customer, json={"customer_name": "林女士", "contact": "13812345678",
+        "text": "89平米两居室，喜欢原木风。厨房台面想换成岩板，颜色未确认，可能影响工期。预算20到25万元。",
+        "marketing_consent": consent, "processing_consent": True, "asset_ids": assets or []})
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def project(c, consent=False):
+    customer, staff = login(c), login(c, "company_admin", "项目经理")
+    intake = submit(c, customer, consent)
+    run = c.post(f'{P}/intakes/{intake["id"]}/analyze', headers=customer).json()
+    result = c.post(f'{P}/leads/{intake["lead_id"]}/convert-project', headers=staff, json={"name": "林女士的家", "address": "幸福路123号"})
+    assert result.status_code == 200, result.text
+    return customer, staff, intake, run, result.json()
+
+
+def test_full_workflow_and_idempotency(client):
+    c, staff, intake, run, p = project(client, True)
+    assert run["status"] == "completed"
+    assert run["result_json"]["risks"] and run["result_json"]["changes"]
+    before = client.get(f'{P}/projects/{p["id"]}', headers=staff).json()
+    assert before["tasks"] == []  # AI suggestions do not execute before approval.
+    for _ in range(2):
+        approval = client.post(f'{P}/analyses/{run["id"]}/approve', headers=staff, json={})
+        assert approval.status_code == 200, approval.text
+    detail = client.get(f'{P}/projects/{p["id"]}', headers=staff).json()
+    assert len(detail["tasks"]) == 1 and len(detail["changes"]) >= 1
+    assert client.patch(f'{P}/tasks/{detail["tasks"][0]["id"]}', headers=staff, json={"status": "done"}).status_code == 200
+    for kind in ("moments", "case_study", "follow_up"):
+        draft = client.post(f'{P}/projects/{p["id"]}/marketing-drafts', headers=staff, json={"draft_type": kind})
+        assert draft.status_code == 201, draft.text
+        assert "13812345678" not in draft.json()["body"]
+    report = client.post(f'{P}/projects/{p["id"]}/client-updates', headers=staff).json()
+    assert client.get(f'{P}/projects/{p["id"]}', headers=c).json()["updates"] == []
+    assert client.patch(f'{P}/client-updates/{report["id"]}', headers=staff, json={"body": report["body"], "status": "published"}).status_code == 200
+    customer_view = client.get(f'{P}/projects/{p["id"]}', headers=c).json()
+    assert customer_view["updates"] and not customer_view["marketing_drafts"] and not customer_view["analyses"] and not customer_view["intakes"] and not customer_view["assets"]
+    assert client.get(P + "/audit-events", headers=staff).json()
+
+
+def test_approval_before_conversion_preserves_tasks(client):
+    c, staff = login(client), login(client, "staff")
+    intake = submit(client, c)
+    run = client.post(f'{P}/intakes/{intake["id"]}/analyze', headers=c).json()
+    client.post(f'{P}/analyses/{run["id"]}/approve', headers=staff, json={})
+    url = f'{P}/leads/{intake["lead_id"]}/convert-project'
+    p = client.post(url, headers=staff, json={"name": "测试项目"}).json()
+    same = client.post(url, headers=staff, json={"name": "第二次"}).json()
+    assert p["id"] == same["id"]
+    assert len(client.get(f'{P}/projects/{p["id"]}', headers=staff).json()["tasks"]) == 1
+
+
+def test_cross_customer_and_tenant_access(client):
+    c, staff, intake, run, p = project(client)
+    stranger = login(client, name="另一客户")
+    assert client.get(P + "/projects", headers=stranger).json() == []
+    for url in (f'/projects/{p["id"]}', f'/intakes/{intake["id"]}'):
+        assert client.get(P + url, headers=stranger).status_code == 404
+    assert client.post(f'{P}/intakes/{intake["id"]}/analyze', headers=stranger).status_code == 404
+    assert client.post(f'{P}/analyses/{run["id"]}/approve', headers=c, json={}).status_code == 403
+    assert client.get(P + "/leads", headers=c).status_code == 403
+    assert client.post(P + "/intakes", headers=stranger, json={"lead_id": intake["lead_id"], "text": "插入", "processing_consent": True}).status_code == 404
+    with SessionLocal() as db:
+        db.add(m.Organization(id="another", name="Other"))
+        db.flush()
+        other = m.User(organization_id="another", name="Other", role="company_admin")
+        db.add(other)
+        db.commit()
+        headers = {"Authorization": "Bearer " + create_token(other)}
+    assert client.get(f'{P}/projects/{p["id"]}', headers=headers).status_code == 404
+    assert client.get(P + "/leads", headers=headers).json() == []
+
+
+def test_marketing_requires_consent_and_confirmed_facts(client):
+    c, staff, intake, run, p = project(client)
+    url = f'{P}/projects/{p["id"]}/marketing-drafts'
+    assert client.post(url, headers=staff, json={}).status_code == 403
+    consent_url = f'{P}/leads/{intake["lead_id"]}/consent'
+    assert client.patch(consent_url, headers=staff, json={"marketing_consent": True}).status_code == 403
+    client.patch(consent_url, headers=c, json={"marketing_consent": True})
+    assert client.post(url, headers=staff, json={}).status_code == 409
+    client.post(f'{P}/analyses/{run["id"]}/approve', headers=staff, json={})
+    draft = client.post(url, headers=staff, json={}).json()
+    assert draft["id"]
+    client.patch(consent_url, headers=c, json={"marketing_consent": False})
+    assert client.get(P + "/marketing-drafts", headers=staff).json() == []
+    assert client.post(url, headers=staff, json={}).status_code == 403
+
+
+def test_change_requires_customer_confirmation(client):
+    c, staff, _, _, p = project(client)
+    change = client.post(f'{P}/projects/{p["id"]}/change-requests', headers=c, json={"title": "台面换成岩板"}).json()
+    assert change["status"] == "requested"
+    url = f'{P}/change-requests/{change["id"]}'
+    assert client.patch(url, headers=staff, json={"status": "confirmed"}).status_code == 409
+    assert client.patch(url, headers=staff, json={"status": "awaiting_customer", "impact": "价格和工期待现场核对"}).status_code == 200
+    assert client.patch(url, headers=c, json={"status": "confirmed"}).status_code == 200
+    assert client.patch(url, headers=staff, json={"status": "draft"}).status_code == 409
+
+
+@pytest.mark.parametrize("kind", ["txt", "md", "png", "pdf", "docx"])
+def test_files_parsed_and_access_scoped(client, kind):
+    c = login(client)
+    data = BytesIO()
+    if kind in {"txt", "md"}:
+        data.write("厨房增加收纳".encode())
+    elif kind == "png":
+        Image.new("RGB", (20, 20), "white").save(data, format="PNG")
+    elif kind == "pdf":
+        pdf = PdfWriter()
+        pdf.add_blank_page(width=200, height=200)
+        pdf.write(data)
+    else:
+        doc = Document()
+        doc.add_paragraph("厨房增加收纳")
+        doc.add_table(rows=1, cols=1).cell(0, 0).text = "表格内容"
+        doc.save(data)
+    uploaded = client.post(P + "/assets", headers=c, data={"processing_consent": "true"}, files={"file": (f"资料.{kind}", data.getvalue(), "application/octet-stream")})
+    assert uploaded.status_code == 201, uploaded.text
+    asset = uploaded.json()
+    assert "path" not in asset
+    stranger = login(client)
+    assert client.get(f'{P}/assets/{asset["id"]}/download', headers=stranger).status_code == 404
+    assert client.get(f'{P}/assets/{asset["id"]}/download', headers=c).status_code == 200
+    assert client.post(P + "/intakes", headers=stranger, json={"text": "引用他人附件", "processing_consent": True, "asset_ids": [asset["id"]]}).status_code == 404
+    intake = submit(client, c, assets=[asset["id"]])
+    assert client.post(f'{P}/intakes/{intake["id"]}/analyze', headers=c).json()["status"] == "completed"
+    with SessionLocal() as db:
+        stored = db.get(m.Asset, asset["id"])
+        if kind == "docx":
+            assert "表格内容" in stored.extracted_text
+        if kind == "png":
+            assert "Mock" in stored.parse_note and stored.extracted_text == ""
+
+
+def test_file_errors_and_required_consent(client, monkeypatch):
+    c = login(client)
+    for filename, data, code in [("bad.exe", b"exec", 415), ("bad.png", b"not an image", 422), ("empty.txt", b"", 400)]:
+        assert client.post(P + "/assets", headers=c, data={"processing_consent": "true"}, files={"file": (filename, data)}).status_code == code
+    assert client.post(P + "/assets", headers=c, files={"file": ("x.txt", b"test")}).status_code == 422
+    monkeypatch.setattr(settings, "max_upload_bytes", 10)
+    assert client.post(P + "/assets", headers=c, data={"processing_consent": "true"}, files={"file": ("x.txt", b"x" * 11)}).status_code == 413
+    assert client.post(P + "/intakes", headers=c, json={"text": "需求"}).status_code == 422
+    assert client.post(P + "/intakes", headers=c, json={"text": " ", "processing_consent": True}).status_code == 422
+
+
+@pytest.mark.parametrize("fixed", [True, False])
+def test_malformed_model_repair_and_manual_fallback(client, fixed):
+    class Broken(MockProvider):
+        repairs = 0
+        def analyze(self, text, images):
+            return "{broken JSON"
+        def repair(self, raw, error, schema):
+            self.repairs += 1
+            return extract_project_facts("厨房希望增加收纳") if fixed else {"summary": "still invalid"}
+    provider = Broken()
+    app.dependency_overrides[get_provider] = lambda: provider
+    c, staff = login(client), login(client, "staff")
+    intake = submit(client, c)
+    run = client.post(f'{P}/intakes/{intake["id"]}/analyze', headers=c).json()
+    assert provider.repairs == 1
+    assert run["status"] == ("completed" if fixed else "needs_review")
+    if not fixed:
+        assert client.post(f'{P}/analyses/{run["id"]}/approve', headers=staff, json={}).status_code == 409
+        body = {"result": extract_project_facts("人工确认：厨房增加收纳")}
+        assert client.post(f'{P}/analyses/{run["id"]}/approve', headers=staff, json=body).json()["status"] == "approved"
+
+
+def test_provider_timeout_is_visible(client):
+    import httpx
+    class Timeout(MockProvider):
+        def analyze(self, text, images):
+            raise httpx.ReadTimeout("timeout")
+    app.dependency_overrides[get_provider] = Timeout
+    c = login(client)
+    intake = submit(client, c)
+    run = client.post(f'{P}/intakes/{intake["id"]}/analyze', headers=c).json()
+    assert run["status"] == "needs_review" and run["error"]
+
+
+def test_openai_compatible_wire_format(monkeypatch):
+    captured = []
+    def post(url, **kwargs):
+        import httpx
+        captured.append((url, kwargs))
+        return httpx.Response(200, request=httpx.Request("POST", url), json={"choices": [{"message": {"content": json.dumps(extract_project_facts("厨房收纳"), ensure_ascii=False)}}]})
+    monkeypatch.setattr("app.services.agent.httpx.post", post)
+    monkeypatch.setattr(settings, "ai_base_url", "http://localhost:11434/v1")
+    provider = OpenAICompatibleProvider()
+    assert "summary" in json.loads(provider.analyze("厨房收纳", []))
+    assert captured[0][0].endswith("/v1/chat/completions")
+    assert captured[0][1]["json"]["messages"][1]["content"] == "厨房收纳"
+
+
+def test_delete_data_removes_project_and_file(client):
+    c, staff, intake, run, p = project(client, True)
+    asset = client.post(P + "/assets", headers=c, data={"processing_consent": "true"}, files={"file": ("a.txt", b"demo")}).json()
+    with SessionLocal() as db:
+        path = db.get(m.Asset, asset["id"]).path
+    bound = client.post(P + "/intakes", headers=c, json={"project_id": p["id"], "text": "补充资料", "asset_ids": [asset["id"]], "processing_consent": True})
+    assert bound.status_code == 201
+    internal_asset = client.post(P + "/assets", headers=staff, data={"processing_consent": "true"}, files={"file": ("internal.txt", b"project file")}).json()
+    with SessionLocal() as db:
+        internal_path = db.get(m.Asset, internal_asset["id"]).path
+    assert client.post(P + "/intakes", headers=staff, json={"project_id": p["id"], "text": "企业补充", "asset_ids": [internal_asset["id"]], "processing_consent": True}).status_code == 201
+    client.post(f'{P}/analyses/{run["id"]}/approve', headers=staff, json={})
+    client.post(f'{P}/projects/{p["id"]}/marketing-drafts', headers=staff, json={})
+    assert client.delete(P + "/me/data", headers=c).status_code == 204
+    assert client.get(f'{P}/projects/{p["id"]}', headers=staff).status_code == 404
+    assert not Path(path).exists() and not Path(internal_path).exists()
+    assert client.get(f'{P}/assets/{internal_asset["id"]}/download', headers=staff).status_code == 404
+    assert client.get(P + "/me/intakes", headers=c).json() == []
+
+
+def test_auth_and_production_mock_guard(client, monkeypatch):
+    assert client.get(P + "/projects").status_code == 401
+    assert client.get(P + "/projects", headers={"Authorization": "Bearer invalid"}).status_code == 401
+    monkeypatch.setattr(settings, "app_env", "production")
+    assert client.post(P + "/auth/mock-login", json={}).status_code == 403
+    assert client.post(P + "/auth/wechat-login", json={"code": "fake"}).status_code == 501
+
+
+def test_retry_receipt_my_intakes_and_internal_materials(client):
+    c, staff = login(client), login(client, "staff")
+    body = {"request_id": "stable-request-1", "customer_name": "客户", "text": "厨房收纳", "processing_consent": True}
+    first = client.post(P + "/intakes", headers=c, json=body).json()
+    again = client.post(P + "/intakes", headers=c, json=body).json()
+    assert first["id"] == again["id"]
+    assert len(client.get(P + "/leads", headers=staff).json()) == 1
+    assert client.post(P + "/intakes", headers=c, json={**body, "text": "修改"}).status_code == 409
+    assert [i["id"] for i in client.get(P + "/me/intakes", headers=c).json()] == [first["id"]]
+    stranger = login(client)
+    assert client.get(P + "/me/intakes", headers=stranger).json() == []
+    assert client.get(P + "/me/intakes?customer_id=" + first["lead_id"], headers=stranger).json() == []
+    internal = client.post(P + "/intakes", headers=staff, json={"lead_id": first["lead_id"], "text": "内部尚未发布的沟通", "processing_consent": True}).json()
+    assert client.get(f'{P}/intakes/{internal["id"]}', headers=c).status_code == 404
+    assert len(client.get(P + "/me/intakes", headers=c).json()) == 1
+    assert client.delete(P + "/me/data", headers=c).status_code == 204
+    assert client.get(P + "/me/intakes", headers=c).json() == []
+
+
+def test_attachment_reuse_original_filename_and_six_limit(client):
+    c, staff, intake, run, p = project(client)
+    asset = client.post(P + "/assets", headers=c, data={"processing_consent": "true", "original_filename": "聊天需求.txt"}, files={"file": ("wx-temporary", "需求".encode())}).json()
+    assert asset["filename"] == "聊天需求.txt"
+    body = {"request_id": "project-upload", "project_id": p["id"], "text": "补充厨房需求", "processing_consent": True, "asset_ids": [asset["id"]]}
+    added = client.post(P + "/intakes", headers=c, json=body)
+    assert added.status_code == 201
+    assert client.post(P + "/intakes", headers=c, json=body).json()["id"] == added.json()["id"]
+    assert client.post(P + "/intakes", headers=c, json={**body, "request_id": "another"}).status_code == 409
+    assert client.post(P + "/intakes", headers=c, json={**body, "asset_ids": ["x"] * 7}).status_code == 422
+    assert client.post(P + "/intakes", headers=staff, json={**body, "request_id": "staff"}).status_code == 409
+    detail = client.get(f'{P}/leads/{intake["lead_id"]}', headers=staff).json()
+    assert detail["assets"][0]["filename"] == "聊天需求.txt"
+
+
+def test_wechat_post_updates_keep_authorization(client):
+    c, staff, intake, _, p = project(client)
+    url = f'{P}/leads/{intake["lead_id"]}/consent'
+    assert client.post(url, headers=staff, json={"marketing_consent": True}).status_code == 403
+    assert client.post(url, headers=c, json={"marketing_consent": True}).json()["marketing_consent"]
+    change = client.post(f'{P}/projects/{p["id"]}/change-requests', headers=staff, json={"title": "内部草稿"}).json()
+    assert client.get(f'{P}/projects/{p["id"]}', headers=c).json()["changes"] == []
+    url = f'{P}/change-requests/{change["id"]}'
+    assert client.post(url, headers=c, json={"status": "confirmed"}).status_code == 403
+    assert client.post(url, headers=staff, json={"status": "awaiting_customer"}).status_code == 200
+    assert client.post(url, headers=c, json={"status": "rejected"}).json()["status"] == "rejected"
+
+
+def test_document_bounds_and_image_mismatch(client):
+    from zipfile import ZipFile, ZIP_DEFLATED
+    c = login(client)
+    long_pdf = BytesIO()
+    pdf = PdfWriter()
+    for _ in range(51):
+        pdf.add_blank_page(width=10, height=10)
+    pdf.write(long_pdf)
+    zip_bomb = BytesIO()
+    with ZipFile(zip_bomb, "w", ZIP_DEFLATED) as z:
+        z.writestr("word/document.xml", b" " * (50 * 1024 * 1024 + 1))
+    png = BytesIO()
+    Image.new("RGB", (10, 10)).save(png, format="PNG")
+    for name, content in [("too-long.pdf", long_pdf.getvalue()), ("bad.docx", b"bad"), ("large.docx", zip_bomb.getvalue()), ("wrong.jpg", png.getvalue())]:
+        r = client.post(P + "/assets", headers=c, data={"processing_consent": "true"}, files={"file": (name, content)})
+        assert r.status_code == 422, r.text
+
+
+def test_vision_disabled_and_ollama_adapter(client, monkeypatch):
+    monkeypatch.setattr(settings, "ai_provider", "ollama")
+    monkeypatch.setattr(settings, "ai_vision", False)
+    provider = OpenAICompatibleProvider()
+    with pytest.raises(ValueError, match="AI_VISION"):
+        provider.analyze("图片", [{"type": "image_url"}])
+    captured = []
+    def post(url, **kwargs):
+        import httpx
+        captured.append(kwargs)
+        return httpx.Response(200, request=httpx.Request("POST", url), json={"choices": [{"message": {"content": json.dumps(extract_project_facts("需求"))}}]})
+    monkeypatch.setattr("app.services.agent.httpx.post", post)
+    monkeypatch.setattr(settings, "ai_api_key", "")
+    monkeypatch.setattr(settings, "ai_vision", True)
+    assert json.loads(provider.analyze("需求", [{"type": "image_url", "image_url": {"url": "data:image/png;base64,AA=="}}]))
+    assert "Authorization" not in captured[0]["headers"]
+    assert captured[0]["json"]["messages"][1]["content"][1]["type"] == "image_url"
+
+
+def test_unexpected_model_envelope_keeps_manual_recovery(client):
+    class EmptyResponse(MockProvider):
+        def analyze(self, text, images):
+            raise IndexError('empty model choices')
+    app.dependency_overrides[get_provider] = EmptyResponse
+    c = login(client)
+    intake = submit(client, c)
+    run = client.post(f'{P}/intakes/{intake["id"]}/analyze', headers=c).json()
+    assert run['status'] == 'needs_review'
+    assert run['error']

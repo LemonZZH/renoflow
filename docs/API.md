@@ -1,0 +1,49 @@
+# API 与状态约定
+
+所有业务路径位于 `/api/v1`，使用 `Authorization: Bearer <token>`。完整请求、响应与校验字段见运行服务的 `/docs`、`/openapi.json`。`/healthz` 返回服务、AI Provider 与演示登录开关。
+
+| 方法与路径 | 用途与权限 |
+| --- | --- |
+| POST `/auth/mock-login` | 仅 development；新建 company_admin / staff / customer 演示身份 |
+| POST `/auth/wechat-login` | 预留，明确 501 |
+| GET `/auth/me` | 当前身份 |
+| POST `/assets` | multipart file、processing_consent=true、可选 original_filename；20MB/件，验证真实内容 |
+| GET `/assets/{id}/download` | 企业同工作区；客户仅自己的上传 |
+| POST `/intakes` | 文字/最多 6 个 asset_ids、processing_consent=true；可附 lead_id 或 project_id 二选一 |
+| GET `/me/intakes` | 根据当前身份及企业返回本人创建的需求，无 customer_id 参数 |
+| GET `/intakes/{id}` | 原始需求、附件解析说明、整理结果；客户不得读取企业内部提交 |
+| POST `/intakes/{id}/analyze` | 有效结果复用；失败可重试，不执行正式任务 |
+| GET `/leads`、`/leads/{id}` | 企业线索及原始资料 |
+| PATCH 或 POST `/leads/{id}/consent` | 仅该客户本人；撤权删除相关营销草稿 |
+| POST `/leads/{id}/convert-project` | 企业；重复返回同一项目 |
+| POST `/analyses/{id}/approve` | 企业；可传完整 `result` 人工补录；重复审批不重复生成任务 |
+| GET `/projects`、`/projects/{id}` | 企业工作区内；客户仅自己的项目，隐藏内部分析、营销草稿、变更草稿、未发布报告 |
+| PATCH `/projects/{id}` | 企业修改项目名称、地址 |
+| POST `/projects/{id}/analyze` | 提交并分析沟通；重试宜使用同一 request_id，或拆为 intakes + analyze |
+| PATCH `/tasks/{id}` | 企业编辑状态、负责人、日期 |
+| POST `/projects/{id}/change-requests` | 客户申请或企业草拟 |
+| PATCH 或 POST `/change-requests/{id}` | 企业提交客户确认，客户本人最终确认或拒绝 |
+| POST `/projects/{id}/client-updates` | 企业，基于已审批事实及任务状态生成报告草稿 |
+| PATCH `/client-updates/{id}` | 企业编辑并发布报告 |
+| POST `/projects/{id}/marketing-drafts` | 企业；客户本人授权 + 已审批事实；moments / case_study / follow_up |
+| GET `/marketing-drafts`、PATCH `/marketing-drafts/{id}` | 企业获取与编辑授权内草稿 |
+| GET `/audit-events` | 企业，最近 200 条不含正文的审计 |
+| DELETE `/me/data` | 客户删除本人需求、附件、关联项目及派生内容 |
+
+小程序的 wx.request 不支持 PATCH；仅为其使用的两类更新提供等价 POST 路由，两种方法调用同一处理器、使用相同权限检查。
+
+## 提交与恢复
+
+`POST /intakes` 可传最长 80 字符的 `request_id`（客户端一次提交一个 UUID）。同一用户、相同 key 和内容重试返回原需求；相同 key 配不同内容返回 409。key 持久存储并随资料删除；不跨身份复用。附件一旦绑定，不能再绑定其他需求/项目。
+
+浏览器与小程序先保存需求，再独立执行 AI 分析，因此模型失败不会丢失原始需求。上传中断保留已完成附件，提交响应丢失可使用相同 key 重试。演示文件存储与 SQLite 是本地单实例实现，未提供分布式并发/队列承诺。
+
+## 状态
+
+- 分析：`completed` 待核对；`approved` 已人工确认；`needs_review` 调用或结构校验失败，允许人工补录。
+- 任务：`todo / doing / done / cancelled`。仅人工审批后的分析会生成任务。
+- 变更：`requested` 客户申请 → 企业核对 → `awaiting_customer` → 客户 `confirmed / rejected`；企业内部为 `draft`。
+- 报告：`draft / published`，客户仅见 published。
+- 线索：`new / qualified / converted`，项目目前使用 `planning`。
+
+常见错误：401 登录缺失/过期；403 角色/授权不符；404 不存在或无权访问；409 状态冲突/未确认事实/附件复用；413 文件过大；415 不支持类型；422 内容或格式无效；502 营销模型失败。微信真实登录保留 501。

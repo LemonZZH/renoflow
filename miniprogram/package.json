@@ -1,0 +1,14 @@
+{
+  "name": "renoflow-miniprogram",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "tsc && node scripts/copy-assets.mjs",
+    "typecheck": "tsc --noEmit",
+    "check:wechat": "node scripts/check-wechat.mjs"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.0",
+    "miniprogram-api-typings": "^4.0.0"
+  }
+}

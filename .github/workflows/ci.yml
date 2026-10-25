@@ -1,0 +1,40 @@
+name: Checks
+on: [push, pull_request]
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install -r server/requirements.txt
+      - run: python -m pytest -q
+        working-directory: server
+  frontends:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        directory: [admin, miniprogram]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: ${{ matrix.directory }}/package-lock.json
+      - run: npm ci && npm run build
+        working-directory: ${{ matrix.directory }}
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up --build -d --wait
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci && npx playwright install --with-deps chromium && npm run test:e2e
+        working-directory: admin
+      - run: python3 scripts/demo.py
+      - if: always()
+        run: docker compose logs && docker compose down -v

@@ -1,0 +1,130 @@
+# RenoFlow Mini
+
+面向家装公司与客户的开源 AI 协作 MVP：原生微信小程序 + React/Vite 公司后台 + FastAPI。默认使用 Mock AI、SQLite 与本地文件存储，不需要模型密钥。
+
+客户主动提交需求和附件 → AI 整理 → 工作人员核对 → 线索转项目 → 任务与变更 → 发布客户进度 → 客户授权后生成可编辑营销草稿。AI 建议不直接执行，变更最终由客户确认，营销内容只供人工复制发布。
+
+## 快速启动
+
+安装 Docker Desktop / Docker Engine 与 Compose v2+，在项目根目录运行：
+
+```bash
+docker compose up --build -d --wait
+```
+
+无需创建 `.env`。默认后台 [http://localhost:4188](http://localhost:4188)，API 文档 [http://localhost:8011/docs](http://localhost:8011/docs)。浏览器通过 Nginx 同源 `/api` 访问后端，可用服务器 IP 访问后台，无需重建前端 API 地址。
+
+如果端口被占用：
+
+```bash
+API_PORT=8021 ADMIN_PORT=4190 docker compose up --build -d --wait
+python3 scripts/demo.py --base-url http://localhost:4190
+```
+
+本次本地交付已在忽略的 `.env` 中配置 `API_PORT=8011`、`ADMIN_PORT=4188`，因此直接启动后访问 [后台 :4188](http://localhost:4188) 与 [API 文档 :8011](http://localhost:8011/docs)。其他项目的服务未停止。
+
+```bash
+docker compose logs -f
+docker compose stop           # 停止，数据保留
+docker compose up -d --wait   # 继续运行
+docker compose down          # 删除容器，命名卷中的数据库和附件保留
+# 只有明确要清空演示数据时才使用 docker compose down -v
+```
+
+## 双方演示步骤
+
+1. 在登录页选择「客户体验」并进入客户演示，提交虚构装修需求；可添加最多 6 个附件。勾选服务资料处理同意；营销授权为独立可选项。
+2. 在「我提交的需求」点击「AI 整理 / 重试」，查看结果与待确认问题；可在此授权或撤回营销使用。提交结果持久保存，刷新后仍可访问。
+3. 切换「公司工作台」并进入企业演示，在「客户线索」打开该需求。查看原文、下载附件，修改 AI 摘要、需求、画像、待办、风险和变更后「确认并保存」，再转为项目。先转项目后审批也可，未审批不会创建正式待办。
+4. 编辑任务负责人、日期及状态。导入后续项目沟通，再经人工核对生成任务与变更草稿。公司核对变更影响并提交客户确认。
+5. 切换客户身份进入自己的项目，确认或拒绝待确认变更。客户看不到公司内部变更草稿和未发布报告。
+6. 公司生成、编辑、发布进度汇报，客户刷新后查看。汇报是基于已确认事实和任务状态的确定性模板，不冒充真实模型生成。
+7. 客户本人授权营销后，公司生成朋友圈短文、装修案例、客户跟进草稿，编辑、保存和复制。客户撤权后已有草稿会删除，继续生成被拒绝。
+8. 客户可删除本人提交的需求、附件和关联项目；不包含正文的审计事件保留。
+
+公司「导入示例线索」使用虚构客户并保存其独立客户演示会话，方便切换体验。它会替换本浏览器的客户演示会话。公司直接登记的需求标为「公司代录」，不会成为任意演示客户的项目。演示登录每次创建新身份；退出或清除浏览器/小程序存储后不能冒用旧客户编号找回资料。
+
+## 原生微信小程序
+
+```bash
+cd miniprogram
+npm ci
+npm run build
+npm run typecheck
+# 可选：已安装 macOS 微信开发者工具时检查 WXML/WXSS
+npm run check:wechat
+```
+
+在微信开发者工具中导入 `miniprogram/`（其中 `project.config.json` 指向 `dist/`）。七个页面均已实现：我的家、需求表单、提交结果、我的项目、项目详情、变更申请、资料与隐私。构建会检查每页 TS/WXML/JSON 与 JS 输出是否存在。
+
+- 编辑 `utils/config.ts` 的 `API_BASE`：本次后端为 `http://localhost:8011`，也可通过后台同源地址 `http://localhost:4188` 访问。修改后重新构建。该值是源码配置，不读取根目录 `.env`。
+- 模拟器的 localhost 指电脑；真机的 localhost 指手机。局域网调试须使用电脑 LAN IP、同一网络、开放端口，并仅在开发工具调试设置中关闭合法域名校验。发布必须使用配置过的 HTTPS request / uploadFile / downloadFile 域名。
+- 将 `project.config.json` 的游客占位 AppID 替换为自己的 AppID；配置隐私保护指引及涉及图片/聊天文件选择的声明。选择资料前调用隐私授权，有同意和拒绝入口；不会在加载时读取剪贴板。
+- `AUTH_MODE=mock` 是开发身份。`AUTH_MODE=wechat` 会调用预留微信接口，该接口目前明确返回 **501**；必须实现服务端 code2Session、用户身份映射和生产登录后才能上线。
+- 当前开发者工具 CLI 对 `touristappid` 返回 `APPID_ERROR`。已通过 TypeScript、页面打包以及本机官方 WXML/WXSS 编译器检查，**未完成开发者工具模拟器、真机登录、隐私弹窗、聊天选择器及微信审核验收**。
+
+## 本地开发
+
+需要 Python 3.13、Node.js 22。避免使用 macOS 自带的旧 Python。
+
+```bash
+cd server
+python3.13 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python -m pytest -q
+.venv/bin/uvicorn app.main:app --reload --host 127.0.0.1 --port 8011
+```
+
+另开终端：
+
+```bash
+cd admin
+npm ci
+npm run dev
+# 后端使用其他端口时：
+# API_PROXY_TARGET=http://127.0.0.1:8011 npm run dev
+```
+
+本地 Python 在 `server/` 下启动，读取 `server/.env`（可从根目录 `.env.example` 复制），默认数据写入 `server/data/`。Compose 在根目录读取 `.env`，并将数据路径固定到容器持久卷 `/app/data`。模型提示词在根目录 `ai-prompts/`，本地和镜像都能读取；可用 `AI_PROMPTS_DIR` 覆盖。
+
+## 配置模型
+
+按需复制 `.env.example` 为 `.env` 并修改（不要提交密钥）：
+
+| 配置 | 含义 |
+| --- | --- |
+| `AI_PROVIDER=mock` | 默认、无密钥演示规则；不会识别图片 |
+| `AI_PROVIDER=openai` | 使用 OpenAI 兼容 Chat Completions 协议 |
+| `AI_PROVIDER=ollama` | 使用 Ollama 的兼容 `/v1/chat/completions` 接口 |
+| `AI_BASE_URL` | 截止 `/v1` 的地址，服务端追加 `/chat/completions` |
+| `AI_MODEL` / `AI_API_KEY` | 模型名 / 服务端密钥；Ollama 可留空密钥 |
+| `AI_VISION=true` | 仅在模型支持图片时开启；文字模型不会自动获得视觉能力 |
+| `APP_ENV` | 仅 `development` 允许演示登录 |
+| `SECRET_KEY` | 非开发环境必须提供独立随机值；生产身份认证尚待实现 |
+| `API_PORT` / `ADMIN_PORT` | 宿主机端口，默认 8011 / 4188 |
+
+Docker 访问本机 Ollama 通常使用 `http://host.docker.internal:11434/v1`，本地 Python 使用 `http://localhost:11434/v1`。配置后 `docker compose up -d --force-recreate api admin`。模型请求超时 60 秒；格式无效最多修复一次，仍失败保留 `needs_review`，企业可人工补录。接口协议已有自动化测试，**未使用真实模型或密钥完成联调**。
+
+## 验证与贡献
+
+- [实际验收记录](docs/VERIFICATION.md)
+- [接口与状态约定](docs/API.md)；运行后的 `/docs`、`/openapi.json` 为完整接口文档
+- [隐私与部署限制](docs/PRIVACY.md)
+- [贡献说明](CONTRIBUTING.md)
+
+```bash
+# 连接正在运行的 Mock 服务，创建独立虚构数据，可重复运行
+python3 scripts/demo.py --base-url http://localhost:4188
+# 浏览器端到端验证（创建虚构数据，不修改真实资料）
+cd admin
+npx playwright install chromium
+E2E_BASE_URL=http://localhost:4188 npm run test:e2e
+```
+
+浏览器回放覆盖上传、丢失响应后重试、人工审批、任务、客户变更确认、报告、三类草稿、复制、撤权和窄屏；截图输出到被忽略的 `artifacts/browser/`。CI 包含后端测试、两端构建、Compose Mock 流程与浏览器回放，尚未在远端执行。
+
+## 范围与许可
+
+这是本地开发 MVP，演示身份允许自选角色，不适合直接暴露到公网处理真实客户数据。未实现最终报价、自动调整工期、自动群发/发布、个人微信聊天同步、复杂 CRM 或多租户运营。正式部署前需完成真实身份认证、HTTPS、访问控制、隐私声明、备份与保留政策。
+
+[MIT License](LICENSE)。本目录是独立 Git 仓库；未创建或推送任何远端仓库。

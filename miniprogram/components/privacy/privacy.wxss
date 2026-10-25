@@ -1,0 +1,1 @@
+.privacy-mask{position:fixed;inset:0;background:#263b3580;z-index:1000;display:flex;align-items:center;padding:40rpx}.card{background:white;border-radius:20rpx;padding:36rpx}.primary{background:#215b4c;color:white;margin-top:24rpx}.secondary{margin-top:24rpx}

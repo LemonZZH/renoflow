@@ -1,0 +1,29 @@
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    app_env: str = "development"
+    secret_key: str = "local-development-key"
+    database_url: str = "sqlite:///./data/renoflow.db"
+    upload_dir: str = "./data/uploads"
+    max_upload_bytes: int = 20 * 1024 * 1024
+    ai_prompts_dir: str = str(Path(__file__).resolve().parents[2] / "ai-prompts")
+    ai_provider: Literal["mock", "openai", "ollama"] = "mock"
+    ai_base_url: str = "http://localhost:11434/v1"
+    ai_api_key: str = ""
+    ai_model: str = "qwen2.5:7b"
+    ai_vision: bool = False
+    cors_origins: str = "http://localhost:4188,http://localhost:5173"
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", case_sensitive=False)
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
+
+
+settings = get_settings()

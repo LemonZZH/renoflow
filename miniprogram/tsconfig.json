@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "ES2018",
+    "module": "CommonJS",
+    "strict": true,
+    "skipLibCheck": true,
+    "types": [
+      "miniprogram-api-typings"
+    ],
+    "rootDir": ".",
+    "outDir": "dist",
+    "lib": [
+      "ES2018"
+    ]
+  },
+  "include": [
+    "app.ts",
+    "pages/**/*.ts",
+    "utils/**/*.ts",
+    "components/**/*.ts"
+  ]
+}
