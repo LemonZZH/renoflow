@@ -1,0 +1,10 @@
+// Official Ant Design Pro access convention. Only server-verified auth/me roles are used.
+import type { InitialState } from './services/session';
+export default function access(state: InitialState | undefined) {
+  return {
+    canCompany:
+      !!state?.currentUser &&
+      ['company_admin', 'staff'].includes(state.currentUser.role),
+    canCustomer: state?.currentUser?.role === 'customer',
+  };
+}

@@ -1,0 +1,75 @@
+import { PageContainer, ProTable } from '@ant-design/pro-components';
+import { useModel } from '@umijs/max';
+import { Tag } from 'antd';
+import { useState } from 'react';
+import { LoadError } from '@/components/common';
+import { type Audit, date } from '@/services/api';
+
+const names: Record<string, string> = {
+  mock_login: '进入演示',
+  create_intake: '提交需求',
+  upload_asset: '上传附件',
+  extract_project_facts: 'AI 整理资料',
+  approve_analysis: '确认分析',
+  convert_project: '创建项目',
+  generate_client_update: '生成汇报',
+  update_client_report: '编辑或发布汇报',
+  generate_marketing_copy: '生成营销草稿',
+  edit_marketing_copy: '编辑营销草稿',
+  update_task: '更新任务',
+  draft_change_order: '发起变更',
+  update_change: '更新变更',
+  marketing_consent: '营销授权变更',
+  delete_customer_data: '删除客户资料',
+};
+export default function AuditPage() {
+  const w = useModel('workspace');
+  const [query, setQuery] = useState<Record<string, string>>({});
+  return (
+    <PageContainer
+      title="操作记录"
+      subTitle="记录资料处理、人工确认及授权操作，不保存资料正文。"
+    >
+      {w.error && <LoadError error={w.error} reload={w.refresh} />}
+      <ProTable<Audit>
+        rowKey="id"
+        headerTitle="最近 200 条操作"
+        columns={[
+          {
+            title: '操作',
+            dataIndex: 'action',
+            valueEnum: Object.fromEntries(
+              Object.entries(names).map(([k, v]) => [k, { text: v }]),
+            ),
+            render: (_, r) => <Tag>{names[r.action] || r.action}</Tag>,
+          },
+          { title: '对象类型', dataIndex: 'entity_type' },
+          {
+            title: '对象编号',
+            dataIndex: 'entity_id',
+            search: false,
+            ellipsis: true,
+          },
+          {
+            title: '时间',
+            dataIndex: 'created_at',
+            search: false,
+            render: (_, r) => date(r.created_at),
+          },
+        ]}
+        dataSource={w.audits.filter(
+          (a) =>
+            (!query.action || a.action === query.action) &&
+            (!query.entity_type || a.entity_type.includes(query.entity_type)),
+        )}
+        onSubmit={setQuery}
+        onReset={() => setQuery({})}
+        search={{ defaultCollapsed: false }}
+        options={{ reload: w.refresh }}
+        loading={w.loading}
+        pagination={{ defaultPageSize: 10 }}
+        scroll={{ x: 650 }}
+      />
+    </PageContainer>
+  );
+}

@@ -1,0 +1,7 @@
+
+src/.umi/
+src/.umi-production/
+.umi/
+
+.turbopack/
+node_modules/.cache/

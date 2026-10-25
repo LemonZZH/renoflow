@@ -23,7 +23,7 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: ${{ matrix.directory }}/package-lock.json
-      - run: npm ci && npm run build
+      - run: npm ci && npm run typecheck && npm run build
         working-directory: ${{ matrix.directory }}
       - if: matrix.directory == 'miniprogram'
         run: node scripts/test-project-summary.cjs
@@ -36,7 +36,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm ci && npx playwright install --with-deps chromium && npm run test:e2e
+      - run: npm ci && npx playwright install --with-deps chromium && npm run test:e2e && npm run test:routes && node scripts/intake-recovery-e2e.mjs
         working-directory: admin
       - run: python3 scripts/demo.py
       - if: always()

@@ -1,0 +1,267 @@
+import {
+  ArrowRightOutlined,
+  FileTextOutlined,
+  HighlightOutlined,
+  PlusOutlined,
+} from '@ant-design/icons';
+import { PageContainer, ProCard } from '@ant-design/pro-components';
+import { history, useModel, useParams } from '@umijs/max';
+import { Alert, Button, Select, Space, Tag } from 'antd';
+import { useState } from 'react';
+import {
+  Blank,
+  LoadError,
+  Loading,
+  Status,
+  useJob,
+  useRecord,
+} from '@/components/common';
+import { DraftEditor, ReportEditor } from '@/components/Editors';
+import IntakeModal from '@/components/IntakeModal';
+import {
+  Materials,
+  ProjectOverview,
+  TaskPanel,
+} from '@/components/ProjectPanels';
+import {
+  type Detail,
+  type Draft,
+  label,
+  post,
+  type Update,
+} from '@/services/api';
+
+const tabs = [
+  { key: 'overview', tab: '项目概览' },
+  { key: 'materials', tab: '沟通与资料' },
+  { key: 'tasks', tab: '任务与变更' },
+  { key: 'reports', tab: '客户汇报' },
+  { key: 'marketing', tab: '营销草稿' },
+];
+export default function ProjectWorkspace() {
+  const { id, section = 'overview' } = useParams();
+  const { initialState } = useModel('@@initialState');
+  const { data: d, error, reload } = useRecord<Detail>('/projects/' + id);
+  const { run, busy } = useJob();
+  const [selectedReport, setReport] = useState(''),
+    [selectedDraft, setDraft] = useState('');
+  const go = (part: string) => history.push('/projects/' + id + '/' + part);
+  if (!tabs.some((t) => t.key === section))
+    return (
+      <ProCard>
+        <Blank
+          text="这个项目分区不存在。"
+          action={<Button onClick={() => go('overview')}>返回项目概览</Button>}
+        />
+      </ProCard>
+    );
+  if (!d)
+    return error ? <LoadError error={error} reload={reload} /> : <Loading />;
+  const report = d.updates.find((u) => u.id === selectedReport) || d.updates[0];
+  const draft =
+    d.marketing_drafts.find((u) => u.id === selectedDraft) ||
+    d.marketing_drafts[0];
+  return (
+    <PageContainer
+      title={d.project.name}
+      subTitle={d.project.address || '地址待双方确认'}
+      className="project-workspace"
+      header={{ onBack: () => history.push('/projects') }}
+      extra={[
+        <Status key="status" value={d.project.status} />,
+        <IntakeModal
+          key="intake"
+          projectId={id}
+          onDone={() => {
+            reload();
+            go('materials');
+          }}
+          trigger={
+            <Button type="primary" icon={<PlusOutlined aria-hidden="true" />}>
+              导入项目沟通
+            </Button>
+          }
+        />,
+      ]}
+      tabList={tabs}
+      tabActiveKey={section}
+      onTabChange={go}
+      content={
+        <div className="project-meta">
+          <span>
+            客户 <b>{d.lead.customer_name}</b>
+          </span>
+          <span>
+            联系方式 <b>{d.lead.contact || '待补充'}</b>
+          </span>
+          <span>
+            营销授权{' '}
+            <b>{d.lead.marketing_consent ? '客户已授权' : '尚未授权'}</b>
+          </span>
+          <Tag>项目 #{d.project.id.slice(0, 8)}</Tag>
+        </div>
+      }
+    >
+      {error && <LoadError error={error} reload={reload} />}
+      <div className="mobile-section-switch">
+        <span>项目分区</span>
+        <Select
+          aria-label="项目分区"
+          value={section}
+          virtual={false}
+          onChange={go}
+          options={tabs.map((t) => ({ value: t.key, label: t.tab }))}
+        />
+      </div>
+      <div hidden={section !== 'overview'}>
+        <ProjectOverview d={d} go={go} />
+      </div>
+      <div hidden={section !== 'materials'}>
+        <Materials d={d} reload={reload} />
+      </div>
+      <div hidden={section !== 'tasks'}>
+        <TaskPanel d={d} reload={reload} />
+      </div>
+      <div hidden={section !== 'reports'}>
+        <div className="section-toolbar">
+          <div>
+            <h2>给客户一份清晰的进展</h2>
+            <p>基于已确认事实与任务状态生成，编辑核对后再发布。</p>
+          </div>
+          <Button
+            type="primary"
+            loading={busy}
+            icon={<FileTextOutlined aria-hidden="true" />}
+            onClick={() =>
+              run(async () => {
+                const u = await post<Update>(
+                  '/projects/' + id + '/client-updates',
+                  initialState?.token || '',
+                );
+                setReport(u.id);
+                reload();
+              }, '汇报草稿已生成。')
+            }
+          >
+            生成汇报
+          </Button>
+        </div>
+        <div className="document-workspace">
+          <ProCard
+            variant="outlined"
+            className="document-index"
+            title="汇报记录"
+          >
+            {d.updates.map((u, i) => (
+              <button
+                key={u.id}
+                className={u.id === report?.id ? 'active' : ''}
+                onClick={() => setReport(u.id)}
+              >
+                <FileTextOutlined aria-hidden="true" />
+                <span>
+                  <strong>项目进度汇报 {d.updates.length - i}</strong>
+                  <small>{u.body.slice(0, 32)}</small>
+                </span>
+                <Status value={u.status} />
+              </button>
+            ))}
+            {!d.updates.length && <Blank text="暂无汇报" />}
+          </ProCard>
+          <ProCard variant="outlined" className="document-content">
+            {d.updates.map((u) => (
+              <div hidden={u.id !== report?.id} key={u.id}>
+                <ReportEditor report={u} onSaved={reload} />
+              </div>
+            ))}
+            {!report && <Blank text="生成一份汇报草稿，从已确认事实开始。" />}
+          </ProCard>
+        </div>
+      </div>
+      <div hidden={section !== 'marketing'}>
+        <Alert
+          type={d.lead.marketing_consent ? 'success' : 'warning'}
+          showIcon
+          title={
+            d.lead.marketing_consent
+              ? '客户已授权营销用途'
+              : '客户尚未授权营销用途'
+          }
+          description={
+            d.lead.marketing_consent
+              ? '仅使用已确认事实；撤回授权会清除已有草稿，发布前仍需人工核查。'
+              : '企业不能替客户授权。客户可在需求结果或项目页面自行操作，项目服务不受影响。'
+          }
+        />
+        <div className="section-toolbar">
+          <div>
+            <h2>把真实项目，整理成好内容</h2>
+            <p>选择内容方向，生成后可继续编辑、预览和复制。</p>
+          </div>
+          <Space wrap>
+            {['moments', 'case_study', 'follow_up'].map((kind) => (
+              <Button
+                key={kind}
+                disabled={!d.lead.marketing_consent}
+                loading={busy}
+                icon={<HighlightOutlined aria-hidden="true" />}
+                onClick={() =>
+                  run(async () => {
+                    const generated = await post<Draft>(
+                      '/projects/' + id + '/marketing-drafts',
+                      initialState?.token || '',
+                      { draft_type: kind },
+                    );
+                    setDraft(generated.id);
+                    reload();
+                  }, '营销草稿已生成。')
+                }
+              >
+                生成{label(kind)}
+              </Button>
+            ))}
+          </Space>
+        </div>
+        <div className="document-workspace">
+          <ProCard
+            variant="outlined"
+            className="document-index"
+            title="内容草稿"
+          >
+            {d.marketing_drafts.map((item) => (
+              <button
+                key={item.id}
+                className={draft?.id === item.id ? 'active' : ''}
+                onClick={() => setDraft(item.id)}
+              >
+                <HighlightOutlined aria-hidden="true" />
+                <span>
+                  <strong>{item.title}</strong>
+                  <small>{label(item.draft_type)}</small>
+                </span>
+                <ArrowRightOutlined aria-hidden="true" />
+              </button>
+            ))}
+            {!draft && <Blank text="暂无草稿" />}
+          </ProCard>
+          <ProCard variant="outlined" className="document-content">
+            {d.marketing_drafts.map((item) => (
+              <div key={item.id} hidden={item.id !== draft?.id}>
+                <DraftEditor draft={item} onSaved={reload} />
+              </div>
+            ))}
+            {!draft && (
+              <Blank
+                text={
+                  d.lead.marketing_consent
+                    ? '从上方选择一种内容，生成可编辑草稿。'
+                    : '客户授权后，才能生成营销草稿。'
+                }
+              />
+            )}
+          </ProCard>
+        </div>
+      </div>
+    </PageContainer>
+  );
+}

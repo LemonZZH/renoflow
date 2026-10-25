@@ -7,3 +7,8 @@
 **/__pycache__
 **/.pytest_cache
 artifacts
+
+**/.umi
+**/.umi-production
+
+**/.turbopack

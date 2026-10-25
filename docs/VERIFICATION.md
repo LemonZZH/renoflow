@@ -45,6 +45,33 @@
 - 实际页面截图已检查；日志保存于忽略的 `artifacts/palette-browser-result.log`。
 - 小程序模拟器与真机仍待有效 AppID；未将模板编译当作平台运行结果。
 
+## Ant Design Pro / Umi Max 迁移最终验收（2026-10-25）
+
+以官方 Ant Design Pro v6.0.3（commit `adfd44085738ca953573a13322c1ba84aca8b9e3`）为模板基线，在隔离目录精简并保存 MIT 版权。公司后台已采用标准 Umi 配置、路由、initialState、access、model、request、ProLayout / PageContainer、ProTable、ProForm / ModalForm / DrawerForm。旧 Vite 入口和样式已移除；原生微信小程序保留。
+
+| 验收项 | 实际执行结果 |
+| --- | --- |
+| 安装与类型检查 | `npm ci`（含 max setup）、`npm run typecheck` 通过 |
+| 静态检查 | `npm run lint` 通过；Ant Design CLI 检查没有 deprecated / a11y / usage 问题；对固定 3–5 个选项关闭虚拟滚动有 4 条性能建议，实际不存在大列表 |
+| 生产构建 | Umi Max / Utoopack 构建通过，Docker 使用 Node 22 bookworm-slim 构建后由 Nginx 提供静态资源 |
+| 后端 | 最终 `23 passed`；数据归属、人工审批、营销授权、模型失败恢复与删除语义保持 |
+| Docker | `/healthz`、同源 `/api/v1`、前端与深链接均可访问；两个容器 healthy；仍为后台 4188 / API 8011，未清空持久卷 |
+| 现有数据 | 使用迁移前保存的客户身份读取同一项目，任务、已发布报告和客户确认记录仍在 |
+| 正常业务回放 | 最终容器地址的 `test:e2e` 通过；保留上传、提交响应丢失后幂等重试、AI 人工修改审批、任务负责人/日期/状态、补充沟通审批、客户确认变更、汇报发布查看、三类营销草稿、编辑/保存/复制与撤权删除断言 |
+| 编辑状态与字段关联 | 项目 URL 分区切换后未保存汇报仍在；多草稿/多报告使用独立表单命名空间，检查输入字段 ID 无重复 |
+| 路由与权限 | `test:routes` 通过：未登录深链接、刷新保留项目 URL、服务端角色覆盖本地伪造角色、客户无企业菜单、客户本人项目 URL、角色失效拒绝访问、活动请求 401、无效 JWT、未知路由 |
+| 错误恢复 | `intake-recovery-e2e.mjs` 通过：真实服务已接收但响应丢失后，可明确结束重试、重新编辑并以新附件发起新提交，原需求保留；检查不复用已绑定附件 |
+| 视觉与响应式 | `test:visual` 通过：1440×1000、1024×1000、390×1000；工作概览、线索详情/AI 核对、项目概览、任务/变更、营销编辑均有实际截图；无页面横向溢出；需求弹层与任务抽屉焦点、Escape、关闭后恢复焦点、手机菜单键盘操作均检查 |
+| 小程序回归 | 原生构建、类型检查、任务进度逻辑检查及官方 WXML/WXSS 编译通过，未迁移到后台框架 |
+
+角色变更与活动 401 两项使用受控 HTTP 响应覆盖来测试前端恢复；无效 JWT、客户/企业隔离及所有正常业务使用真实 FastAPI。提交响应丢失用 `route.fetch()` 先交给真实后端，再中断返回；不是伪造业务成功。Mock 指 AI 的演示 Provider。
+
+迁移前 15 张截图在 `artifacts/migration/before/`；迁移后的页面、弹层、抽屉截图在 `after/`。本地 `artifacts/migration/compare.html` 将同视口、同示例项目并排展示。验收创建了额外虚构记录，工作区总数可能变化；没有清理既有数据。
+
+最终日志：`npm-ci.log`、`typecheck.log`、`lint.log`、`antd-lint.log`、`docker-confirm.log`、`workflow-production.log`、`routes-production.log`、`recovery-production.log`、`visual-production.log`、`api-production.json`，均位于忽略的 `artifacts/migration/`。依赖实际解析为 Umi Max 4.7.27、antd 6.6.7、ProComponents 3.1.14-7、React 19.3.1，完整版本以锁文件为准。
+
+CI 已更新为安装、类型检查、构建、后端测试、Mock 流程、浏览器业务/路由/重试恢复检查；尚未推送远端，未宣称 GitHub Actions 已运行。
+
 ## 仍待外部账号配置
 
 - 已尝试微信开发者工具 CLI 自动化启动，游客占位 `touristappid` 返回 `APPID_ERROR`，未进入模拟器。需要真实 AppID 后完成开发者工具页面回放、隐私声明/弹窗、聊天文件选择、相册/拍照、真机网络、微信登录与审核。

@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     ai_api_key: str = ""
     ai_model: str = "qwen2.5:7b"
     ai_vision: bool = False
-    cors_origins: str = "http://localhost:4188,http://localhost:5173"
+    cors_origins: str = "http://localhost:4188,http://localhost:5174,http://localhost:5173"
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", case_sensitive=False)
 

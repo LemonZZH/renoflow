@@ -1,6 +1,6 @@
 # RenoFlow Mini
 
-面向家装公司与客户的开源 AI 协作 MVP：原生微信小程序 + React/Vite 公司后台 + FastAPI。默认使用 Mock AI、SQLite 与本地文件存储，不需要模型密钥。
+面向家装公司与客户的开源 AI 协作 MVP：原生微信小程序 + Ant Design Pro v6 / Umi Max 公司后台 + FastAPI。默认使用 Mock AI、SQLite 与本地文件存储，不需要模型密钥。
 
 客户主动提交需求和附件 → AI 整理 → 工作人员核对 → 线索转项目 → 任务与变更 → 发布客户进度 → 客户授权后生成可编辑营销草稿。AI 建议不直接执行，变更最终由客户确认，营销内容只供人工复制发布。
 
@@ -81,7 +81,7 @@ python3.13 -m venv .venv
 ```bash
 cd admin
 npm ci
-npm run dev
+npm run dev  # Umi Max，默认 http://localhost:5174
 # 后端使用其他端口时：
 # API_PROXY_TARGET=http://127.0.0.1:8011 npm run dev
 ```
@@ -108,6 +108,8 @@ Docker 访问本机 Ollama 通常使用 `http://host.docker.internal:11434/v1`�
 
 ## 验证与贡献
 
+- [后台框架迁移计划](docs/ADMIN_FRAMEWORK_PLAN.md)
+- [上游模板与许可证](admin/UPSTREAM.md)
 - [界面参考与项目导航](docs/DESIGN.md)
 - [实际验收记录](docs/VERIFICATION.md)
 - [接口与状态约定](docs/API.md)；运行后的 `/docs`、`/openapi.json` 为完整接口文档
@@ -121,9 +123,18 @@ python3 scripts/demo.py --base-url http://localhost:4188
 cd admin
 npx playwright install chromium
 E2E_BASE_URL=http://localhost:4188 npm run test:e2e
+E2E_BASE_URL=http://localhost:4188 npm run test:routes
+E2E_BASE_URL=http://localhost:4188 node scripts/intake-recovery-e2e.mjs
+E2E_BASE_URL=http://localhost:4188 npm run test:visual
 ```
 
-浏览器回放覆盖上传、丢失响应后重试、人工审批、任务、客户变更确认、报告、三类草稿、复制、撤权和窄屏；截图输出到被忽略的 `artifacts/browser/`。CI 包含后端测试、两端构建、Compose Mock 流程与浏览器回放，尚未在远端执行。
+后台基于官方 Ant Design Pro **v6.0.3** 模板，使用 Umi 路由/布局/访问控制/请求/模型，以及 ProTable、ProForm、ModalForm、DrawerForm。模板出处与裁剪范围见 `admin/UPSTREAM.md`，MIT 版权声明保留在 `admin/LICENSE.ant-design-pro`。没有启用模板的演示 API、模拟用户或分析追踪。
+
+后台 URL 可以直接访问及刷新：`/overview`、`/leads`、`/leads/:id`、`/projects`、`/projects/:id/overview`、`/projects/:id/materials`、`/projects/:id/tasks`、`/projects/:id/reports`、`/projects/:id/marketing`、`/marketing`、`/audit`。浏览器客户使用独立的 `/customer` 与 `/customer/projects/:id` 布局。每次初次访问根据真实 `/auth/me` 校验身份，本地存储中的角色不会授予权限。
+
+浏览器回放保留上传、丢失响应后重试、人工审批、任务、客户变更确认、报告、三类草稿、复制、撤权和窄屏检查。路由专项覆盖未登录深链接、刷新、客户访问企业 URL、角色/令牌失效和未知路由。视觉脚本自动准备虚构资料，检查 1440 / 1024 / 390px 的五类页面、表单弹层与焦点；截图在被忽略的 `artifacts/migration/after/`，迁移前截图在 `before/`。运行 `cd admin && node scripts/compare-screenshots.mjs` 可生成本地对比页。
+
+CI 包含后端测试、两端构建、Compose Mock 流程、浏览器回放与路由专项，工作流尚未在远端执行。
 
 ## 范围与许可
 
