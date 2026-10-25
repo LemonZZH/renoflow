@@ -5,7 +5,8 @@
   "scripts": {
     "build": "tsc && node scripts/copy-assets.mjs",
     "typecheck": "tsc --noEmit",
-    "check:wechat": "node scripts/check-wechat.mjs"
+    "check:wechat": "node scripts/check-wechat.mjs",
+    "test": "npm run build && node scripts/test-project-summary.cjs"
   },
   "devDependencies": {
     "typescript": "^5.8.0",

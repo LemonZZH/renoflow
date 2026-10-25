@@ -25,6 +25,9 @@ jobs:
           cache-dependency-path: ${{ matrix.directory }}/package-lock.json
       - run: npm ci && npm run build
         working-directory: ${{ matrix.directory }}
+      - if: matrix.directory == 'miniprogram'
+        run: node scripts/test-project-summary.cjs
+        working-directory: miniprogram
   compose:
     runs-on: ubuntu-latest
     steps:

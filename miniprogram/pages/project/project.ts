@@ -5,8 +5,15 @@ import {
   statusLabel,
   type ProjectDetail,
 } from "../../utils/api";
+import { projectSummary, type ProjectSummary } from "../../utils/project";
 Page({
-  data: { id: "", detail: null as ProjectDetail | null, busy: false },
+  data: {
+    id: "",
+    detail: null as ProjectDetail | null,
+    summary: null as ProjectSummary | null,
+    taskFilter: "all",
+    busy: false,
+  },
   onLoad(q: Record<string, string>) {
     this.setData({ id: q.id || "" });
   },
@@ -19,9 +26,10 @@ Page({
       await ensureLogin();
       const d = await request<ProjectDetail>("/projects/" + this.data.id);
       this.setData({
+        summary: projectSummary(d),
         detail: {
           ...d,
-          tasks: d.tasks.map((t) => ({ ...t, status: statusLabel(t.status) })),
+          tasks: d.tasks.map((t) => ({ ...t, label: statusLabel(t.status) })),
           changes: d.changes.map((c) => ({
             ...c,
             label: statusLabel(c.status),
@@ -33,6 +41,9 @@ Page({
     } finally {
       this.setData({ busy: false });
     }
+  },
+  filter(e: WechatMiniprogram.TouchEvent) {
+    this.setData({ taskFilter: e.currentTarget.dataset.filter });
   },
   change() {
     wx.navigateTo({ url: "/pages/change/change?project=" + this.data.id });

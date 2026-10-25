@@ -8,7 +8,10 @@ import {
 import {
   ArrowUpRight,
   ArrowLeft,
-  Bell,
+  Clock3,
+  CircleDot,
+  ArrowRight,
+  FolderOpen,
   BookOpen,
   Check,
   CheckCircle2,
@@ -319,6 +322,36 @@ export default function App() {
             </button>
           )}
         </nav>
+        {mode === "admin" && (
+          <div className="project-shortcuts">
+            <span className="nav-caption">
+              最近项目 <span>{projects.length}</span>
+            </span>
+            {projects.slice(0, 5).map((p) => (
+              <button
+                key={p.id}
+                className={
+                  selected === p.id && tab === "projects" ? "active" : ""
+                }
+                onClick={() => navigate("projects", p.id)}
+              >
+                <span className="project-marker" />
+                <span>{p.name}</span>
+                <ChevronRight size={13} />
+              </button>
+            ))}
+            {!projects.length && (
+              <p className="fine">需求转为项目后，在这里快速切换。</p>
+            )}
+            <button
+              className="all-projects"
+              onClick={() => navigate("projects")}
+            >
+              <FolderOpen size={15} />
+              查看全部项目
+            </button>
+          </div>
+        )}
         <div className="sidebar-bottom">
           <div className="assist-card">
             <Sparkles size={20} />
@@ -433,29 +466,24 @@ export default function App() {
           </div>
           {mode === "admin" && tab === "overview" && (
             <>
-              <div className="hero-banner">
+              <div className="workspace-intro">
                 <div>
-                  <span className="eyebrow">让好设计，从好沟通开始</span>
-                  <h2>今天，离理想的家更近一步。</h2>
-                  <p>把散落的聊天、图片和文件，整理成清晰的下一步。</p>
-                  <button
-                    className="text-button"
-                    onClick={() => navigate("leads")}
-                  >
-                    查看客户需求 <ArrowUpRight size={17} />
-                  </button>
+                  <span className="status-dot" />
+                  工作室正在有序推进 <span className="intro-divider">
+                    /
+                  </span>{" "}
+                  {new Intl.DateTimeFormat("zh-CN", {
+                    month: "long",
+                    day: "numeric",
+                    weekday: "long",
+                  }).format(new Date())}
                 </div>
-                <div className="house-scene">
-                  <div className="sun" />
-                  <div className="roof" />
-                  <div className="building">
-                    <i />
-                    <i />
-                    <b />
-                  </div>
-                  <div className="tree" />
-                  <div className="ground" />
-                </div>
+                <button
+                  className="text-button"
+                  onClick={() => navigate("projects")}
+                >
+                  进入项目空间 <ArrowRight size={16} />
+                </button>
               </div>
               <div className="stats">
                 {[
@@ -513,30 +541,57 @@ export default function App() {
                     open={(id) => navigate("leads", id)}
                   />
                 </section>
-                <section className="panel path-card">
-                  <span className="eyebrow">工作流 · HOW IT WORKS</span>
-                  <h2>
-                    从一句想法，
-                    <br />
-                    到一次有序行动。
-                  </h2>
-                  {[
-                    "收集文字、图片与文件",
-                    "AI 提取需求和待办",
-                    "核对事实，推进项目",
-                    "基于授权资料生成文案",
-                  ].map((x, i) => (
-                    <div className="step" key={x}>
-                      <span>0{i + 1}</span>
-                      {x}
-                      {i === 3 ? (
-                        <Sparkles size={15} />
-                      ) : (
-                        <ChevronRight size={15} />
-                      )}
-                    </div>
-                  ))}
-                  <p className="fine">客户数据与营销授权由客户自主控制。</p>
+                <section className="panel attention-panel">
+                  <div className="section-heading">
+                    <h2>接下来，关注这些</h2>
+                    <CircleDot size={18} />
+                  </div>
+                  <button
+                    className="attention-item"
+                    onClick={() => navigate("leads")}
+                  >
+                    <span className="attention-icon amber">
+                      <ClipboardList size={19} />
+                    </span>
+                    <span>
+                      <strong>核对客户需求</strong>
+                      <small>
+                        {leads.filter((l) => l.status === "new").length}{" "}
+                        条新线索等待整理
+                      </small>
+                    </span>
+                    <ArrowUpRight size={17} />
+                  </button>
+                  <button
+                    className="attention-item"
+                    onClick={() => navigate("projects")}
+                  >
+                    <span className="attention-icon sage">
+                      <FolderKanban size={19} />
+                    </span>
+                    <span>
+                      <strong>跟进装修项目</strong>
+                      <small>{projects.length} 个项目可查看最新进展</small>
+                    </span>
+                    <ArrowUpRight size={17} />
+                  </button>
+                  <button
+                    className="attention-item"
+                    onClick={() => navigate("marketing")}
+                  >
+                    <span className="attention-icon stone">
+                      <FileText size={19} />
+                    </span>
+                    <span>
+                      <strong>核对内容草稿</strong>
+                      <small>{drafts.length} 份草稿，发布前人工检查</small>
+                    </span>
+                    <ArrowUpRight size={17} />
+                  </button>
+                  <div className="quiet-note">
+                    <ShieldCheck size={16} />
+                    <span>重要行动经人工确认，营销授权由客户掌握。</span>
+                  </div>
                 </section>
               </div>
             </>
@@ -600,29 +655,63 @@ export default function App() {
                     busy={busy}
                   />
                 )}
+                {mode === "admin" && (
+                  <div className="project-list-toolbar">
+                    <div>
+                      <h2>
+                        项目空间{" "}
+                        <span className="count">{projects.length}</span>
+                      </h2>
+                      <p className="muted">
+                        按客户与项目组织沟通、资料和下一步。
+                      </p>
+                    </div>
+                    <label className="search">
+                      <Search size={16} />
+                      <input
+                        aria-label="搜索项目"
+                        placeholder="搜索项目名称或地址"
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                      />
+                    </label>
+                  </div>
+                )}
                 <section className="project-grid">
-                  {projects.map((p) => (
-                    <button
-                      className="project-card"
-                      onClick={() => setSelected(p.id)}
-                      key={p.id}
-                    >
-                      <div className="project-illustration">
-                        <House size={42} strokeWidth={1} />
-                        <span>RENO / {p.id.slice(0, 4).toUpperCase()}</span>
-                      </div>
-                      <div>
-                        <Badge value={p.status} />
-                        <h2>{p.name}</h2>
-                        <p>{p.address || "地址待确认"}</p>
-                        <footer>
-                          {date(p.created_at)}
+                  {projects
+                    .filter((p) =>
+                      (p.name + " " + (p.address || "")).includes(search),
+                    )
+                    .map((p) => (
+                      <button
+                        className="project-card"
+                        onClick={() => setSelected(p.id)}
+                        key={p.id}
+                      >
+                        <div className="project-illustration">
+                          <FolderOpen size={24} strokeWidth={1.5} />
+                          <span>
+                            PROJECT / {p.id.slice(0, 4).toUpperCase()}
+                          </span>
                           <ArrowUpRight size={18} />
-                        </footer>
-                      </div>
-                    </button>
-                  ))}
+                        </div>
+                        <div>
+                          <Badge value={p.status} />
+                          <h2>{p.name}</h2>
+                          <p>{p.address || "地址待确认"}</p>
+                          <footer>
+                            {date(p.created_at)}
+                            <ArrowUpRight size={18} />
+                          </footer>
+                        </div>
+                      </button>
+                    ))}
                 </section>
+                {search &&
+                  projects.length > 0 &&
+                  !projects.some((p) =>
+                    (p.name + " " + (p.address || "")).includes(search),
+                  ) && <Empty>没有匹配的项目，试试其他名称或地址。</Empty>}
                 {projects.length === 0 && (
                   <section className="panel">
                     <Empty>
@@ -1499,6 +1588,14 @@ function ProjectPage({
     [importing, setImporting] = useState(false);
   const [changeTitle, setChangeTitle] = useState(""),
     [changeText, setChangeText] = useState("");
+  const [section, setSection] = useState("overview");
+  const projectTabs = [
+    ["overview", "项目概览"],
+    ["materials", "沟通与资料"],
+    ["tasks", "任务与变更"],
+    ["reports", "客户汇报"],
+    ["marketing", "营销草稿"],
+  ];
   useEffect(() => {
     let live = true;
     api<Detail>("/projects/" + id, token)
@@ -1511,6 +1608,18 @@ function ProjectPage({
     };
   }, [id, token, version]);
   if (!d) return <p>{error || "正在加载…"}</p>;
+  const activeTasks = d.tasks.filter((t) => t.status !== "cancelled");
+  const done = activeTasks.filter((t) => t.status === "done").length;
+  const percent = activeTasks.length
+    ? Math.round((done / activeTasks.length) * 100)
+    : 0;
+  const waiting = d.changes.filter(
+    (c) => c.status === "awaiting_customer",
+  ).length;
+  const review = d.analyses.filter((a) => a.status !== "approved").length;
+  const risks = d.analyses
+    .filter((a) => a.status === "approved")
+    .flatMap((a) => a.result_json.risks || []);
   return (
     <>
       <button className="back" onClick={back}>
@@ -1528,9 +1637,164 @@ function ProjectPage({
           导入项目沟通
         </button>
       </section>
-      <div className="detail-grid">
-        <div>
-          <section className="panel">
+      {!customer && (
+        <nav className="project-tabs" aria-label="项目内导航">
+          {projectTabs.map(([key, text]) => (
+            <button
+              key={key}
+              aria-current={section === key ? "page" : undefined}
+              className={section === key ? "active" : ""}
+              onClick={() => setSection(key)}
+            >
+              {text}
+              {key === "materials" && review > 0 && <span>{review}</span>}
+              {key === "tasks" && waiting > 0 && <span>{waiting}</span>}
+            </button>
+          ))}
+        </nav>
+      )}
+      {!customer && section === "overview" && (
+        <div className="project-overview">
+          <section className="panel project-progress">
+            <div className="section-heading">
+              <div>
+                <p className="eyebrow">PROJECT SNAPSHOT</p>
+                <h2>每一步，都有进展</h2>
+              </div>
+              <span className="badge">{label(d.project.status)}</span>
+            </div>
+            <div className="progress-summary">
+              <strong>
+                {percent}
+                <span>%</span>
+              </strong>
+              <div>
+                已完成任务
+                <small>
+                  {done} / {activeTasks.length} 项 · 不含已取消任务
+                </small>
+              </div>
+            </div>
+            <progress max={100} value={percent} aria-label="已完成任务比例" />
+            <div className="project-metrics">
+              <button onClick={() => setSection("materials")}>
+                <strong>{review}</strong>
+                <span>
+                  待核对资料 <ArrowUpRight size={14} />
+                </span>
+              </button>
+              <button onClick={() => setSection("tasks")}>
+                <strong>{waiting}</strong>
+                <span>
+                  待客户确认 <ArrowUpRight size={14} />
+                </span>
+              </button>
+              <button onClick={() => setSection("reports")}>
+                <strong>
+                  {d.updates.filter((u) => u.status === "published").length}
+                </strong>
+                <span>
+                  已发布汇报 <ArrowUpRight size={14} />
+                </span>
+              </button>
+            </div>
+          </section>
+          <section className="panel project-next">
+            <div className="section-heading">
+              <h2>项目下一步</h2>
+              <Clock3 size={18} />
+            </div>
+            {activeTasks
+              .filter((t) => t.status !== "done")
+              .slice(0, 3)
+              .map((t) => (
+                <button
+                  className="next-task"
+                  key={t.id}
+                  onClick={() => setSection("tasks")}
+                >
+                  <CircleDot size={17} />
+                  <span>
+                    <strong>{t.title}</strong>
+                    <small>
+                      {t.owner_role || "待分配"} · {t.due_date || "日期待安排"}
+                    </small>
+                  </span>
+                  <Badge value={t.status} />
+                </button>
+              ))}
+            {!activeTasks.some((t) => t.status !== "done") && (
+              <p className="muted">
+                {activeTasks.length
+                  ? "当前任务已完成，可核对资料或发布进度汇报。"
+                  : "尚无已确认任务，先核对客户需求。"}
+              </p>
+            )}
+            <button className="text-button" onClick={() => setSection("tasks")}>
+              查看全部任务与变更 <ArrowRight size={16} />
+            </button>
+          </section>
+          <section className="panel project-recent">
+            <div className="section-heading">
+              <h2>最近沟通</h2>
+              <button
+                className="text-button"
+                onClick={() => setSection("materials")}
+              >
+                查看全部 <ChevronRight size={15} />
+              </button>
+            </div>
+            {d.intakes.slice(0, 2).map((i) => (
+              <div className="recent-intake" key={i.id}>
+                <span className="attention-icon sage">
+                  <FileText size={18} />
+                </span>
+                <div>
+                  <small>{date(i.created_at)}</small>
+                  <p>
+                    {i.text || "附件资料"}
+                    {i.asset_ids.length > 0 && (
+                      <span className="muted">
+                        {" "}
+                        · {i.asset_ids.length} 个附件
+                      </span>
+                    )}
+                  </p>
+                </div>
+              </div>
+            ))}
+            {!d.intakes.length && (
+              <p className="muted">暂无项目沟通，点击上方导入资料。</p>
+            )}
+          </section>
+          <section className="panel project-risk">
+            <div className="section-heading">
+              <h2>已核对的风险</h2>
+              <ShieldCheck size={18} />
+            </div>
+            {risks.length ? (
+              <Lines items={risks.map((r) => r.description)} />
+            ) : (
+              <p className="muted">
+                暂无已核对的风险记录。待核对信息请到沟通与资料查看。
+              </p>
+            )}
+            <button
+              className="text-button"
+              onClick={() => setSection("materials")}
+            >
+              核对项目资料 <ArrowRight size={16} />
+            </button>
+          </section>
+        </div>
+      )}
+      <div
+        className="detail-grid project-workspace"
+        data-section={customer ? "customer" : section}
+        hidden={!customer && section === "overview"}
+      >
+        <div hidden={!customer && !["tasks", "reports"].includes(section)}>
+          <section className="panel" hidden={!customer && section !== "tasks"}>
             <div className="section-heading">
               <h2>项目待办</h2>
               <span className="count">
@@ -1587,7 +1851,7 @@ function ProjectPage({
               <Empty>工作人员确认资料后，待办会出现在这里。</Empty>
             )}
           </section>
-          <section className="panel">
+          <section className="panel" hidden={!customer && section !== "tasks"}>
             <div className="section-heading">
               <h2>变更与确认</h2>
               <ClipboardList size={18} />
@@ -1680,7 +1944,10 @@ function ProjectPage({
               </button>
             </form>
           </section>
-          <section className="panel">
+          <section
+            className="panel"
+            hidden={!customer && section !== "reports"}
+          >
             <div className="section-heading">
               <h2>进度汇报</h2>
               {!customer && (
@@ -1714,85 +1981,132 @@ function ProjectPage({
             )}
           </section>
         </div>
-        <div>
-          {!customer && <section className="panel project-intakes"><h2>项目沟通原文</h2>{d.intakes.map(i=><div className="intake-item" key={i.id}><p className="prewrap">{i.text||'附件资料'}</p>{d.assets.filter(a=>i.asset_ids.includes(a.id)).map(a=><div key={a.id}><button className="text-button" disabled={busy} onClick={()=>perform(()=>downloadAsset(a,token))}>{a.filename} · 下载原件</button>{a.parse_note&&<p className="note">{a.parse_note}</p>}</div>)}<button className="secondary" disabled={busy} onClick={()=>perform(()=>post('/intakes/'+i.id+'/analyze',token),'沟通已整理，等待人工确认')}>整理这条沟通 / 重试</button></div>)}</section>}
-          {!customer &&
-            d.analyses.map((a) => (
-              <AnalysisCard
-                key={a.id + version}
-                analysis={a}
-                token={token}
-                perform={perform}
-                busy={busy}
-              />
-            ))}
-          <section className="panel">
-            <h2>
-              <ShieldCheck size={18} />
-              资料与授权
-            </h2>
-            <p className="muted">
-              {d.lead.marketing_consent
-                ? "已授权使用脱敏的已确认资料生成营销草稿。"
-                : "营销用途尚未授权。项目服务不受影响。"}
-            </p>
-            {customer ? (
-              <button
-                className="secondary"
-                disabled={busy}
-                onClick={() =>
-                  perform(
-                    () =>
-                      patch("/leads/" + d.lead.id + "/consent", token, {
-                        marketing_consent: !d.lead.marketing_consent,
-                      }),
-                    "授权状态已更新",
-                  )
-                }
-              >
-                {d.lead.marketing_consent ? "撤回营销授权" : "授权生成营销草稿"}
-              </button>
-            ) : (
-              <>
-                <div className="stack-actions">
-                  {["moments", "case_study", "follow_up"].map((type) => (
+        <div
+          hidden={!customer && !["materials", "marketing"].includes(section)}
+        >
+          <div hidden={!customer && section !== "materials"}>
+            {!customer && (
+              <section className="panel project-intakes">
+                <h2>项目沟通原文</h2>
+                {d.intakes.map((i) => (
+                  <div className="intake-item" key={i.id}>
+                    <p className="prewrap">{i.text || "附件资料"}</p>
+                    {d.assets
+                      .filter((a) => i.asset_ids.includes(a.id))
+                      .map((a) => (
+                        <div key={a.id}>
+                          <button
+                            className="text-button"
+                            disabled={busy}
+                            onClick={() =>
+                              perform(() => downloadAsset(a, token))
+                            }
+                          >
+                            {a.filename} · 下载原件
+                          </button>
+                          {a.parse_note && (
+                            <p className="note">{a.parse_note}</p>
+                          )}
+                        </div>
+                      ))}
                     <button
                       className="secondary"
-                      disabled={busy || !d.lead.marketing_consent}
-                      key={type}
+                      disabled={busy}
                       onClick={() =>
                         perform(
-                          () =>
-                            post(
-                              "/projects/" + id + "/marketing-drafts",
-                              token,
-                              { draft_type: type },
-                            ),
-                          "营销草稿已生成",
+                          () => post("/intakes/" + i.id + "/analyze", token),
+                          "沟通已整理，等待人工确认",
                         )
                       }
                     >
-                      <Sparkles size={16} />
-                      生成{label(type)}
+                      整理这条沟通 / 重试
                     </button>
-                  ))}
-                </div>
-                <p className="fine">
-                  仅使用已确认事实，生成后请核对再复制发布。
-                </p>
-              </>
+                  </div>
+                ))}
+              </section>
             )}
-          </section>
-          {!customer &&
-            d.marketing_drafts.map((draft) => (
-              <DraftCard
-                key={draft.id}
-                draft={draft}
-                token={token}
-                perform={perform}
-                busy={busy}
-              />
-            ))}
+            {!customer &&
+              d.analyses.map((a) => (
+                <AnalysisCard
+                  key={a.id + version}
+                  analysis={a}
+                  token={token}
+                  perform={perform}
+                  busy={busy}
+                />
+              ))}
+          </div>
+          <div hidden={!customer && section !== "marketing"}>
+            <section className="panel">
+              <h2>
+                <ShieldCheck size={18} />
+                资料与授权
+              </h2>
+              <p className="muted">
+                {d.lead.marketing_consent
+                  ? "已授权使用脱敏的已确认资料生成营销草稿。"
+                  : "营销用途尚未授权。项目服务不受影响。"}
+              </p>
+              {customer ? (
+                <button
+                  className="secondary"
+                  disabled={busy}
+                  onClick={() =>
+                    perform(
+                      () =>
+                        patch("/leads/" + d.lead.id + "/consent", token, {
+                          marketing_consent: !d.lead.marketing_consent,
+                        }),
+                      "授权状态已更新",
+                    )
+                  }
+                >
+                  {d.lead.marketing_consent
+                    ? "撤回营销授权"
+                    : "授权生成营销草稿"}
+                </button>
+              ) : (
+                <>
+                  <div className="stack-actions">
+                    {["moments", "case_study", "follow_up"].map((type) => (
+                      <button
+                        className="secondary"
+                        disabled={busy || !d.lead.marketing_consent}
+                        key={type}
+                        onClick={() =>
+                          perform(
+                            () =>
+                              post(
+                                "/projects/" + id + "/marketing-drafts",
+                                token,
+                                { draft_type: type },
+                              ),
+                            "营销草稿已生成",
+                          )
+                        }
+                      >
+                        <Sparkles size={16} />
+                        生成{label(type)}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="fine">
+                    仅使用已确认事实，生成后请核对再复制发布。
+                  </p>
+                </>
+              )}
+            </section>
+            {!customer &&
+              d.marketing_drafts.map((draft) => (
+                <DraftCard
+                  key={draft.id}
+                  draft={draft}
+                  token={token}
+                  perform={perform}
+                  busy={busy}
+                />
+              ))}
+          </div>
         </div>
       </div>
       {importing && (
@@ -1803,7 +2117,10 @@ function ProjectPage({
             projectId={id}
             perform={perform}
             busy={busy}
-            onDone={() => setImporting(false)}
+            onDone={() => {
+              setImporting(false);
+              setSection("materials");
+            }}
           />
         </Modal>
       )}

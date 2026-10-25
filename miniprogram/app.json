@@ -1,1 +1,43 @@
-{"pages":["pages/index/index","pages/intake/intake","pages/result/result","pages/projects/projects","pages/project/project","pages/change/change","pages/privacy/privacy"],"window":{"navigationBarTitleText":"RenoFlow · 我的家","navigationBarBackgroundColor":"#f6f7f1","navigationBarTextStyle":"black","backgroundColor":"#f6f7f1"},"style":"v2","sitemapLocation":"sitemap.json","__usePrivacyCheck__":true,"networkTimeout":{"request":150000,"uploadFile":60000},"tabBar":{"color":"#89927f","selectedColor":"#215b4c","backgroundColor":"#ffffff","list":[{"pagePath":"pages/index/index","text":"我的家"},{"pagePath":"pages/projects/projects","text":"装修项目"},{"pagePath":"pages/privacy/privacy","text":"资料与隐私"}]}}
+{
+  "pages": [
+    "pages/index/index",
+    "pages/intake/intake",
+    "pages/result/result",
+    "pages/projects/projects",
+    "pages/project/project",
+    "pages/change/change",
+    "pages/privacy/privacy"
+  ],
+  "window": {
+    "navigationBarTitleText": "RenoFlow · 我的家",
+    "navigationBarBackgroundColor": "#f6f6f3",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#f6f6f3"
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "__usePrivacyCheck__": true,
+  "networkTimeout": {
+    "request": 150000,
+    "uploadFile": 60000
+  },
+  "tabBar": {
+    "color": "#8e9b7f",
+    "selectedColor": "#d96d48",
+    "backgroundColor": "#ffffff",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "text": "我的家"
+      },
+      {
+        "pagePath": "pages/projects/projects",
+        "text": "装修项目"
+      },
+      {
+        "pagePath": "pages/privacy/privacy",
+        "text": "资料与隐私"
+      }
+    ]
+  }
+}

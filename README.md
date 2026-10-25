@@ -51,6 +51,7 @@ cd miniprogram
 npm ci
 npm run build
 npm run typecheck
+npm test  # 任务进度与今日待办的纯逻辑检查
 # 可选：已安装 macOS 微信开发者工具时检查 WXML/WXSS
 npm run check:wechat
 ```
@@ -107,6 +108,7 @@ Docker 访问本机 Ollama 通常使用 `http://host.docker.internal:11434/v1`�
 
 ## 验证与贡献
 
+- [界面参考与项目导航](docs/DESIGN.md)
 - [实际验收记录](docs/VERIFICATION.md)
 - [接口与状态约定](docs/API.md)；运行后的 `/docs`、`/openapi.json` 为完整接口文档
 - [隐私与部署限制](docs/PRIVACY.md)
