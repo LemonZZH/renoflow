@@ -75,11 +75,14 @@ class OpenAICompatibleProvider:
         response = httpx.post(
             settings.ai_base_url.rstrip("/") + "/chat/completions",
             headers=headers,
-            json={"model": settings.ai_model, "temperature": 0.2, "max_tokens": 5000, "messages": messages},
+            json={"model": settings.ai_model, "temperature": 0.2, "max_tokens": settings.ai_max_tokens, "messages": messages},
             timeout=settings.ai_timeout,
         )
         response.raise_for_status()
-        content = response.json()["choices"][0]["message"]["content"]
+        choice = response.json()["choices"][0]
+        if choice.get("finish_reason") == "length":
+            raise ValueError("模型输出被截断（finish_reason=length），请提高 max_tokens 或缩短输入")
+        content = choice["message"]["content"]
         if not isinstance(content, str):
             raise ValueError("模型响应缺少文本内容")
         return content
