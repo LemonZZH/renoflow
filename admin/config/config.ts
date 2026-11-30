@@ -24,7 +24,7 @@ export default defineConfig({
           borderRadius: 10,
           fontSize: 14,
           fontFamily:
-            'Inter,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif',
+            'Geist,Inter,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif',
           controlHeight: 40,
         },
         components: {

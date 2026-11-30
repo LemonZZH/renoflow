@@ -12,7 +12,7 @@
 docker compose up --build -d --wait
 ```
 
-无需创建 `.env`。默认后台 [http://localhost:4188](http://localhost:4188)，API 文档 [http://localhost:8011/docs](http://localhost:8011/docs)。浏览器通过 Nginx 同源 `/api` 访问后端，可用服务器 IP 访问后台，无需重建前端 API 地址。
+无需创建 `.env`。默认后台 [http://localhost:4188](http://localhost:4188)，API 文档 [http://localhost:8011/docs](http://localhost:8011/docs)。浏览器通过 Nginx 同源 `/api` 访问后端；默认端口只绑定本机，外部访问请使用 `deploy/` 中的 HTTPS 反向代理配置。
 
 如果端口被占用：
 
@@ -41,6 +41,7 @@ docker compose down          # 删除容器，命名卷中的数据库和附件�
 6. 公司生成、编辑、发布进度汇报，客户刷新后查看。汇报是基于已确认事实和任务状态的确定性模板，不冒充真实模型生成。
 7. 客户本人授权营销后，公司生成朋友圈短文、装修案例、客户跟进草稿，编辑、保存和复制。客户撤权后已有草稿会删除，继续生成被拒绝。
 8. 客户可删除本人提交的需求、附件和关联项目；不包含正文的审计事件保留。
+9. production 的企业管理员可在「员工账号」中创建、改密码、启停用员工；员工只能进入业务工作区，账号变更会出现在「操作记录」。
 
 公司「导入示例线索」使用虚构客户并保存其独立客户演示会话，方便切换体验。它会替换本浏览器的客户演示会话。公司直接登记的需求标为「公司代录」，不会成为任意演示客户的项目。演示登录每次创建新身份；退出或清除浏览器/小程序存储后不能冒用旧客户编号找回资料。
 
@@ -61,7 +62,7 @@ npm run check:wechat
 - 编辑 `utils/config.ts` 的 `API_BASE`：本次后端为 `http://localhost:8011`，也可通过后台同源地址 `http://localhost:4188` 访问。修改后重新构建。该值是源码配置，不读取根目录 `.env`。
 - 模拟器的 localhost 指电脑；真机的 localhost 指手机。局域网调试须使用电脑 LAN IP、同一网络、开放端口，并仅在开发工具调试设置中关闭合法域名校验。发布必须使用配置过的 HTTPS request / uploadFile / downloadFile 域名。
 - 将 `project.config.json` 的游客占位 AppID 替换为自己的 AppID；配置隐私保护指引及涉及图片/聊天文件选择的声明。选择资料前调用隐私授权，有同意和拒绝入口；不会在加载时读取剪贴板。
-- `AUTH_MODE=mock` 是开发身份。`AUTH_MODE=wechat` 会调用预留微信接口，该接口目前明确返回 **501**；必须实现服务端 code2Session、用户身份映射和生产登录后才能上线。
+- `AUTH_MODE=mock` 是开发身份。`AUTH_MODE=wechat` 会调用服务端微信 `jscode2session` 并映射客户身份；必须配置真实 AppID/AppSecret、HTTPS 合法域名并完成真机验收后才能上线。
 - 当前开发者工具 CLI 对 `touristappid` 返回 `APPID_ERROR`。已通过 TypeScript、页面打包以及本机官方 WXML/WXSS 编译器检查，**未完成开发者工具模拟器、真机登录、隐私弹窗、聊天选择器及微信审核验收**。
 
 ## 本地开发
@@ -100,13 +101,26 @@ npm run dev  # Umi Max，默认 http://localhost:5174
 | `AI_BASE_URL` | 截止 `/v1` 的地址，服务端追加 `/chat/completions` |
 | `AI_MODEL` / `AI_API_KEY` | 模型名 / 服务端密钥；Ollama 可留空密钥 |
 | `AI_VISION=true` | 仅在模型支持图片时开启；文字模型不会自动获得视觉能力 |
-| `APP_ENV` | 仅 `development` 允许演示登录 |
-| `SECRET_KEY` | 非开发环境必须提供独立随机值；生产身份认证尚待实现 |
+| `APP_ENV` | 仅 `development` 允许演示登录；非开发环境会拒绝 Mock AI |
+| `SECRET_KEY` | 非开发环境必须提供至少 32 个字符的独立随机值 |
+| `WECHAT_APP_ID` / `WECHAT_APP_SECRET` | 小程序微信登录的服务端凭据；非开发环境必须提供 |
+| `WECHAT_API_BASE_URL` / `WECHAT_TIMEOUT_SECONDS` | 微信 API 地址和 code2Session 超时时间 |
+| `BOOTSTRAP_ADMIN_LOGIN` / `BOOTSTRAP_ADMIN_PASSWORD` | 首次没有企业员工时创建 company_admin；密码只在首次启动时哈希保存 |
 | `API_PORT` / `ADMIN_PORT` | 宿主机端口，默认 8011 / 4188 |
 
 Docker 访问本机 Ollama 通常使用 `http://host.docker.internal:11434/v1`，本地 Python 使用 `http://localhost:11434/v1`。配置后 `docker compose up -d --force-recreate api admin`。模型请求超时 60 秒；格式无效最多修复一次，仍失败保留 `needs_review`，企业可人工补录。接口协议已有自动化测试，**未使用真实模型或密钥完成联调**。
 
 ## 验证与贡献
+
+从仓库根目录运行完整的本地静态检查：
+
+```bash
+./scripts/verify-local.sh
+```
+
+该命令依次执行后端测试、公司后台类型检查/生产构建，以及微信小程序构建、类型检查和纯逻辑测试。它不会启动 Docker，也不会连接真实模型或微信账号。
+
+要验证 production 认证和核心 HTTP 流程，可运行 `./scripts/run-local-production.sh`；它使用隔离的临时容器和本地假上游，不使用真实微信或模型凭据。
 
 - [后台框架迁移计划](docs/ADMIN_FRAMEWORK_PLAN.md)
 - [上游模板与许可证](admin/UPSTREAM.md)
@@ -114,6 +128,7 @@ Docker 访问本机 Ollama 通常使用 `http://host.docker.internal:11434/v1`�
 - [实际验收记录](docs/VERIFICATION.md)
 - [接口与状态约定](docs/API.md)；运行后的 `/docs`、`/openapi.json` 为完整接口文档
 - [隐私与部署限制](docs/PRIVACY.md)
+- [真实试运行部署准备](deploy/README.md)
 - [贡献说明](CONTRIBUTING.md)
 
 ```bash
@@ -138,6 +153,6 @@ CI 包含后端测试、两端构建、Compose Mock 流程、浏览器回放与�
 
 ## 范围与许可
 
-这是本地开发 MVP，演示身份允许自选角色，不适合直接暴露到公网处理真实客户数据。未实现最终报价、自动调整工期、自动群发/发布、个人微信聊天同步、复杂 CRM 或多租户运营。正式部署前需完成真实身份认证、HTTPS、访问控制、隐私声明、备份与保留政策。
+这是本地开发 MVP；development 使用演示身份，production 使用员工账号密码和小程序微信客户身份。未实现最终报价、自动调整工期、自动群发/发布、个人微信聊天同步、复杂 CRM 或多租户运营。正式部署前仍需完成 HTTPS、访问控制、隐私声明、备份与保留政策。
 
 [MIT License](LICENSE)。本目录是独立 Git 仓库；未创建或推送任何远端仓库。

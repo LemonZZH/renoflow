@@ -4,7 +4,7 @@ services:
       context: .
       dockerfile: server/Dockerfile
     ports:
-      - "${API_PORT:-8011}:8000"
+      - "${API_BIND:-127.0.0.1}:${API_PORT:-8011}:8000"
     environment:
       APP_ENV: ${APP_ENV:-development}
       SECRET_KEY: ${SECRET_KEY:-local-development-key}
@@ -17,7 +17,14 @@ services:
       AI_API_KEY: ${AI_API_KEY:-}
       AI_MODEL: ${AI_MODEL:-qwen2.5:7b}
       AI_VISION: ${AI_VISION:-false}
+      AI_TIMEOUT: ${AI_TIMEOUT:-60}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:4188,http://localhost:5174,http://localhost:5173}
+      WECHAT_APP_ID: ${WECHAT_APP_ID:-}
+      WECHAT_APP_SECRET: ${WECHAT_APP_SECRET:-}
+      WECHAT_API_BASE_URL: ${WECHAT_API_BASE_URL:-https://api.weixin.qq.com}
+      WECHAT_TIMEOUT_SECONDS: ${WECHAT_TIMEOUT_SECONDS:-8}
+      BOOTSTRAP_ADMIN_LOGIN: ${BOOTSTRAP_ADMIN_LOGIN:-}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
@@ -33,7 +40,7 @@ services:
   admin:
     build: ./admin
     ports:
-      - "${ADMIN_PORT:-4188}:80"
+      - "${ADMIN_BIND:-127.0.0.1}:${ADMIN_PORT:-4188}:80"
     depends_on:
       api:
         condition: service_healthy

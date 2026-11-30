@@ -8,6 +8,9 @@ import { type Audit, date } from '@/services/api';
 
 const names: Record<string, string> = {
   mock_login: '进入演示',
+  password_login: '员工登录',
+  wechat_login: '微信登录',
+  bootstrap_admin_created: '创建初始管理员',
   create_intake: '提交需求',
   upload_asset: '上传附件',
   extract_project_facts: 'AI 整理资料',
@@ -22,6 +25,10 @@ const names: Record<string, string> = {
   update_change: '更新变更',
   marketing_consent: '营销授权变更',
   delete_customer_data: '删除客户资料',
+  staff_created: '创建员工账号',
+  staff_password_changed: '修改员工密码',
+  staff_deactivated: '停用员工账号',
+  staff_activated: '启用员工账号',
 };
 export default function AuditPage() {
   const w = useModel('workspace');
@@ -38,6 +45,7 @@ export default function AuditPage() {
       {w.error && <LoadError error={w.error} reload={w.refresh} />}
       <ProTable<Audit>
         rowKey="id"
+        className="audit-table"
         headerTitle="最近 200 条操作"
         columns={[
           {
@@ -48,7 +56,13 @@ export default function AuditPage() {
             ),
             render: (_, r) => <Tag>{names[r.action] || r.action}</Tag>,
           },
-          { title: '对象类型', dataIndex: 'entity_type' },
+          { title: '对象类型', dataIndex: 'entity_type', responsive: ['md'] },
+          {
+            title: '操作人',
+            dataIndex: 'actor_name',
+            search: false,
+            render: (_, r) => r.actor_name || '系统',
+          },
           {
             title: '时间范围',
             dataIndex: 'created_range',
@@ -60,6 +74,7 @@ export default function AuditPage() {
             dataIndex: 'entity_id',
             search: false,
             ellipsis: true,
+            responsive: ['lg'],
           },
           {
             title: '时间',
@@ -92,7 +107,6 @@ export default function AuditPage() {
         options={{ reload: w.refresh }}
         loading={w.loading}
         pagination={{ defaultPageSize: 10 }}
-        scroll={{ x: 650 }}
       />
     </PageContainer>
   );

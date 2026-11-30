@@ -6,6 +6,7 @@ import pytest
 from docx import Document
 from PIL import Image
 from pypdf import PdfWriter
+from sqlalchemy import select
 
 from app import models as m
 from app.config import settings
@@ -13,6 +14,7 @@ from app.db import SessionLocal
 from app.main import app
 from app.security import create_token
 from app.services.agent import get_provider, MockProvider, OpenAICompatibleProvider, extract_project_facts
+from app.services.passwords import hash_password
 
 P = "/api/v1"
 
@@ -242,8 +244,52 @@ def test_auth_and_production_mock_guard(client, monkeypatch):
     assert client.get(P + "/projects").status_code == 401
     assert client.get(P + "/projects", headers={"Authorization": "Bearer invalid"}).status_code == 401
     monkeypatch.setattr(settings, "app_env", "production")
+    monkeypatch.setattr(settings, "wechat_app_id", "")
+    monkeypatch.setattr(settings, "wechat_app_secret", "")
     assert client.post(P + "/auth/mock-login", json={}).status_code == 403
-    assert client.post(P + "/auth/wechat-login", json={"code": "fake"}).status_code == 501
+    assert client.post(P + "/auth/wechat-login", json={"code": "fake"}).status_code == 503
+
+
+def test_password_login_requires_active_staff_account(client):
+    with SessionLocal() as db:
+        user = m.User(
+            organization_id="default",
+            name="本地管理员",
+            role="company_admin",
+            login_name="admin",
+            password_hash=hash_password("a-secure-local-password"),
+        )
+        db.add(user)
+        db.commit()
+    assert client.post(P + "/auth/password-login", json={"login": "admin", "password": "wrong"}).status_code == 401
+    logged_in = client.post(P + "/auth/password-login", json={"login": "admin", "password": "a-secure-local-password"})
+    assert logged_in.status_code == 200, logged_in.text
+    assert logged_in.json()["user"]["role"] == "company_admin"
+    with SessionLocal() as db:
+        user = db.scalar(select(m.User).where(m.User.login_name == "admin"))
+        user.is_active = False
+        db.commit()
+    assert client.post(P + "/auth/password-login", json={"login": "admin", "password": "a-secure-local-password"}).status_code == 401
+
+
+def test_wechat_login_maps_openid_to_stable_customer(client, monkeypatch):
+    async def fake_exchange(**kwargs):
+        assert kwargs["app_id"] == "wx-test-app"
+        assert kwargs["app_secret"] == "wx-test-secret"
+        return {"openid": "openid-123"}
+
+    monkeypatch.setattr(settings, "app_env", "development")
+    monkeypatch.setattr(settings, "wechat_app_id", "wx-test-app")
+    monkeypatch.setattr(settings, "wechat_app_secret", "wx-test-secret")
+    monkeypatch.setattr("app.main.exchange_code", fake_exchange)
+    first = client.post(P + "/auth/wechat-login", json={"code": "one"})
+    second = client.post(P + "/auth/wechat-login", json={"code": "two"})
+    assert first.status_code == 200, first.text
+    assert second.status_code == 200, second.text
+    assert first.json()["user"]["id"] == second.json()["user"]["id"]
+    assert first.json()["user"]["role"] == "customer"
+    me = client.get(P + "/auth/me", headers={"Authorization": "Bearer " + first.json()["access_token"]})
+    assert me.status_code == 200 and me.json()["name"] == "微信客户"
 
 
 def test_retry_receipt_my_intakes_and_internal_materials(client):
@@ -340,3 +386,67 @@ def test_unexpected_model_envelope_keeps_manual_recovery(client):
     run = client.post(f'{P}/intakes/{intake["id"]}/analyze', headers=c).json()
     assert run['status'] == 'needs_review'
     assert run['error']
+
+
+def test_company_admin_manages_staff_accounts_and_audits(client):
+    admin = login(client, "company_admin", "管理员")
+    staff = login(client, "staff", "项目经理")
+
+    assert client.get(P + "/staff", headers=staff).status_code == 403
+    listed = client.get(P + "/staff", headers=admin)
+    assert listed.status_code == 200, listed.text
+    assert {row["role"] for row in listed.json()} == {"company_admin", "staff"}
+
+    created = client.post(P + "/staff", headers=admin, json={
+        "login": "floor-manager",
+        "name": "现场经理",
+        "password": "first-secure-password",
+        "role": "staff",
+    })
+    assert created.status_code == 201, created.text
+    account = created.json()
+    assert account["login_name"] == "floor-manager" and account["is_active"] is True
+    assert client.post(P + "/staff", headers=admin, json={
+        "login": " FLOOR-MANAGER ",
+        "name": "重复账号",
+        "password": "another-secure-password",
+    }).status_code == 409
+    assert client.post(P + "/staff", headers=staff, json={
+        "login": "blocked-staff",
+        "name": "无权创建",
+        "password": "another-secure-password",
+    }).status_code == 403
+
+    old_login = client.post(P + "/auth/password-login", json={
+        "login": "floor-manager", "password": "first-secure-password",
+    })
+    assert old_login.status_code == 200, old_login.text
+    employee_headers = {"Authorization": "Bearer " + old_login.json()["access_token"]}
+    changed = client.patch(P + f"/staff/{account['id']}/password", headers=admin, json={
+        "password": "second-secure-password",
+    })
+    assert changed.status_code == 200, changed.text
+    assert client.post(P + "/auth/password-login", json={
+        "login": "floor-manager", "password": "first-secure-password",
+    }).status_code == 401
+    assert client.post(P + "/auth/password-login", json={
+        "login": "floor-manager", "password": "second-secure-password",
+    }).status_code == 200
+
+    disabled = client.patch(P + f"/staff/{account['id']}/status", headers=admin, json={"active": False})
+    assert disabled.status_code == 200 and disabled.json()["is_active"] is False
+    assert client.get(P + "/auth/me", headers=employee_headers).status_code == 401
+    assert client.post(P + "/auth/password-login", json={
+        "login": "floor-manager", "password": "second-secure-password",
+    }).status_code == 401
+    enabled = client.patch(P + f"/staff/{account['id']}/status", headers=admin, json={"active": True})
+    assert enabled.status_code == 200 and enabled.json()["is_active"] is True
+    assert client.patch(P + f"/staff/{account['id']}/status", headers=admin, json={"active": True}).status_code == 200
+    with SessionLocal() as db:
+        admin_user = db.scalar(select(m.User).where(m.User.name == "管理员", m.User.role == "company_admin"))
+        assert admin_user is not None
+        admin_id = admin_user.id
+    assert client.patch(P + f"/staff/{admin_id}/status", headers=admin, json={"active": False}).status_code == 409
+
+    actions = {event["action"] for event in client.get(P + "/audit-events", headers=admin).json()}
+    assert {"staff_created", "staff_password_changed", "staff_deactivated", "staff_activated"}.issubset(actions)

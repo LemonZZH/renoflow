@@ -72,5 +72,13 @@ export default [
     access: 'canCompany',
     wrappers: ['@/wrappers/RequireSession'],
   },
+  {
+    path: '/staff',
+    name: '员工账号',
+    icon: 'UsergroupAddOutlined',
+    component: './Staff',
+    access: 'canManageStaff',
+    wrappers: ['@/wrappers/RequireSession'],
+  },
   { path: '*', layout: false, component: './NotFound' },
 ];

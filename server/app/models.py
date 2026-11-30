@@ -30,6 +30,9 @@ class User(Base):
     name: Mapped[str] = mapped_column(String(120))
     role: Mapped[str] = mapped_column(String(40), default="staff")
     external_id: Mapped[str | None] = mapped_column(String(120), nullable=True, index=True)
+    login_name: Mapped[str | None] = mapped_column(String(120), nullable=True, index=True)
+    password_hash: Mapped[str | None] = mapped_column(String(240), nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
 
 

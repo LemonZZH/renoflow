@@ -12,4 +12,4 @@
 
 仅支持 UTF-8 TXT/MD、未加密且不超过 50 页 PDF、解压不超过 50MB 的 DOCX、JPG/PNG/WebP（最多 2500 万像素）。旧 DOC 请转 DOCX。扫描 PDF、空文档显示无文字说明；Mock 不执行 OCR 或识图。单件 20MB，每次需求最多 6 个附件。
 
-当前 development 登录是可自选角色的演示身份，令牌保存于浏览器本地/小程序存储，有效期七天。不要将开发登录直接暴露给真实客户。非 development 关闭 Mock 登录，微信登录仍为 501，尚无生产登录入口。正式部署还需实现真实认证、HTTPS、限流、备份和保留策略；本 MVP 不宣称已满足特定法域的合规认证。
+development 使用可自选角色的演示身份，production 使用企业员工账号密码和小程序微信客户身份。员工密码只以 scrypt 哈希保存，令牌保存于浏览器本地/小程序存储，有效期七天。不要将 development 登录直接暴露给真实客户。小程序微信登录会把 `wx.login` 的临时 code 发送到服务端，由服务端调用微信 `jscode2session`，只保存 `openid` 的业务映射，不保存 `session_key`。正式部署仍需完成真实 AppID/AppSecret、HTTPS、限流、备份和保留策略；本 MVP 不宣称已满足特定法域的合规认证。

@@ -153,18 +153,22 @@ export default function ProjectWorkspace() {
             title="汇报记录"
           >
             {d.updates.map((u, i) => (
-              <button
+              <Button
+                type="text"
                 key={u.id}
-                className={u.id === report?.id ? 'active' : ''}
+                className={
+                  'document-index-item' + (u.id === report?.id ? ' active' : '')
+                }
+                aria-current={u.id === report?.id ? 'true' : undefined}
                 onClick={() => setReport(u.id)}
               >
                 <FileTextOutlined aria-hidden="true" />
-                <span>
+                <span className="document-index-copy">
                   <strong>项目进度汇报 {d.updates.length - i}</strong>
                   <small>{u.body.slice(0, 32)}</small>
                 </span>
                 <Status value={u.status} />
-              </button>
+              </Button>
             ))}
             {!d.updates.length && <Blank text="暂无汇报" />}
           </ProCard>
@@ -229,18 +233,23 @@ export default function ProjectWorkspace() {
             title="内容草稿"
           >
             {d.marketing_drafts.map((item) => (
-              <button
+              <Button
+                type="text"
                 key={item.id}
-                className={draft?.id === item.id ? 'active' : ''}
+                className={
+                  'document-index-item' +
+                  (draft?.id === item.id ? ' active' : '')
+                }
+                aria-current={draft?.id === item.id ? 'true' : undefined}
                 onClick={() => setDraft(item.id)}
               >
                 <HighlightOutlined aria-hidden="true" />
-                <span>
+                <span className="document-index-copy">
                   <strong>{item.title}</strong>
                   <small>{label(item.draft_type)}</small>
                 </span>
                 <ArrowRightOutlined aria-hidden="true" />
-              </button>
+              </Button>
             ))}
             {!draft && <Blank text="暂无草稿" />}
           </ProCard>

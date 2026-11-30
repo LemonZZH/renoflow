@@ -6,7 +6,19 @@ export type User = {
   role: string;
   organization_id: string;
 };
+export type Staff = User & {
+  login_name: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at?: string | null;
+};
 export type Session = { access_token: string; user: User };
+export type Health = {
+  status: string;
+  provider: string;
+  mock_login: boolean;
+  staff_auth: 'mock' | 'password';
+};
 export type Lead = {
   id: string;
   customer_name: string;
@@ -98,9 +110,11 @@ export type Audit = {
   id: string;
   action: string;
   entity_type: string;
-  entity_id: string;
+  entity_id: string | null;
+  actor_user_id?: string | null;
+  actor_name?: string | null;
   created_at: string;
-  detail: Record<string, string>;
+  detail: Record<string, unknown>;
 };
 export type Asset = { id: string; filename: string; parse_note: string | null };
 
@@ -154,6 +168,19 @@ export async function api<T>(
     );
   }
 }
+export const health = () => umiRequest<Health>('/healthz');
+export const listStaff = (token: string) => api<Staff[]>('/staff', token);
+export const createStaff = (
+  token: string,
+  data: { login: string; password: string; name: string; role?: 'staff' | 'company_admin' },
+) => post<Staff>('/staff', token, data);
+export const changeStaffPassword = (
+  token: string,
+  id: string,
+  data: { password: string },
+) => patch<Staff>('/staff/' + id + '/password', token, data);
+export const setStaffStatus = (token: string, id: string, is_active: boolean) =>
+  patch<Staff>('/staff/' + id + '/status', token, { active: is_active });
 export const post = <T>(path: string, token: string, data: unknown = {}) =>
   api<T>(path, token, 'POST', data);
 export const patch = <T>(path: string, token: string, data: unknown) =>

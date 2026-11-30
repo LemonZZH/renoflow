@@ -16,11 +16,45 @@ class MockLoginRequest(Input):
     role: Literal["company_admin", "staff", "customer"] = "company_admin"
 
 
+class WechatLoginRequest(Input):
+    code: str = Field(min_length=1, max_length=512)
+
+
+class PasswordLoginRequest(Input):
+    login: str = Field(min_length=1, max_length=120)
+    password: str = Field(min_length=1, max_length=256)
+
+
 class UserOut(ORMModel):
     id: str
     name: str
     role: str
     organization_id: str
+
+
+class StaffOut(ORMModel):
+    id: str
+    name: str
+    role: Literal["company_admin", "staff"]
+    organization_id: str
+    login_name: str | None
+    is_active: bool
+    created_at: datetime
+
+
+class StaffCreate(Input):
+    login: str = Field(min_length=1, max_length=120)
+    name: str = Field(min_length=1, max_length=120)
+    password: str = Field(min_length=12, max_length=256)
+    role: Literal["company_admin", "staff"] = "staff"
+
+
+class StaffPasswordUpdate(Input):
+    password: str = Field(min_length=12, max_length=256)
+
+
+class StaffStatusUpdate(Input):
+    active: bool
 
 
 class LoginResponse(BaseModel):

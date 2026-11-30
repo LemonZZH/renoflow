@@ -13,7 +13,7 @@ body {
   color: var(--ink);
   background: var(--canvas);
   font-family:
-    Inter, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    Geist, Inter, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
 }
 a {
   transition: color 0.15s;
@@ -544,6 +544,7 @@ p {
 }
 .list-summary-strip {
   display: flex;
+  flex-wrap: wrap;
   gap: 30px;
   margin-bottom: 22px;
   padding: 18px 24px;
@@ -569,6 +570,19 @@ p {
 }
 .status-dot.warning {
   background: #c59b62;
+}
+.staff-summary {
+  gap: 8px 24px;
+}
+.staff-table .ant-table-cell {
+  vertical-align: middle;
+}
+.staff-table .ant-table-tbody .ant-btn-link {
+  min-height: 36px;
+  padding-inline: 8px;
+}
+.staff-table .ant-table-tbody .ant-space {
+  row-gap: 4px;
 }
 .lead-contact-strip {
   display: grid;
@@ -994,9 +1008,10 @@ p {
   border-top: 1px solid #eee1cf;
   padding-top: 15px;
 }
-.project-brief button {
+.project-brief .project-brief-action {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 13px;
   width: 100%;
   background: none;
@@ -1009,20 +1024,20 @@ p {
   font: inherit;
   font-size: 12px;
 }
-.project-brief button:last-child {
+.project-brief .project-brief-action:last-child {
   border: 0;
 }
-.project-brief button > span:nth-child(2) {
+.project-brief .project-brief-action .project-brief-label {
   flex: 1;
   color: #80613f;
 }
-.project-brief button strong {
+.project-brief .project-brief-action strong {
   font-size: 22px;
   font-weight: 500;
   margin-right: 6px;
   color: #654529;
 }
-.project-brief button > .anticon:last-child {
+.project-brief .project-brief-action > .anticon:last-child {
   font-size: 11px;
 }
 .next-action {
@@ -1193,9 +1208,10 @@ p {
 .document-index .ant-pro-card-body {
   padding: 12px !important;
 }
-.document-index button {
+.document-index .document-index-item {
   display: flex;
   align-items: flex-start;
+  justify-content: flex-start;
   gap: 11px;
   text-align: left;
   width: 100%;
@@ -1207,11 +1223,11 @@ p {
   margin-bottom: 5px;
   color: #b28250;
 }
-.document-index button:hover,
-.document-index button.active {
+.document-index .document-index-item:hover,
+.document-index .document-index-item.active {
   background: #f8ecde;
 }
-.document-index button > span:nth-child(2) {
+.document-index .document-index-copy {
   flex: 1;
   min-width: 0;
 }
@@ -1427,6 +1443,8 @@ p {
 }
 .customer-header {
   display: flex;
+  height: auto;
+  line-height: normal;
   justify-content: space-between;
   align-items: center;
   gap: 20px;
@@ -1445,6 +1463,7 @@ p {
   color: #a08462;
 }
 .customer-content {
+  background: #f7f6f2;
   max-width: 1150px;
   padding: 40px 25px;
   margin: 0 auto;
@@ -1558,6 +1577,7 @@ p {
   max-width: 850px;
 }
 .customer-footer {
+  background: #f7f6f2;
   text-align: center;
   font-size: 10px;
   color: #b99f7b;
@@ -1752,7 +1772,7 @@ p {
     gap: 8px;
     overflow-x: auto;
   }
-  .document-index button {
+  .document-index .document-index-item {
     min-width: 210px;
     max-width: 250px;
     margin: 0;
@@ -2212,6 +2232,14 @@ p {
   display: none;
 }
 @media (max-width: 700px) {
+  .staff-table .ant-table-tbody .ant-btn-link {
+    min-height: 44px;
+    padding-inline: 8px;
+  }
+  .staff-table .ant-table-thead > tr > th,
+  .staff-table .ant-table-tbody > tr > td {
+    padding-inline: 8px;
+  }
   .ant-pro-global-header button[aria-label="刷新数据"] {
     display: none;
   }

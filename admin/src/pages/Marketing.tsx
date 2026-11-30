@@ -1,7 +1,7 @@
 import { HighlightOutlined } from '@ant-design/icons';
 import { PageContainer, ProCard } from '@ant-design/pro-components';
 import { useModel } from '@umijs/max';
-import { Input, Select, Tag } from 'antd';
+import { Button, Input, Select, Tag } from 'antd';
 import { useState } from 'react';
 import { Blank, LoadError } from '@/components/common';
 import { DraftEditor } from '@/components/Editors';
@@ -47,13 +47,17 @@ export default function Marketing() {
       <div className="document-workspace">
         <ProCard variant="outlined" title="内容库" className="document-index">
           {filtered.map((d) => (
-            <button
+            <Button
+              type="text"
               key={d.id}
-              className={current?.id === d.id ? 'active' : ''}
+              className={
+                'document-index-item' + (current?.id === d.id ? ' active' : '')
+              }
+              aria-current={current?.id === d.id ? 'true' : undefined}
               onClick={() => setSelected(d.id)}
             >
               <HighlightOutlined aria-hidden="true" />
-              <span>
+              <span className="document-index-copy">
                 <strong>{d.title}</strong>
                 <small>
                   {w.projects.find((p) => p.id === d.project_id)?.name ||
@@ -61,7 +65,7 @@ export default function Marketing() {
                   · {label(d.draft_type)}
                 </small>
               </span>
-            </button>
+            </Button>
           ))}
         </ProCard>
         <ProCard variant="outlined" className="document-content">

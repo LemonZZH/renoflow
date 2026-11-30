@@ -11,6 +11,7 @@ jobs:
       - run: pip install -r server/requirements.txt
       - run: python -m pytest -q
         working-directory: server
+      - run: python -m py_compile scripts/backup.py scripts/restore.py scripts/local-upstream-stub.py scripts/production-smoke.py scripts/manage-staff.py server/app/services/wechat.py server/app/services/passwords.py
   frontends:
     runs-on: ubuntu-latest
     strategy:

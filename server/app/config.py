@@ -16,7 +16,14 @@ class Settings(BaseSettings):
     ai_api_key: str = ""
     ai_model: str = "qwen2.5:7b"
     ai_vision: bool = False
+    ai_timeout: float = 60
     cors_origins: str = "http://localhost:4188,http://localhost:5174,http://localhost:5173"
+    wechat_app_id: str = ""
+    wechat_app_secret: str = ""
+    wechat_api_base_url: str = "https://api.weixin.qq.com"
+    wechat_timeout_seconds: float = 8.0
+    bootstrap_admin_login: str = ""
+    bootstrap_admin_password: str = ""
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", case_sensitive=False)
 

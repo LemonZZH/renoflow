@@ -19,6 +19,7 @@ import {
   App,
   Button,
   Drawer,
+  Layout,
   Progress,
   Segmented,
   Space,
@@ -89,8 +90,8 @@ function CustomerSpace() {
     };
   }, [token, version]);
   return (
-    <div className="customer-shell">
-      <header className="customer-header">
+    <Layout className="customer-shell">
+      <Layout.Header className="customer-header">
         <Link to="/customer" className="brand">
           <span className="brand-symbol">
             <HomeOutlined aria-hidden="true" />
@@ -116,8 +117,8 @@ function CustomerSpace() {
             onClick={() => logout('customer')}
           />
         </Space>
-      </header>
-      <main className="customer-content">
+      </Layout.Header>
+      <Layout.Content className="customer-content">
         {error && <LoadError error={error} reload={reload} />}{' '}
         {id ? (
           <CustomerProject id={id} />
@@ -248,12 +249,12 @@ function CustomerSpace() {
             </ProCard>
           </>
         )}
-      </main>
-      <footer className="customer-footer">
+      </Layout.Content>
+      <Layout.Footer className="customer-footer">
         RenoFlow Mini · AI 辅助整理，人工核对后生效。
         <br />
         当前为开发演示身份，真实微信登录尚未启用。
-      </footer>
+      </Layout.Footer>
       <Drawer
         title="需求结果与授权"
         open={!!selected}
@@ -263,7 +264,7 @@ function CustomerSpace() {
       >
         {selected && <Receipt id={selected} key={selected + '-' + version} />}
       </Drawer>
-    </div>
+    </Layout>
   );
 }
 function Receipt({ id }: { id: string }) {

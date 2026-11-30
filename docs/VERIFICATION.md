@@ -1,13 +1,25 @@
 # 本地验收记录
 
-日期：2026-10-25（Asia/Shanghai）。本记录仅说明实际执行结果，未宣称上线或外部账号验证完成。
+日期：2026-11-03（Asia/Shanghai）。本记录仅说明实际执行结果，未宣称上线或外部账号验证完成。
+
+## 真实试运行准备复验（2026-10-31）
+
+- 后端回归测试：`cd server && .venv/bin/python -m pytest -q`，**26 passed**；覆盖员工账号创建、改密码、停用/启用、普通员工越权和审计动作。
+- 员工认证：新增 scrypt 密码哈希、首次管理员引导、`/auth/password-login` 和停用账号校验；本地测试覆盖错误密码、成功登录和停用账号拒绝。
+- 员工账号 CLI：已验证 `manage-staff.py create/password/deactivate` 三个操作，密码不出现在命令输出中。
+- 本地 production smoke：`./scripts/run-local-production.sh` 通过；隔离 Compose 使用临时假微信/假模型上游，验证员工密码登录、员工账号创建、普通员工 403 权限校验、改密码后旧密码拒绝、停用/启用后的登录结果、四类员工审计动作、微信客户登录、AI 整理、项目审批、报告发布、客户查看，以及后台 `/login` 的浏览器跳转。
+- UI/UX Pro Max 复验：员工账号页在 1440、1024、390 宽度下无横向溢出；移动端收敛次要列；创建账号与改密码表单具备确认密码校验、错误提示和焦点保留；项目概览、营销草稿和项目空间的索引操作统一使用 Ant Design Button；客户入口的 shell/header/content/footer 统一使用 Ant Design Layout；员工账号页截图保存在 `artifacts/ui-review/`。
+- 微信登录：已验证未配置凭据时返回 503；通过受控假交换验证同一 `openid` 会复用同一 customer 用户并返回 RenoFlow JWT。没有调用真实微信上游，不代表 AppID、AppSecret 或真机登录已验收。
+- 生产启动护栏：非 development 必须配置至少 32 个字符的 `SECRET_KEY`、真实 AI provider 和 `WECHAT_APP_ID` / `WECHAT_APP_SECRET`；生产配置不会接受 Mock AI。
+- 部署配置：`docker compose --env-file deploy/.env.production.example -f docker-compose.yml -f deploy/docker-compose.prod.yml config --quiet` 通过；应用端口默认只绑定 `127.0.0.1`，HTTPS 由 `deploy/Caddyfile.example` 反向代理承担。
+- 备份恢复：使用临时 SQLite 和上传目录完成一次 `.tar.gz` 备份、SHA-256 校验和恢复演练；恢复会先保留 `.pre-restore-*` 副本。
 
 ## 已通过
 
 | 项目 | 实际结果 |
 | --- | --- |
-| 后端最终测试 | `cd server && .venv/bin/python -m pytest -q`，23 passed；覆盖审批前后转项目、重复请求、客户/企业隔离、附件、营销授权与撤权、变更客户确认、模型修复一次/人工兜底、超时、异常响应及删除 |
-| 后台构建 | `cd admin && npm run build`，TypeScript 与 Vite 构建成功 |
+| 后端最终测试 | `cd server && .venv/bin/python -m pytest -q`，26 passed；覆盖员工账号管理、审批前后转项目、重复请求、客户/企业隔离、附件、营销授权与撤权、变更客户确认、模型修复一次/人工兜底、超时、异常响应及删除 |
+| 后台构建 | `cd admin && npm run build`，TypeScript 与 Umi Max / Utoopack 构建成功 |
 | 浏览器回放 | 使用 Chromium、真实 HTTP 后端与最终 Nginx 容器地址 `http://127.0.0.1:4188`，`E2E_BASE_URL=http://127.0.0.1:4188 npm run test:e2e` 通过，无未捕获页面错误 |
 | 浏览器具体流程 | 客户上传 TXT → 故意丢弃已提交响应后重试（仍只有一条需求）→ AI 整理 → 客户营销授权 → 企业修改并审批 → 项目任务负责人/日期/状态 → 补充项目沟通、整理及人工确认 → 公司提交变更 → 客户确认 → 报告编辑发布与客户查看 → 三类营销草稿 → 编辑/保存/复制 → 撤权清除草稿并禁用生成 |
 | 导航与窄屏 | 工作概览、线索、项目、营销、审计导航操作有效；390×844 页面无横向溢出，身份切换有效 |
@@ -28,7 +40,7 @@
 
 - 后台完成中性浅色/鼠尾草绿视觉、真实统计、项目快捷切换、名称/地址搜索、项目内五个分区；概览显示任务完成比例、待核对资料、待客户确认、最近沟通和已核对风险。
 - 小程序首页、项目列表、详情更新为项目摘要与待办布局；原有提交、上传、需求结果、汇报、变更申请/确认、授权与删除入口保留。任务筛选保留 API 原始状态，显示文字单独计算。
-- 后端回归仍为 **23 passed**；后台 TypeScript/Vite 构建通过；小程序构建、类型检查、官方 WXML/WXSS 编译及 `npm test` 通过。
+- 后端回归仍为 **26 passed**；后台 TypeScript 与 Umi Max / Utoopack 构建通过；小程序构建、类型检查、官方 WXML/WXSS 编译及 `npm test` 通过。
 - 小程序进度逻辑检查覆盖空任务、已取消任务不计入比例、今日待办/接下来待办、客户待确认数、只计已发布报告、保留原始任务状态。
 - 最终 Docker 地址 `http://127.0.0.1:4188` 的浏览器完整流程通过，增加覆盖项目分区导航、项目搜索、侧栏快捷切换、未保存汇报在分区切换后保留、390px 下各公司项目分区无横向溢出。
 - 原有 API Mock 演示脚本在该地址再次通过。两个容器均 healthy，持久卷未清空。
@@ -75,7 +87,7 @@ CI 已更新为安装、类型检查、构建、后端测试、Mock 流程、浏
 ## 仍待外部账号配置
 
 - 已尝试微信开发者工具 CLI 自动化启动，游客占位 `touristappid` 返回 `APPID_ERROR`，未进入模拟器。需要真实 AppID 后完成开发者工具页面回放、隐私声明/弹窗、聊天文件选择、相册/拍照、真机网络、微信登录与审核。
-- `/auth/wechat-login` 保留 501，尚未实现 code2Session 与生产身份映射；非 development 禁止 Mock 登录。
+- `/auth/wechat-login` 已实现服务端 `jscode2session`、openid 到客户身份映射和 RenoFlow JWT；当前未配置真实 AppID/AppSecret，尚未进行微信上游或真机验收。非 development 会拒绝 Mock 登录、Mock AI 和缺失的微信凭据。
 - 未提供任何真实模型密钥，也未运行本机真实 Ollama；没有真实模型、图片识别或 OCR 验证结论。
 - GitHub Actions 工作流已写入但尚未远端执行；没有创建 GitHub 仓库或推送。
 

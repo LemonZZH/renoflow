@@ -46,7 +46,7 @@ def get_current_user(
     except (jwt.PyJWTError, KeyError, TypeError) as exc:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="登录已失效") from exc
     user = db.get(User, user_id)
-    if user is None:
+    if user is None or user.is_active is False:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="用户不存在")
     return CurrentUser(
         id=user.id,
@@ -60,4 +60,10 @@ def get_current_user(
 def require_staff(user: CurrentUser = Depends(get_current_user)) -> CurrentUser:
     if user.role not in {"company_admin", "staff"}:
         raise HTTPException(status_code=403, detail="需要企业成员权限")
+    return user
+
+
+def require_company_admin(user: CurrentUser = Depends(get_current_user)) -> CurrentUser:
+    if user.role != "company_admin":
+        raise HTTPException(status_code=403, detail="需要企业管理员权限")
     return user

@@ -76,7 +76,7 @@ class OpenAICompatibleProvider:
             settings.ai_base_url.rstrip("/") + "/chat/completions",
             headers=headers,
             json={"model": settings.ai_model, "temperature": 0.2, "max_tokens": 5000, "messages": messages},
-            timeout=60,
+            timeout=settings.ai_timeout,
         )
         response.raise_for_status()
         content = response.json()["choices"][0]["message"]["content"]

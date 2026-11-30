@@ -6,16 +6,23 @@ import {
 import { LoginForm, ProFormText } from '@ant-design/pro-components';
 import { history, useModel, useSearchParams } from '@umijs/max';
 import { App, Segmented, Tag } from 'antd';
-import { useState } from 'react';
-import { post, type Session } from '@/services/api';
+import { useEffect, useState } from 'react';
+import { health, post, type Health, type Session } from '@/services/api';
 import { type Mode, safeRedirect, verify } from '@/services/session';
 export default function Login() {
   const [query] = useSearchParams();
   const [mode, setMode] = useState<Mode>(
     query.get('mode') === 'customer' ? 'customer' : 'admin',
   );
+  const [healthState, setHealthState] = useState<Health | undefined>();
   const { setInitialState } = useModel('@@initialState');
   const { message } = App.useApp();
+  useEffect(() => {
+    health()
+      .then(setHealthState)
+      .catch(() => setHealthState(undefined));
+  }, []);
+  const passwordMode = mode === 'admin' && healthState?.staff_auth === 'password';
   return (
     <div className="login-page">
       <section className="login-story">
@@ -58,19 +65,23 @@ export default function Login() {
           onChange={(v) => setMode(v as Mode)}
         />
         <LoginForm
-          title={mode === 'admin' ? '欢迎回到工作室' : '开始规划你的家'}
+          title={mode === 'admin' ? '进入工作室' : '开始规划你的家'}
           subTitle={
             mode === 'admin'
               ? '让客户需求、项目协作与内容草稿井然有序。'
               : '提交需求、查看进展，确认每一个重要变化。'
           }
           initialValues={{
-            name: mode === 'admin' ? '工作室管理员' : '演示客户',
+            ...(passwordMode ? { login: 'admin' } : { name: mode === 'admin' ? '工作室管理员' : '演示客户' }),
           }}
-          key={mode}
+          key={`${mode}-${passwordMode ? 'password' : 'mock'}`}
           submitter={{
             searchConfig: {
-              submitText: mode === 'admin' ? '进入企业演示' : '进入客户演示',
+              submitText: passwordMode
+                ? '登录工作台'
+                : mode === 'admin'
+                  ? '进入企业演示'
+                  : '进入客户演示',
             },
             submitButtonProps: {
               size: 'large',
@@ -79,10 +90,15 @@ export default function Login() {
           }}
           onFinish={async (values) => {
             try {
-              const session = await post<Session>('/auth/mock-login', '', {
-                name: values.name,
-                role: mode === 'admin' ? 'company_admin' : 'customer',
-              });
+              const session = passwordMode
+                ? await post<Session>('/auth/password-login', '', {
+                    login: values.login,
+                    password: values.password,
+                  })
+                : await post<Session>('/auth/mock-login', '', {
+                    name: values.name,
+                    role: mode === 'admin' ? 'company_admin' : 'customer',
+                  });
               localStorage.setItem('renoflow_' + mode, JSON.stringify(session));
               const verified = await verify(mode);
               await setInitialState(verified);
@@ -94,19 +110,40 @@ export default function Login() {
             }
           }}
         >
-          <ProFormText
-            name="name"
-            label="演示称呼"
-            placeholder="填写你的演示称呼"
-            fieldProps={{ size: 'large', maxLength: 120 }}
-            rules={[{ required: true, message: '请填写演示称呼' }]}
-          />
+          {passwordMode ? (
+            <>
+              <ProFormText
+                name="login"
+                label="账号"
+                placeholder="输入员工账号"
+                fieldProps={{ size: 'large', maxLength: 120, autoComplete: 'username' }}
+                rules={[{ required: true, message: '请输入员工账号' }]}
+              />
+              <ProFormText.Password
+                name="password"
+                label="密码"
+                placeholder="输入员工密码"
+                fieldProps={{ size: 'large', maxLength: 256, autoComplete: 'current-password' }}
+                rules={[{ required: true, message: '请输入员工密码' }]}
+              />
+            </>
+          ) : (
+            <ProFormText
+              name="name"
+              label="演示称呼"
+              placeholder="填写你的演示称呼"
+              fieldProps={{ size: 'large', maxLength: 120 }}
+              rules={[{ required: true, message: '请填写演示称呼' }]}
+            />
+          )}
           <div className="login-disclosure">
             <SafetyCertificateOutlined aria-hidden="true" />
             <span>
-              开发演示身份，无需 AppID；真实微信登录尚未启用。
+              {passwordMode
+                ? '员工账号由服务端验证，客户微信登录在小程序中完成。'
+                : '开发演示身份，无需 AppID；生产模式会切换为员工账号登录。'}
               <br />
-              请选择虚构资料体验完整流程。
+              {passwordMode ? '请勿使用客户微信身份登录企业工作台。' : '请选择虚构资料体验完整流程。'}
             </span>
           </div>
         </LoginForm>

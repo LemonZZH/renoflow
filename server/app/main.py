@@ -7,29 +7,39 @@ import httpx
 from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import models as m, schemas as s
 from .config import settings
-from .db import Base, engine, get_db, SessionLocal
-from .security import CurrentUser, create_token, get_current_user, require_staff
+from .db import Base, engine, get_db, SessionLocal, ensure_compat_schema
+from .security import (CurrentUser, create_token, get_current_user, require_company_admin,
+                       require_staff)
 from .services.agent import (get_provider, parse_analysis, generate_marketing_copy,
                              generate_client_update, redact)
 from .services.files import save_upload
+from .services.passwords import hash_password, verify_password
+from .services.wechat import exchange_code, WechatLoginError
 from .workflow import approved_facts, audit, materialize, owned
 
 
 @asynccontextmanager
 async def lifespan(app):
-    if settings.app_env != "development" and settings.secret_key in {"local-development-key", "change-me-in-production"}:
-        raise RuntimeError("请配置独立 SECRET_KEY 后运行非开发环境")
+    if settings.app_env != "development":
+        if settings.secret_key in {"local-development-key", "change-me-in-production"} or len(settings.secret_key) < 32:
+            raise RuntimeError("请配置至少 32 个字符的独立 SECRET_KEY 后运行非开发环境")
+        if settings.ai_provider == "mock":
+            raise RuntimeError("非开发环境禁止使用 Mock AI；请配置 openai 或 ollama")
+        if not settings.wechat_app_id or not settings.wechat_app_secret:
+            raise RuntimeError("非开发环境必须配置 WECHAT_APP_ID 和 WECHAT_APP_SECRET")
     Base.metadata.create_all(engine)
+    ensure_compat_schema()
     with SessionLocal() as db:
         if not db.get(m.Organization, "default"):
             db.add(m.Organization(id="default", name="RenoFlow 家装工作室"))
             db.commit()
+        bootstrap_staff(db)
     yield
 
 
@@ -42,7 +52,12 @@ PREFIX = "/api/v1"
 
 @app.get("/healthz")
 def health():
-    return {"status": "ok", "provider": settings.ai_provider, "mock_login": settings.app_env == "development"}
+    return {
+        "status": "ok",
+        "provider": settings.ai_provider,
+        "mock_login": settings.app_env == "development",
+        "staff_auth": "mock" if settings.app_env == "development" else "password",
+    }
 
 
 @app.post(PREFIX + "/auth/mock-login", response_model=s.LoginResponse)
@@ -57,14 +72,169 @@ def login(body: s.MockLoginRequest, db: Session = Depends(get_db)):
     return {"access_token": create_token(user), "user": user}
 
 
-@app.post(PREFIX + "/auth/wechat-login")
-def wechat_login():
-    raise HTTPException(501, "v1 仅预留接口：配置 AppID 并实现服务端 code2Session 后启用真实微信登录")
+def bootstrap_staff(db: Session) -> None:
+    if not settings.bootstrap_admin_login or not settings.bootstrap_admin_password:
+        return
+    existing = db.scalar(select(m.User).where(
+        m.User.organization_id == "default",
+        m.User.role.in_(["company_admin", "staff"]),
+    ))
+    if existing:
+        return
+    login_name = settings.bootstrap_admin_login.strip()
+    if not login_name:
+        raise RuntimeError("BOOTSTRAP_ADMIN_LOGIN 不能为空")
+    user = m.User(
+        organization_id="default",
+        name="RenoFlow 管理员",
+        role="company_admin",
+        login_name=login_name,
+        password_hash=hash_password(settings.bootstrap_admin_password),
+    )
+    db.add(user)
+    db.flush()
+    audit(db, CurrentUser(user.id, user.organization_id, user.name, user.role), "bootstrap_admin_created", user)
+    db.commit()
+
+
+@app.post(PREFIX + "/auth/password-login", response_model=s.LoginResponse)
+def password_login(body: s.PasswordLoginRequest, db: Session = Depends(get_db)):
+    login_name = body.login.strip()
+    user = db.scalar(select(m.User).where(
+        m.User.organization_id == "default",
+        m.User.login_name == login_name,
+        m.User.role.in_(["company_admin", "staff"]),
+        m.User.is_active.is_(True),
+    ))
+    if user is None or not verify_password(body.password, user.password_hash):
+        raise HTTPException(401, "账号或密码错误")
+    current = CurrentUser(user.id, user.organization_id, user.name, user.role, user.external_id)
+    audit(db, current, "password_login", user)
+    db.commit()
+    return {"access_token": create_token(user), "user": user}
+
+
+@app.post(PREFIX + "/auth/wechat-login", response_model=s.LoginResponse)
+async def wechat_login(body: s.WechatLoginRequest, db: Session = Depends(get_db)):
+    if not settings.wechat_app_id or not settings.wechat_app_secret:
+        raise HTTPException(503, "尚未配置微信 AppID/AppSecret")
+    try:
+        exchanged = await exchange_code(
+            code=body.code,
+            app_id=settings.wechat_app_id,
+            app_secret=settings.wechat_app_secret,
+            base_url=settings.wechat_api_base_url,
+            timeout_seconds=settings.wechat_timeout_seconds,
+        )
+    except WechatLoginError as exc:
+        raise HTTPException(502, str(exc)) from exc
+
+    external_id = "wechat:openid:" + exchanged["openid"]
+    user = db.scalar(select(m.User).where(
+        m.User.organization_id == "default",
+        m.User.external_id == external_id,
+    ))
+    if user is None:
+        user = m.User(organization_id="default", name="微信客户", role="customer", external_id=external_id)
+        db.add(user)
+        db.flush()
+    current = CurrentUser(user.id, user.organization_id, user.name, user.role, user.external_id)
+    audit(db, current, "wechat_login", user)
+    db.commit()
+    return {"access_token": create_token(user), "user": user}
 
 
 @app.get(PREFIX + "/auth/me", response_model=s.UserOut)
 def me(user: CurrentUser = Depends(get_current_user)):
     return user
+
+
+@app.get(PREFIX + "/staff", response_model=list[s.StaffOut])
+def list_staff(user: CurrentUser = Depends(require_company_admin), db: Session = Depends(get_db)):
+    return db.scalars(
+        select(m.User)
+        .where(
+            m.User.organization_id == user.organization_id,
+            m.User.role.in_(["company_admin", "staff"]),
+        )
+        .order_by(m.User.created_at, m.User.name)
+    ).all()
+
+
+@app.post(PREFIX + "/staff", response_model=s.StaffOut, status_code=201)
+def create_staff(body: s.StaffCreate, user: CurrentUser = Depends(require_company_admin),
+                db: Session = Depends(get_db)):
+    login_name = body.login.strip()
+    if not login_name:
+        raise HTTPException(422, "账号不能为空")
+    existing = db.scalar(select(m.User).where(
+        m.User.organization_id == user.organization_id,
+        m.User.role.in_(["company_admin", "staff"]),
+        func.lower(m.User.login_name) == login_name.lower(),
+    ))
+    if existing is not None:
+        raise HTTPException(409, "员工账号已存在")
+    try:
+        password_hash = hash_password(body.password)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    staff = m.User(
+        organization_id=user.organization_id,
+        name=body.name,
+        role=body.role,
+        login_name=login_name,
+        password_hash=password_hash,
+        is_active=True,
+    )
+    db.add(staff)
+    db.flush()
+    audit(db, user, "staff_created", staff, {
+        "login_name": staff.login_name,
+        "role": staff.role,
+    })
+    db.commit()
+    db.refresh(staff)
+    return staff
+
+
+@app.patch(PREFIX + "/staff/{staff_id}/password", response_model=s.StaffOut)
+def change_staff_password(staff_id: str, body: s.StaffPasswordUpdate,
+                          user: CurrentUser = Depends(require_company_admin),
+                          db: Session = Depends(get_db)):
+    staff = db.get(m.User, staff_id)
+    if staff is None or staff.organization_id != user.organization_id or staff.role not in {"company_admin", "staff"}:
+        raise HTTPException(404, "员工账号不存在")
+    try:
+        staff.password_hash = hash_password(body.password)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    audit(db, user, "staff_password_changed", staff, {"login_name": staff.login_name})
+    db.commit()
+    db.refresh(staff)
+    return staff
+
+
+@app.patch(PREFIX + "/staff/{staff_id}/status", response_model=s.StaffOut)
+def update_staff_status(staff_id: str, body: s.StaffStatusUpdate,
+                        user: CurrentUser = Depends(require_company_admin),
+                        db: Session = Depends(get_db)):
+    staff = db.get(m.User, staff_id)
+    if staff is None or staff.organization_id != user.organization_id or staff.role not in {"company_admin", "staff"}:
+        raise HTTPException(404, "员工账号不存在")
+    if staff.id == user.id and not body.active:
+        raise HTTPException(409, "不能停用当前登录账号")
+    if staff.is_active == body.active:
+        return staff
+    previous = staff.is_active
+    staff.is_active = body.active
+    audit(db, user, "staff_activated" if body.active else "staff_deactivated", staff, {
+        "login_name": staff.login_name,
+        "previous_active": previous,
+        "active": body.active,
+    })
+    db.commit()
+    db.refresh(staff)
+    return staff
 
 
 @app.post(PREFIX + "/assets", response_model=s.UploadOut, status_code=201)
@@ -450,8 +620,12 @@ def edit_draft(draft_id: str, body: s.MarketingEdit, user: CurrentUser = Depends
 @app.get(PREFIX + "/audit-events")
 def events(user: CurrentUser = Depends(require_staff), db: Session = Depends(get_db)):
     rows = db.scalars(select(m.AuditEvent).where(m.AuditEvent.organization_id == user.organization_id).order_by(m.AuditEvent.created_at.desc()).limit(200))
+    events = list(rows)
+    actor_ids = {e.actor_user_id for e in events if e.actor_user_id}
+    actors = {actor.id: actor.name for actor in db.scalars(select(m.User).where(m.User.id.in_(actor_ids))).all()} if actor_ids else {}
     return [{"id": e.id, "action": e.action, "entity_type": e.entity_type, "entity_id": e.entity_id,
-             "detail": e.detail_json, "created_at": e.created_at} for e in rows]
+             "actor_user_id": e.actor_user_id, "actor_name": actors.get(e.actor_user_id),
+             "detail": e.detail_json, "created_at": e.created_at} for e in events]
 
 
 @app.delete(PREFIX + "/me/data", status_code=204)

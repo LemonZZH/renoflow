@@ -5,8 +5,13 @@
 | 方法与路径 | 用途与权限 |
 | --- | --- |
 | POST `/auth/mock-login` | 仅 development；新建 company_admin / staff / customer 演示身份 |
-| POST `/auth/wechat-login` | 预留，明确 501 |
+| POST `/auth/password-login` | 员工正式登录；只允许 company_admin / staff，服务端验证密码哈希并返回 RenoFlow JWT |
+| POST `/auth/wechat-login` | 接收小程序 `wx.login` 的临时 `code`，服务端调用微信 `jscode2session`，映射/创建客户并返回 RenoFlow JWT；未配置 AppID/AppSecret 时返回 503 |
 | GET `/auth/me` | 当前身份 |
+| GET `/staff` | 仅 company_admin；列出本企业员工账号（不返回密码） |
+| POST `/staff` | 仅 company_admin；创建 staff 或 company_admin 账号，密码至少 12 个字符 |
+| PATCH `/staff/{id}/password` | 仅 company_admin；修改员工密码并记录审计 |
+| PATCH `/staff/{id}/status` | 仅 company_admin；使用 `{\"active\": true/false}` 启用或停用账号，不能停用当前登录账号 |
 | POST `/assets` | multipart file、processing_consent=true、可选 original_filename；20MB/件，验证真实内容 |
 | GET `/assets/{id}/download` | 企业同工作区；客户仅自己的上传 |
 | POST `/intakes` | 文字/最多 6 个 asset_ids、processing_consent=true；可附 lead_id 或 project_id 二选一 |
@@ -27,7 +32,7 @@
 | PATCH `/client-updates/{id}` | 企业编辑并发布报告 |
 | POST `/projects/{id}/marketing-drafts` | 企业；客户本人授权 + 已审批事实；moments / case_study / follow_up |
 | GET `/marketing-drafts`、PATCH `/marketing-drafts/{id}` | 企业获取与编辑授权内草稿 |
-| GET `/audit-events` | 企业，最近 200 条不含正文的审计 |
+| GET `/audit-events` | 企业，最近 200 条不含正文的审计，返回操作人和对象信息 |
 | DELETE `/me/data` | 客户删除本人需求、附件、关联项目及派生内容 |
 
 小程序的 wx.request 不支持 PATCH；仅为其使用的两类更新提供等价 POST 路由，两种方法调用同一处理器、使用相同权限检查。
@@ -46,4 +51,6 @@
 - 报告：`draft / published`，客户仅见 published。
 - 线索：`new / qualified / converted`，项目目前使用 `planning`。
 
-常见错误：401 登录缺失/过期；403 角色/授权不符；404 不存在或无权访问；409 状态冲突/未确认事实/附件复用；413 文件过大；415 不支持类型；422 内容或格式无效；502 营销模型失败。微信真实登录保留 501。
+常见错误：401 登录缺失/过期；403 角色/授权不符；404 不存在或无权访问；409 状态冲突/未确认事实/附件复用；413 文件过大；415 不支持类型；422 内容或格式无效；502 模型或微信上游失败；503 微信登录尚未配置。
+
+微信登录只保存 `openid` 的业务映射，不保存微信 `session_key`。微信返回的 `openid` 不作为客户端令牌使用，客户端仍使用接口返回的 RenoFlow JWT 访问业务 API。

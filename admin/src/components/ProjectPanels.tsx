@@ -87,26 +87,38 @@ export function ProjectOverview({
             title="项目关注事项"
             sub="把需要回应的事，放在同一个视野。"
           />
-          <button onClick={() => go('materials')}>
+          <Button
+            type="text"
+            className="project-brief-action"
+            onClick={() => go('materials')}
+          >
             <FileTextOutlined aria-hidden="true" />
-            <span>待核对资料</span>
+            <span className="project-brief-label">待核对资料</span>
             <strong>{pending}</strong>
             <ArrowRightOutlined aria-hidden="true" />
-          </button>
-          <button onClick={() => go('tasks')}>
+          </Button>
+          <Button
+            type="text"
+            className="project-brief-action"
+            onClick={() => go('tasks')}
+          >
             <CheckCircleOutlined aria-hidden="true" />
-            <span>待客户确认</span>
+            <span className="project-brief-label">待客户确认</span>
             <strong>{waiting}</strong>
             <ArrowRightOutlined aria-hidden="true" />
-          </button>
-          <button onClick={() => go('reports')}>
+          </Button>
+          <Button
+            type="text"
+            className="project-brief-action"
+            onClick={() => go('reports')}
+          >
             <FileTextOutlined aria-hidden="true" />
-            <span>已发布汇报</span>
+            <span className="project-brief-label">已发布汇报</span>
             <strong>
               {d.updates.filter((u) => u.status === 'published').length}
             </strong>
             <ArrowRightOutlined aria-hidden="true" />
-          </button>
+          </Button>
         </ProCard>
       </div>
       <div className="project-overview-grid">
