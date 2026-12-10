@@ -388,7 +388,8 @@ function CustomerProject({ id }: { id: string }) {
           <Progress
             percent={tasks.length ? Math.round((done / tasks.length) * 100) : 0}
             showInfo={false}
-            strokeColor="#BA4B31"
+            strokeColor={{ '0%': '#1E3A5F', '100%': '#2563EB' }}
+            trailColor="#E2E8F0"
           />
           <p>
             {done} / {tasks.length} 项 · 不代表施工完成比例

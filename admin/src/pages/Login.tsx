@@ -36,40 +36,58 @@ export default function Login() {
             <HomeOutlined aria-hidden="true" />
           </span>
           <strong>
-            RenoFlow<small>MINI</small>
+            RenoFlow<small>AI STUDIO</small>
           </strong>
         </div>
         <div className="login-story-copy">
-          <Tag>FOR HOMES. FOR PEOPLE.</Tag>
+          <Tag className="login-eyebrow">ARCHITECTURAL AI WORKSPACE</Tag>
           <h1>
-            把家的想法，
+            把分散的装修沟通，
             <br />
-            变成清晰的进展。
+            变成可核对、可追踪的交付。
           </h1>
           <p>
-            从第一份需求，到每一次方案确认。
-            <br />
-            让沟通有回应，让下一步有依据。
+            客户需求与图纸上传 → AI 结构化整理与工具调用 → 人工审批生成正式任务与变更 → 全链路 Trace 审计可回溯。
           </p>
+          <div className="login-pillars">
+            <div className="login-pillar">
+              <strong>SSE 流式 &amp; 校准</strong>
+              <span>结构化校验 · 失败自动修复 · 置信度上限校准</span>
+            </div>
+            <div className="login-pillar">
+              <strong>Function Calling</strong>
+              <span>读写严格分层 · 幂等写提案经人工审批落库</span>
+            </div>
+            <div className="login-pillar">
+              <strong>pgvector 混合 RAG</strong>
+              <span>BM25 + 向量 RRF · Rerank · 原文页码引用</span>
+            </div>
+            <div className="login-pillar">
+              <strong>全链路可观测</strong>
+              <span>X-Trace-Id · 分阶段耗时 · 错误分类复盘</span>
+            </div>
+          </div>
           <div className="login-workflow">
             <span>01 收集需求</span>
             <span>02 人工核对</span>
             <span>03 有序推进</span>
           </div>
         </div>
-        <footer>AI 整理信息 · 人工确认每个重要决定</footer>
+        <footer>AI 辅助整理 · 人工确认每个重要决定 · 开源可自托管</footer>
       </section>
       <section className="login-form-area">
-        <Segmented
-          aria-label="选择体验身份"
-          options={[
-            { label: '公司工作台', value: 'admin' },
-            { label: '客户体验', value: 'customer' },
-          ]}
-          value={mode}
-          onChange={(v) => setMode(v as Mode)}
-        />
-        <LoginForm
+        <div className="login-card">
+          <Segmented
+            aria-label="选择体验身份"
+            block
+            options={[
+              { label: '公司工作台', value: 'admin' },
+              { label: '客户体验', value: 'customer' },
+            ]}
+            value={mode}
+            onChange={(v) => setMode(v as Mode)}
+          />
+          <LoginForm
           title={mode === 'admin' ? '进入工作室' : '开始规划你的家'}
           subTitle={
             mode === 'admin'
@@ -194,7 +212,8 @@ export default function Login() {
             </span>
           </div>
         </LoginForm>
-        <footer>RenoFlow Mini · Open source, made for better homes.</footer>
+        </div>
+        <footer>RenoFlow AI Studio · Open source, built for transparent renovation delivery.</footer>
       </section>
     </div>
   );

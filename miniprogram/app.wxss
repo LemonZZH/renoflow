@@ -1,6 +1,6 @@
 page {
-  background: #f7f6f2;
-  color: #282623;
+  background: #f4f6fa;
+  color: #0f172a;
   font-family: -apple-system, "PingFang SC", sans-serif;
   font-size: 28rpx;
   line-height: 1.65;
@@ -10,51 +10,51 @@ input,
 textarea,
 button {
   box-sizing: border-box;
-
-  border: 1rpx solid #dfd4c6;
 }
 .page {
   padding: 36rpx 32rpx 64rpx;
 }
 .brand {
-  font-size: 37rpx;
-  font-weight: 750;
+  font-size: 38rpx;
+  font-weight: 700;
   letter-spacing: -1rpx;
-  color: #302c27;
+  color: #0f172a;
 }
 .brand-dot {
-  color: #ba4b31;
+  color: #2563eb;
 }
 .eyebrow {
-  font-size: 18rpx;
+  font-size: 19rpx;
   letter-spacing: 2rpx;
-  color: #938e89;
-  margin: 20rpx 0 14rpx;
+  color: #64748b;
+  margin: 20rpx 0 12rpx;
 }
 .heading {
-  font-size: 48rpx;
-  font-weight: 650;
-  line-height: 1.35;
-  margin: 12rpx 0 20rpx;
+  font-size: 46rpx;
+  font-weight: 700;
+  line-height: 1.32;
+  margin: 12rpx 0 18rpx;
   letter-spacing: -1rpx;
+  color: #0f172a;
 }
 .sub {
-  color: #8b8681;
+  color: #475569;
   font-size: 25rpx;
-  margin-bottom: 30rpx;
+  margin-bottom: 28rpx;
 }
 .card {
-  background: #fff;
-  border: 1rpx solid #e7e4e0;
-  border-radius: 25rpx;
+  background: #ffffff;
+  border: 1rpx solid #e2e8f0;
+  border-radius: 24rpx;
   padding: 30rpx;
-  margin-bottom: 26rpx;
+  margin-bottom: 24rpx;
+  box-shadow: 0 6rpx 20rpx rgba(15, 23, 42, 0.04);
 }
 .card-title {
   font-size: 30rpx;
   font-weight: 650;
   margin-bottom: 18rpx;
-  color: #40372e;
+  color: #0f172a;
 }
 .row {
   display: flex;
@@ -66,55 +66,51 @@ button {
   display: inline-block;
   font-size: 20rpx;
   padding: 6rpx 14rpx;
-  border-radius: 8rpx;
-  background: #f7ede2;
-  color: #96683e;
+  border-radius: 10rpx;
+  background: #eff6ff;
+  color: #1e3a5f;
   white-space: nowrap;
 }
 .muted {
-  color: #716b62;
+  color: #64748b;
   font-size: 22rpx;
 }
 .body {
   font-size: 26rpx;
-  line-height: 1.9;
+  line-height: 1.85;
   white-space: pre-wrap;
   word-break: break-all;
-
-  color: #575047;
+  color: #334155;
 }
 .primary,
 .secondary,
 .dark-button {
   font-size: 26rpx;
-  font-weight: 550;
-  border-radius: 14rpx;
-  padding: 8rpx 24rpx;
-  margin: 24rpx 0 0;
+  font-weight: 600;
+  border-radius: 16rpx;
+  padding: 8rpx 26rpx;
+  margin: 22rpx 0 0;
   line-height: 2.3;
   min-height: 88rpx;
-
-  background: #302c27;
-
-  color: #8c6044;
-
-  border: 1rpx solid #dfd1bf;
+  border: 1rpx solid #cbd5e1;
 }
 .primary {
-  background: #ba4b31;
-  color: white;
+  background: #1e3a5f;
+  color: #ffffff;
+  border-color: #1e3a5f;
 }
 .primary text {
   float: right;
 }
 .secondary {
-  background: #fff;
-  color: #8c6044;
-  border: 1rpx solid #dfd1bf;
+  background: #ffffff;
+  color: #1e3a5f;
+  border: 1rpx solid #cbd5e1;
 }
 .dark-button {
-  background: #302c27;
-  color: #fff;
+  background: #0f172a;
+  color: #ffffff;
+  border-color: #0f172a;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -126,37 +122,34 @@ button[disabled] {
   opacity: 0.45;
 }
 .field {
-  margin-bottom: 28rpx;
+  margin-bottom: 26rpx;
 }
 .label {
   font-size: 25rpx;
-  color: #776551;
+  font-weight: 600;
+  color: #334155;
   margin-bottom: 12rpx;
 }
 input,
 textarea {
-  border: 1rpx solid #dfd4c6;
-  border-radius: 13rpx;
-  background: #fff;
+  border: 1rpx solid #cbd5e1;
+  border-radius: 14rpx;
+  background: #ffffff;
   width: 100%;
   font-size: 26rpx;
   padding: 20rpx;
-  color: #383634;
+  color: #0f172a;
 }
 input {
   height: 88rpx;
-
-  border: 1rpx solid #dfd4c6;
 }
 textarea {
   height: 260rpx;
   line-height: 1.8;
-
-  border: 1rpx solid #dfd4c6;
 }
 .checkline {
   font-size: 23rpx;
-  color: #827d77;
+  color: #475569;
   display: flex;
   align-items: flex-start;
   margin: 22rpx 0;
@@ -166,28 +159,28 @@ checkbox {
   margin-left: -8rpx;
 }
 .upload {
-  background: #f2efec;
-  border: 1rpx dashed #cbc4bc;
-  border-radius: 17rpx;
+  background: #f8fafc;
+  border: 1rpx dashed #94a3b8;
+  border-radius: 18rpx;
   padding: 22rpx;
   margin-bottom: 20rpx;
 }
 .file {
   font-size: 23rpx;
-  color: #7d7873;
+  color: #475569;
   padding: 12rpx 0;
   word-break: break-all;
 }
 .tip {
   font-size: 23rpx;
-  background: #fcf3e6;
-  color: #9c8558;
+  background: #eff6ff;
+  color: #1e3a5f;
   padding: 22rpx;
-  border-radius: 13rpx;
+  border-radius: 14rpx;
   margin: 20rpx 0;
 }
 .list-item {
-  border-bottom: 1rpx solid #efebe6;
+  border-bottom: 1rpx solid #f1f5f9;
   padding: 22rpx 0;
   font-size: 26rpx;
 }
@@ -197,14 +190,14 @@ checkbox {
 .empty {
   padding: 55rpx 25rpx;
   text-align: center;
-  color: #8c8782;
+  color: #64748b;
   font-size: 25rpx;
 }
 .empty.compact {
   padding: 25rpx 0;
 }
 .link {
-  color: #6f6a65;
+  color: #2563eb;
   text-decoration: underline;
   font-size: 24rpx;
   margin: 20rpx 0;
@@ -214,8 +207,8 @@ checkbox {
   width: 90rpx;
   height: 90rpx;
   border-radius: 50%;
-  background: #ebe6e1;
-  color: #7b7671;
+  background: #ecfdf5;
+  color: #059669;
   text-align: center;
   line-height: 90rpx;
   font-size: 45rpx;
@@ -225,14 +218,14 @@ checkbox {
   text-align: center;
 }
 .danger {
-  color: #b76b50;
+  color: #dc2626;
 }
 .spacer {
   height: 20rpx;
 }
 .fine {
   font-size: 20rpx;
-  color: #928d87;
+  color: #64748b;
   margin-top: 22rpx;
 }
 .app-header {
@@ -247,114 +240,115 @@ checkbox {
 .profile-mark {
   width: 76rpx;
   height: 76rpx;
-  background: #eee1d0;
-  border: 5rpx solid white;
+  background: #1e3a5f;
+  border: 4rpx solid #ffffff;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #9a7352;
+  color: #ffffff;
   font-weight: 600;
 }
 .home-greeting {
-  margin: 36rpx 0 28rpx;
+  margin: 34rpx 0 26rpx;
 }
 .home-greeting .heading {
-  font-size: 51rpx;
-  line-height: 1.35;
+  font-size: 50rpx;
+  line-height: 1.32;
 }
 .home-greeting .sub {
   margin-bottom: 0;
   font-size: 23rpx;
 }
 .project-snapshot {
-  background: #efe4d5;
-  border: 1rpx solid #e3dfda;
-  border-radius: 25rpx;
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
+  border: 1rpx solid #1e3a5f;
+  border-radius: 26rpx;
   padding: 32rpx;
   margin: 22rpx 0 28rpx;
-
-  border-color: #e6d8c6;
+  color: #ffffff;
 }
 .snapshot-kicker {
   font-size: 21rpx;
-  color: #8a725b;
+  color: #93c5fd;
 }
 .snapshot-title {
   font-size: 33rpx;
   font-weight: 650;
   line-height: 1.45;
-  color: #483b2d;
-  margin: 22rpx 0 12rpx;
+  color: #ffffff;
+  margin: 20rpx 0 12rpx;
   overflow-wrap: break-word;
 }
 .project-snapshot .badge {
-  background: #f7f6f4;
+  background: rgba(255, 255, 255, 0.14);
+  color: #f8fafc;
 }
 .progress-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin: 25rpx 0 20rpx;
+  margin: 24rpx 0 18rpx;
   gap: 14rpx;
 }
 .progress-number {
-  font-size: 70rpx;
-  font-weight: 600;
-  letter-spacing: -3rpx;
-  line-height: 1.2;
-  color: #4a3829;
+  font-size: 68rpx;
+  font-weight: 700;
+  letter-spacing: -2rpx;
+  line-height: 1.15;
+  color: #ffffff;
 }
 .progress-unit {
-  font-size: 32rpx;
-  color: #9b7756;
+  font-size: 30rpx;
+  color: #93c5fd;
   margin-left: 4rpx;
 }
 .snapshot-stats {
   display: flex;
   justify-content: space-between;
   gap: 16rpx;
-  margin-top: 28rpx;
-  padding-top: 23rpx;
-  border-top: 1rpx solid #ddcbb5;
+  margin-top: 26rpx;
+  padding-top: 22rpx;
+  border-top: 1rpx solid rgba(148, 163, 184, 0.25);
 }
 .snapshot-stats > view {
   flex: 1;
 }
 .metric-value {
-  font-size: 35rpx;
-  font-weight: 600;
-  color: #614832;
+  font-size: 34rpx;
+  font-weight: 700;
+  color: #ffffff;
 }
 .snapshot-stats .muted {
   font-size: 20rpx;
   margin-top: 6rpx;
-
-  color: #81694e;
+  color: #cbd5e1;
 }
 .progress-caption {
   font-size: 19rpx;
-  margin-top: 20rpx;
-  color: #8e8983;
+  margin-top: 18rpx;
+  color: #cbd5e1;
 }
 .welcome-card {
-  background: #efe4d5;
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
   padding: 34rpx;
-  border-radius: 25rpx;
+  border-radius: 26rpx;
+  color: #ffffff;
 }
 .welcome-card .snapshot-title {
-  font-size: 38rpx;
-  line-height: 1.55;
-  margin-top: 18rpx;
+  font-size: 36rpx;
+  line-height: 1.5;
+  margin-top: 16rpx;
+  color: #ffffff;
 }
 .welcome-card .body {
   font-size: 23rpx;
-  color: #857f79;
+  color: #cbd5e1;
 }
 .quick-actions {
   display: flex;
   justify-content: space-between;
-  margin: 30rpx 0 35rpx;
+  margin: 28rpx 0 34rpx;
   gap: 20rpx;
 }
 .quick-actions button,
@@ -362,11 +356,12 @@ checkbox {
   flex: 1;
   text-align: center;
   font-size: 22rpx;
-  color: #7a756f;
+  color: #475569;
   line-height: 1.7;
   padding: 0;
   background: transparent;
   margin: 0;
+  border: 0;
 }
 .quick-icon {
   width: 80rpx;
@@ -375,27 +370,27 @@ checkbox {
   align-items: center;
   justify-content: center;
   border-radius: 20rpx;
-  font-size: 38rpx;
+  font-size: 36rpx;
   margin: 0 auto 12rpx;
 }
 .coral {
-  background: #fbe5da;
-  color: #ba4b31;
+  background: #eff6ff;
+  color: #2563eb;
 }
 .sand {
-  background: #f0e1cf;
-  color: #ae8155;
+  background: #ecfdf5;
+  color: #059669;
 }
 .neutral {
-  background: #efebe7;
-  color: #8d8882;
+  background: #f1f5f9;
+  color: #475569;
 }
 .section-title {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12rpx;
-  margin: 30rpx 0 20rpx;
+  margin: 28rpx 0 18rpx;
 }
 .section-title .card-title {
   margin: 0;
@@ -405,29 +400,30 @@ checkbox {
 }
 .pill {
   font-size: 19rpx;
-  color: #87827c;
-  background: #f3f0ed;
+  color: #475569;
+  background: #f1f5f9;
   padding: 5rpx 12rpx;
   border-radius: 8rpx;
 }
 .coral-text {
-  color: #ba4b31;
-  background: #fbece3;
+  color: #1e3a5f;
+  background: #eff6ff;
 }
 .refresh-button {
-  color: #9a7151!important;
+  color: #2563eb !important;
   font-size: 21rpx !important;
   padding: 7rpx 16rpx !important;
   background: transparent !important;
   margin: 0 !important;
   line-height: 1.6 !important;
+  border: 0 !important;
 }
 .task-card {
   display: flex;
   align-items: flex-start;
   gap: 16rpx;
-  padding: 23rpx 0;
-  border-bottom: 1rpx solid #efece8;
+  padding: 22rpx 0;
+  border-bottom: 1rpx solid #f1f5f9;
 }
 .task-card:last-child {
   border-bottom: 0;
@@ -435,26 +431,26 @@ checkbox {
 .task-indicator {
   width: 29rpx;
   height: 29rpx;
-  border: 2rpx solid #ccc5bd;
+  border: 2rpx solid #cbd5e1;
   border-radius: 50%;
   flex-shrink: 0;
   margin-top: 6rpx;
   font-size: 20rpx;
   line-height: 26rpx;
   text-align: center;
-  color: white;
+  color: #ffffff;
 }
 .task-indicator.doing {
-  border-color: #df9678;
-  background: #f8e6da;
+  border-color: #2563eb;
+  background: #eff6ff;
 }
 .task-indicator.done {
-  background: #899975;
-  border-color: #899975;
+  background: #059669;
+  border-color: #059669;
 }
 .task-indicator.cancelled {
-  border-color: #e1ddd9;
-  background: #f3f0ed;
+  border-color: #cbd5e1;
+  background: #f1f5f9;
 }
 .task-copy {
   flex: 1;
@@ -462,8 +458,8 @@ checkbox {
 }
 .task-title {
   font-size: 25rpx;
-  font-weight: 550;
-  color: #5a4b3c;
+  font-weight: 600;
+  color: #0f172a;
   line-height: 1.7;
 }
 .task-copy .muted {
@@ -472,13 +468,13 @@ checkbox {
 }
 .task-card .badge {
   font-size: 18rpx;
-  padding: 5rpx 9rpx;
+  padding: 5rpx 10rpx;
   margin-top: 4rpx;
 }
 .receipt-label {
   font-size: 19rpx;
   letter-spacing: 1rpx;
-  color: #928d88;
+  color: #64748b;
   margin-bottom: 16rpx;
 }
 .receipt-id {
@@ -501,8 +497,8 @@ checkbox {
   text-align: center;
   font-size: 19rpx;
   line-height: 1.9;
-  color: #928779;
-  margin: 32rpx 0 15rpx;
+  color: #64748b;
+  margin: 30rpx 0 15rpx;
 }
 .project-list-card .row {
   margin-bottom: 12rpx;
@@ -510,22 +506,22 @@ checkbox {
 .project-symbol {
   width: 70rpx;
   height: 70rpx;
-  background: #f6eadc;
-  color: #b1845b;
+  background: #eff6ff;
+  color: #1e3a5f;
   border-radius: 18rpx;
-  font-size: 45rpx;
+  font-size: 42rpx;
   line-height: 70rpx;
   text-align: center;
 }
 .list-progress {
-  margin-top: 30rpx;
+  margin-top: 28rpx;
 }
 .list-progress .row {
   margin-bottom: 16rpx;
 }
 .metric-small {
   font-size: 22rpx;
-  color: #837e78;
+  color: #475569;
 }
 .project-list-card .secondary {
   display: flex;
@@ -542,8 +538,9 @@ checkbox {
   gap: 16rpx;
   padding: 24rpx;
   border-radius: 18rpx;
-  background: #fff0e5;
-  margin-bottom: 30rpx;
+  background: #fffbeb;
+  border: 1rpx solid #fde68a;
+  margin-bottom: 28rpx;
 }
 .confirmation-callout .quick-icon {
   margin: 0;
@@ -560,7 +557,7 @@ checkbox {
 .task-tabs {
   display: flex;
   gap: 8rpx;
-  border-bottom: 1rpx solid #efebe7;
+  border-bottom: 1rpx solid #e2e8f0;
   padding-bottom: 13rpx;
 }
 .task-tabs button {
@@ -569,12 +566,13 @@ checkbox {
   font-size: 22rpx;
   line-height: 1.7;
   background: transparent;
-  color: #857565;
-  border-radius: 9rpx;
+  color: #64748b;
+  border-radius: 10rpx;
+  border: 0;
 }
 .task-tabs button.active {
-  background: #f8e8dc;
-  color: #aa5137;
+  background: #eff6ff;
+  color: #1e3a5f;
 }
 .filter-note {
   padding-top: 20rpx;
@@ -582,20 +580,20 @@ checkbox {
 }
 .change-card {
   padding: 22rpx 0;
-  border-bottom: 1rpx solid #efece8;
+  border-bottom: 1rpx solid #f1f5f9;
 }
 .change-card > .body {
   font-size: 23rpx;
-  color: #8d8882;
+  color: #475569;
   margin-top: 14rpx;
 }
 .change-card .row {
   align-items: flex-start;
 }
 .consent-card {
-  margin-top: 30rpx;
+  margin-top: 28rpx;
 }
 .report-card .body {
   font-size: 25rpx;
-  color: #6e5f4f;
+  color: #334155;
 }

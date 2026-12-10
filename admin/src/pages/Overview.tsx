@@ -1,8 +1,10 @@
 import {
   ArrowRightOutlined,
   ArrowUpOutlined,
+  BookOutlined,
   ClockCircleOutlined,
   FileTextOutlined,
+  NodeIndexOutlined,
   ProjectOutlined,
   TeamOutlined,
 } from '@ant-design/icons';
@@ -36,18 +38,28 @@ export default function Overview() {
     >
       {w.error && <LoadError error={w.error} reload={w.refresh} />}
       <div className="workspace-pulse">
-        <span>
-          <i />
-          工作室正在有序推进
-        </span>
-        <span>
-          {new Intl.DateTimeFormat('zh-CN', { dateStyle: 'full' }).format(
-            new Date(),
-          )}
-        </span>
-        <Link to="/projects">
-          进入项目空间 <ArrowRightOutlined aria-hidden="true" />
-        </Link>
+        <div className="pulse-left">
+          <span className="pulse-status">
+            <i />
+            AI 协作工作台运行中
+          </span>
+          <span className="pulse-date">
+            {new Intl.DateTimeFormat('zh-CN', { dateStyle: 'full' }).format(
+              new Date(),
+            )}
+          </span>
+        </div>
+        <div className="pulse-links">
+          <Link to="/knowledge">
+            <BookOutlined aria-hidden="true" /> 知识库 RAG
+          </Link>
+          <Link to="/audit">
+            <NodeIndexOutlined aria-hidden="true" /> 链路观测
+          </Link>
+          <Link to="/projects" className="pulse-primary-link">
+            进入项目空间 <ArrowRightOutlined aria-hidden="true" />
+          </Link>
+        </div>
       </div>
       <div className="metric-grid">
         {[
@@ -131,7 +143,8 @@ export default function Overview() {
                 percent={
                   active.length ? Math.round((done / active.length) * 100) : 0
                 }
-                strokeColor="#BA4B31"
+                strokeColor={{ '0%': '#1E3A5F', '100%': '#2563EB' }}
+                trailColor="#E2E8F0"
                 size={154}
                 format={(n) => (
                   <div>

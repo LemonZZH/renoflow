@@ -57,7 +57,8 @@ export function ProjectOverview({
                 active.length ? Math.round((done / active.length) * 100) : 0
               }
               size={158}
-              strokeColor="#BA4B31"
+              strokeColor={{ '0%': '#1E3A5F', '100%': '#2563EB' }}
+              trailColor="#E2E8F0"
               format={(v) => (
                 <div>
                   <strong>{v}%</strong>

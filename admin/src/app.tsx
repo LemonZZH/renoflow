@@ -74,7 +74,7 @@ function WorkspaceBrand() {
           <HomeOutlined aria-hidden="true" />
         </span>
         <strong>
-          RenoFlow<small>WORKSPACE</small>
+          RenoFlow<small>AI STUDIO</small>
         </strong>
       </Link>
     </div>
@@ -112,8 +112,13 @@ function HeaderActions() {
       ? '生产工作台'
       : '本地演示';
   return (
-    <Space size={12}>
-      <Tag variant="filled" color={healthState?.demo_mode ? 'orange' : undefined}>
+    <Space size={10}>
+      {healthState?.model && (
+        <Tag variant="filled" color="blue" className="header-model-tag">
+          {healthState.provider === 'mock' ? 'Mock 规则引擎' : healthState.model}
+        </Tag>
+      )}
+      <Tag variant="filled" color={healthState?.demo_mode ? 'orange' : 'geekblue'}>
         {envLabel}
       </Tag>
       <Button
@@ -141,8 +146,15 @@ function HeaderActions() {
         }}
       >
         <Button type="text" className="user-menu">
-          <Avatar size={28} style={{ background: '#EEDBC9', color: '#8E5534' }}>
-            管
+          <Avatar
+            size={28}
+            style={{
+              background: 'linear-gradient(135deg, #1E3A5F, #2563EB)',
+              color: '#FFFFFF',
+              fontWeight: 600,
+            }}
+          >
+            {(initialState?.currentUser?.name || '管')[0]}
           </Avatar>
           <span>{initialState?.currentUser?.name}</span>
         </Button>
@@ -161,7 +173,8 @@ export const layout: RunTimeLayoutConfig = ({
   menu: { locale: false },
   pure:
     !initialState?.currentUser || initialState.currentUser.role === 'customer',
-  menuHeaderRender: () => <WorkspaceBrand />,
+  headerTitleRender: () => <WorkspaceBrand />,
+  menuHeaderRender: false,
   menuExtraRender: () => (
     <div className="workspace-chip">
       <Avatar shape="square">R</Avatar>
@@ -196,13 +209,13 @@ export const layout: RunTimeLayoutConfig = ({
     ),
   headerContentRender: () => (
     <span className="header-caption">
-      工作空间 <span>/</span> 每一步，都有回应
+      RenoFlow Studio <span>/</span> AI 协作与人工确认工作台
     </span>
   ),
   actionsRender: () => [<HeaderActions key="actions" />],
   footerRender: () => (
     <div className="app-footer">
-      RenoFlow Mini <span>为更好的家，留出更多专注。</span>
+      RenoFlow AI Studio <span>结构化提取 · Function Calling 审批 · pgvector RAG · 全链路可观测</span>
     </div>
   ),
   unAccessible: (
