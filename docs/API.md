@@ -19,7 +19,8 @@
 | GET `/me/intakes` | 根据当前身份及企业返回本人创建的需求，无 customer_id 参数 |
 | GET `/intakes/{id}` | 原始需求、附件解析说明、整理结果；客户不得读取企业内部提交 |
 | POST `/intakes/{id}/analyze` | 有效结果复用；失败可重试，不执行正式任务；响应含 `meta_json`（模型、耗时、重试、token 与估算成本） |
-| POST `/intakes/{id}/analyze/stream` | SSE 流式分析（`text/event-stream`，依次推送 `stage` / `delta` / `result` / `done`）；与 `/analyze` 共享权限、幂等复用与 `needs_review` 降级 |
+| POST `/intakes/{id}/analyze/stream` | SSE 流式分析（`text/event-stream`，依次推送 `stage` / `tool_call` / `delta` / `result` / `done`）；与 `/analyze` 共享权限、幂等复用与 `needs_review` 降级 |
+| GET `/agent/tools` | 查看已注册的 Function Calling 工具目录（区分 `read` 只读与 `write_proposal` 待审批提案及 JSON Schema） |
 | GET `/leads`、`/leads/{id}` | 企业线索及原始资料 |
 | PATCH 或 POST `/leads/{id}/consent` | 仅该客户本人；撤权删除相关营销草稿 |
 | POST `/leads/{id}/convert-project` | 企业；重复返回同一项目 |

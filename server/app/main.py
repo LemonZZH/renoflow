@@ -22,6 +22,7 @@ from .security import (CurrentUser, create_token, get_current_user, require_comp
 from .services.agent import (CallMetrics, get_provider, parse_analysis_with_metrics,
                              stream_analysis, generate_marketing_copy,
                              generate_client_update, redact)
+from .services.tools import ToolExecutor, list_tool_catalog
 from .services.files import save_upload
 from .services.passwords import hash_password, verify_password
 from .services.wechat import exchange_code, WechatLoginError
@@ -445,6 +446,11 @@ def _sse_frame(event: str, data: dict) -> str:
     return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
 
 
+@app.get(PREFIX + "/agent/tools")
+def agent_tools(_user: CurrentUser = Depends(get_current_user)):
+    return list_tool_catalog()
+
+
 def run_analysis(intake, user, db, provider):
     existing = db.scalar(select(m.AnalysisRun).where(m.AnalysisRun.intake_id == intake.id,
                          m.AnalysisRun.status.in_(["completed", "approved"])))
@@ -457,10 +463,11 @@ def run_analysis(intake, user, db, provider):
     started = time.perf_counter()
     if hasattr(provider, "last_metrics"):
         provider.last_metrics = None
+    tool_executor = ToolExecutor(db=db, user=user, intake=intake)
     try:
         if len(text) > 80000:
             raise ValueError("资料总文本过长，请拆成多次提交")
-        result, metrics = parse_analysis_with_metrics(provider, text, assets)
+        result, metrics = parse_analysis_with_metrics(provider, text, assets, tool_executor=tool_executor)
         run.result_json = result.model_dump()
         run.meta_json = metrics.to_dict()
         run.status = "completed"
@@ -469,6 +476,8 @@ def run_analysis(intake, user, db, provider):
         run.status = "needs_review"
         run.result_json = {}
         run.meta_json = _failure_metrics(provider, exc, started, streamed=False)
+        if tool_executor.trace:
+            run.meta_json["tool_calls"] = list(tool_executor.trace)
         run.error = "模型调用或格式校验失败，请检查模型/视觉配置、缩短资料或手动填写分析。未生成任何任务。"
         intake.status = "needs_review"
     db.add(run)
@@ -527,6 +536,7 @@ def analyze_intake_stream(intake_id: str, request: Request, user: CurrentUser = 
             started = time.perf_counter()
             if hasattr(provider, "last_metrics"):
                 provider.last_metrics = None
+            tool_executor = ToolExecutor(db=stream_db, user=user, intake=intake)
             model_name = "mock-rules" if settings.ai_provider == "mock" else settings.ai_model
             yield _sse_frame("stage", {"stage": "preparing", "provider": settings.ai_provider, "model": model_name})
             try:
@@ -535,9 +545,11 @@ def analyze_intake_stream(intake_id: str, request: Request, user: CurrentUser = 
                 yield _sse_frame("stage", {"stage": "generating", "provider": settings.ai_provider, "model": model_name})
                 final_result = None
                 final_metrics = None
-                for kind, item in stream_analysis(provider, text, assets):
+                for kind, item in stream_analysis(provider, text, assets, tool_executor=tool_executor):
                     if kind == "delta":
                         yield _sse_frame("delta", {"delta": item})
+                    elif kind == "tool_call":
+                        yield _sse_frame("tool_call", item)
                     elif kind == "stage":
                         yield _sse_frame("stage", {"stage": item})
                     elif kind == "done":
@@ -552,6 +564,8 @@ def analyze_intake_stream(intake_id: str, request: Request, user: CurrentUser = 
                 run.status = "needs_review"
                 run.result_json = {}
                 run.meta_json = _failure_metrics(provider, exc, started, streamed=True)
+                if tool_executor.trace:
+                    run.meta_json["tool_calls"] = list(tool_executor.trace)
                 run.error = "模型调用或格式校验失败，请检查模型/视觉配置、缩短资料或手动填写分析。未生成任何任务。"
                 intake.status = "needs_review"
             stream_db.add(run)

@@ -793,3 +793,221 @@ def test_public_demo_mode_sandbox_isolation_and_quotas(client, monkeypatch):
     # Rate limit check on demo-login
     monkeypatch.setattr(settings, "demo_rate_limit_per_minute", 1)
     assert client.post(P + "/auth/demo-login", json={"name": "限流测试", "role": "customer"}).status_code == 429
+
+
+def test_tool_executor_four_failure_categories_and_catalog(client):
+    from app.security import CurrentUser
+    from app.services.tools import ToolExecutor
+
+    c1, staff, intake1, _, p1 = project(client)
+    c2 = login(client, name="另一客户B")
+    intake2 = submit(client, c2)
+
+    catalog = client.get(P + "/agent/tools", headers=staff)
+    assert catalog.status_code == 200
+    tools_by_name = {t["name"]: t for t in catalog.json()}
+    assert tools_by_name["query_project_history"]["mode"] == "read"
+    assert tools_by_name["query_project_history"]["requires_approval"] is False
+    assert tools_by_name["lookup_renovation_standard"]["mode"] == "read"
+    assert tools_by_name["propose_approval_action"]["mode"] == "write_proposal"
+    assert tools_by_name["propose_approval_action"]["requires_approval"] is True
+
+    with SessionLocal() as db:
+        u1 = db.get(m.User, db.get(m.Lead, intake1["lead_id"]).customer_user_id)
+        u2 = db.get(m.User, db.get(m.Lead, intake2["lead_id"]).customer_user_id)
+        in1 = db.get(m.Intake, intake1["id"])
+        ex = ToolExecutor(db, CurrentUser(u1.id, u1.organization_id, u1.name, u1.role), in1)
+
+        # 1. Missing required fields
+        r_missing_1 = ex.execute("lookup_renovation_standard", {})
+        assert r_missing_1["ok"] is False and r_missing_1["error_code"] == "validation_error"
+        r_missing_2 = ex.execute("propose_approval_action", {"action_type": "task", "title": "缺幂等键"})
+        assert r_missing_2["ok"] is False and r_missing_2["error_code"] == "validation_error"
+
+        # 2. Wrong types / unknown fields / invalid JSON
+        r_type_1 = ex.execute("lookup_renovation_standard", {"topic": 12345})
+        assert r_type_1["ok"] is False and r_type_1["error_code"] == "validation_error"
+        r_type_2 = ex.execute("propose_approval_action", {
+            "action_type": "delete_project", "idempotency_key": "k-bad", "title": "非法动作",
+        })
+        assert r_type_2["ok"] is False and r_type_2["error_code"] == "validation_error"
+        r_extra = ex.execute("propose_approval_action", {
+            "action_type": "task", "idempotency_key": "k-extra", "title": "带多余字段", "force_approve": True,
+        })
+        assert r_extra["ok"] is False and r_extra["error_code"] == "validation_error"
+        r_json = ex.execute("lookup_renovation_standard", "{not-json")
+        assert r_json["ok"] is False and r_json["error_code"] == "invalid_json"
+
+        # 3. Duplicate execution / idempotency protection
+        first_prop = ex.execute("propose_approval_action", {
+            "action_type": "task", "idempotency_key": "dup-key-1", "title": "核对防水闭水验收",
+        })
+        dup_by_key = ex.execute("propose_approval_action", {
+            "action_type": "task", "idempotency_key": "dup-key-1", "title": "核对防水闭水验收",
+        })
+        dup_by_title = ex.execute("propose_approval_action", {
+            "action_type": "task", "idempotency_key": "dup-key-2", "title": "核对防水闭水验收",
+        })
+        assert first_prop["ok"] is True and first_prop["deduplicated"] is False
+        assert dup_by_key["ok"] is True and dup_by_key["deduplicated"] is True
+        assert dup_by_title["ok"] is True and dup_by_title["deduplicated"] is True
+        assert len(ex.pending_tasks) == 1
+
+        # 4. Unauthorized access (cross-customer & cross-tenant)
+        r_cross_cust = ex.execute("query_project_history", {"lead_id": intake2["lead_id"]})
+        assert r_cross_cust["ok"] is False and r_cross_cust["error_code"] == "unauthorized_or_not_found"
+
+        db.add(m.Organization(id="other-org", name="Other"))
+        db.flush()
+        other_admin = m.User(organization_id="other-org", name="OtherAdmin", role="company_admin")
+        db.add(other_admin)
+        db.flush()
+        ex_other = ToolExecutor(db, CurrentUser(other_admin.id, other_admin.organization_id, other_admin.name, other_admin.role), in1)
+        r_cross_tenant = ex_other.execute("query_project_history", {"project_id": p1["id"]})
+        assert r_cross_tenant["ok"] is False and r_cross_tenant["error_code"] == "unauthorized_or_not_found"
+        db.commit()
+
+        # Verify valid read-only lookup works
+        r_std = ex.execute("lookup_renovation_standard", {"topic": "防水"})
+        assert r_std["ok"] is True and any("防水" in item["trade"] for item in r_std["matches"])
+
+
+def test_openai_function_calling_loop_and_approval_handoff(client, monkeypatch):
+    import httpx
+
+    c, staff = login(client), login(client, "company_admin", "审批经理")
+    intake = submit(client, c)
+    proj = client.post(
+        f'{P}/leads/{intake["lead_id"]}/convert-project',
+        headers=staff,
+        json={"name": "工具审批测试项目"},
+    ).json()
+
+    # Add a follow-up intake on the project and run OpenAI Function Calling
+    intake2 = client.post(
+        P + "/intakes",
+        headers=c,
+        json={
+            "project_id": proj["id"],
+            "customer_name": "林女士",
+            "text": "厨房台面决定从石英石升级为岩板，请评估风险和工期。",
+            "processing_consent": True,
+        },
+    ).json()
+
+    round_payloads = []
+
+    def tool_loop_post(url, **kwargs):
+        round_payloads.append(kwargs["json"])
+        req = httpx.Request("POST", url)
+        if len(round_payloads) == 1:
+            assert kwargs["json"]["tool_choice"] == "auto"
+            assert len(kwargs["json"]["tools"]) == 3
+            return httpx.Response(200, request=req, json={
+                "choices": [{
+                    "finish_reason": "tool_calls",
+                    "message": {
+                        "role": "assistant",
+                        "content": "",
+                        "tool_calls": [
+                            {
+                                "id": "call_1",
+                                "type": "function",
+                                "function": {"name": "lookup_renovation_standard", "arguments": json.dumps({"topic": "岩板台面"}, ensure_ascii=False)},
+                            },
+                            {
+                                "id": "call_2",
+                                "type": "function",
+                                "function": {"name": "query_project_history", "arguments": "{}"},
+                            },
+                            {
+                                "id": "call_3",
+                                "type": "function",
+                                "function": {
+                                    "name": "propose_approval_action",
+                                    "arguments": json.dumps({
+                                        "action_type": "task",
+                                        "idempotency_key": "rock-slab-check",
+                                        "title": "现场复核岩板承重与开孔尺寸",
+                                        "owner_role": "设计师",
+                                    }, ensure_ascii=False),
+                                },
+                            },
+                            {
+                                "id": "call_4",
+                                "type": "function",
+                                "function": {
+                                    "name": "propose_approval_action",
+                                    "arguments": json.dumps({
+                                        "action_type": "task",
+                                        "idempotency_key": "rock-slab-check",
+                                        "title": "现场复核岩板承重与开孔尺寸",
+                                        "owner_role": "设计师",
+                                    }, ensure_ascii=False),
+                                },
+                            },
+                            {
+                                "id": "call_5",
+                                "type": "function",
+                                "function": {
+                                    "name": "propose_approval_action",
+                                    "arguments": json.dumps({
+                                        "action_type": "change_request",
+                                        "idempotency_key": "rock-slab-change",
+                                        "title": "厨房台面升级为岩板",
+                                        "description": "原石英石台面替换为岩板",
+                                        "impact": "费用与7-12天加工工期影响待人工核对",
+                                    }, ensure_ascii=False),
+                                },
+                            },
+                        ],
+                    },
+                }],
+                "usage": {"prompt_tokens": 500, "completion_tokens": 120, "total_tokens": 620},
+            })
+        # Round 2 receives tool results and returns final AnalysisResult JSON
+        tool_msgs = [msg for msg in kwargs["json"]["messages"] if msg.get("role") == "tool"]
+        assert len(tool_msgs) == 5
+        assert "岩板" in tool_msgs[0]["content"]
+        assert '"deduplicated": true' in tool_msgs[3]["content"]
+        final_analysis = {
+            "summary": "客户提出将厨房台面从石英石升级为岩板，需复核柜体承重并确认加工周期与报价。",
+            "lead_profile": {},
+            "requirements": ["厨房台面升级为岩板"],
+            "decisions": [],
+            "tasks": [],
+            "risks": [{"description": "岩板脆性高，需确认柜体垫板支撑与开孔工艺", "severity": "high"}],
+            "questions": ["请确认岩板品牌、厚度与报价调整"],
+            "changes": [],
+            "confidence": 0.65,
+            "requires_human_review": True,
+        }
+        return httpx.Response(200, request=req, json={
+            "choices": [{"finish_reason": "stop", "message": {"role": "assistant", "content": json.dumps(final_analysis, ensure_ascii=False)}}],
+            "usage": {"prompt_tokens": 900, "completion_tokens": 200, "total_tokens": 1100},
+        })
+
+    monkeypatch.setattr("app.services.agent.httpx.post", tool_loop_post)
+    monkeypatch.setattr(settings, "ai_provider", "openai")
+    monkeypatch.setattr(settings, "ai_model", "fc-test-model")
+    monkeypatch.setattr(settings, "ai_enable_tools", True)
+
+    run = client.post(f'{P}/intakes/{intake2["id"]}/analyze', headers=c).json()
+    assert run["status"] == "completed"
+    assert len(round_payloads) == 2
+    assert run["meta_json"]["tool_rounds"] == 1
+    assert len(run["meta_json"]["tool_calls"]) == 5
+    assert run["meta_json"]["total_tokens"] == 1720
+    # Proposals merged into AnalysisResult awaiting approval, NOT yet materialized in formal tables!
+    assert any(t["title"] == "现场复核岩板承重与开孔尺寸" for t in run["result_json"]["tasks"])
+    assert any(ch["title"] == "厨房台面升级为岩板" for ch in run["result_json"]["changes"])
+    before = client.get(f'{P}/projects/{proj["id"]}', headers=staff).json()
+    assert before["tasks"] == [] and before["changes"] == []
+
+    # After staff approves twice (idempotent), exactly 1 task and 1 draft change are materialized
+    for _ in range(2):
+        assert client.post(f'{P}/analyses/{run["id"]}/approve', headers=staff, json={}).status_code == 200
+    after = client.get(f'{P}/projects/{proj["id"]}', headers=staff).json()
+    assert [t["title"] for t in after["tasks"]] == ["现场复核岩板承重与开孔尺寸"]
+    assert [ch["title"] for ch in after["changes"]] == ["厨房台面升级为岩板"]
+    assert after["changes"][0]["status"] == "draft"

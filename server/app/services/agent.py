@@ -1,6 +1,6 @@
 """Bounded Agent workflow: extract -> validate -> review -> execute approved tools."""
 import base64
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 import json
 import logging
 import re
@@ -12,7 +12,8 @@ import httpx
 from pydantic import BaseModel, ValidationError
 
 from ..config import settings
-from ..schemas import AnalysisResult, CopyResult
+from ..schemas import AnalysisResult, ChangeResult, CopyResult, TaskResult
+from .tools import ToolExecutor, _compact_schema, get_openai_tool_schemas
 
 T = TypeVar("T", bound=BaseModel)
 PROMPTS = Path(settings.ai_prompts_dir)
@@ -33,6 +34,8 @@ class CallMetrics:
     total_tokens: int = 0
     estimated_cost: float = 0.0
     streamed: bool = False
+    tool_rounds: int = 0
+    tool_calls: list[dict[str, Any]] = field(default_factory=list)
     error_type: str | None = None
 
     def add_usage(self, usage: dict[str, Any] | None) -> None:
@@ -65,6 +68,9 @@ class CallMetrics:
         self.total_tokens += other.total_tokens
         self.estimated_cost = round(self.estimated_cost + other.estimated_cost, 6)
         self.streamed = self.streamed or other.streamed
+        self.tool_rounds += other.tool_rounds
+        if other.tool_calls:
+            self.tool_calls.extend(other.tool_calls)
         if other.error_type:
             self.error_type = other.error_type
         return self
@@ -232,32 +238,80 @@ def extract_project_facts(text: str) -> dict:
     return calibrate_confidence(AnalysisResult.model_validate(raw), text).model_dump()
 
 
+def _merge_tool_proposals(result: AnalysisResult, tool_executor: ToolExecutor | None) -> AnalysisResult:
+    if tool_executor is None or (not tool_executor.pending_tasks and not tool_executor.pending_changes):
+        return result
+    tasks = list(result.tasks)
+    seen_tasks = {t.title for t in tasks}
+    for item in tool_executor.pending_tasks:
+        if item["title"] not in seen_tasks and len(tasks) < 30:
+            tasks.append(TaskResult.model_validate(item))
+            seen_tasks.add(item["title"])
+    changes = list(result.changes)
+    seen_changes = {c.title for c in changes}
+    for item in tool_executor.pending_changes:
+        if item["title"] not in seen_changes and len(changes) < 20:
+            changes.append(ChangeResult.model_validate(item))
+            seen_changes.add(item["title"])
+    return result.model_copy(update={"tasks": tasks, "changes": changes, "requires_human_review": True})
+
+
 class MockProvider:
     last_metrics: CallMetrics | None = None
 
-    def analyze(self, text: str, images: list[dict]) -> Any:
+    def _run_mock_tools(self, text: str, result: Any, tool_executor: ToolExecutor | None) -> None:
+        if tool_executor is None or not settings.ai_enable_tools or not isinstance(result, dict):
+            return
+        for kw in ("防水", "岩板", "定制柜", "水电", "瓷砖", "吊顶", "木门"):
+            if kw in text:
+                tool_executor.execute("lookup_renovation_standard", {"topic": kw})
+                break
+        for idx, change in enumerate(result.get("changes") or []):
+            title = change.get("title")
+            if title:
+                tool_executor.execute("propose_approval_action", {
+                    "action_type": "change_request",
+                    "idempotency_key": f"mock-change-{idx}",
+                    "title": title,
+                    "description": change.get("description") or title,
+                    "impact": change.get("impact") or "费用和工期影响待人工核对",
+                })
+
+    def analyze(self, text: str, images: list[dict], tool_executor: ToolExecutor | None = None) -> Any:
         started = time.perf_counter()
         result = extract_project_facts(text)
+        self._run_mock_tools(text, result, tool_executor)
+        trace = list(tool_executor.trace) if tool_executor else []
         self.last_metrics = CallMetrics(
             provider="mock",
             model="mock-rules",
             latency_ms=round((time.perf_counter() - started) * 1000),
             attempts=1,
+            tool_rounds=1 if trace else 0,
+            tool_calls=trace,
         )
         return result
 
-    def analyze_stream(self, text: str, images: list[dict]) -> Iterator[str]:
+    def analyze_stream(self, text: str, images: list[dict], tool_executor: ToolExecutor | None = None) -> Iterator[Any]:
         started = time.perf_counter()
-        result = self.analyze(text, images)
+        if type(self).analyze is MockProvider.analyze:
+            result = self.analyze(text, images, tool_executor=tool_executor)
+        else:
+            result = self.analyze(text, images)
+        trace = list(tool_executor.trace) if tool_executor else []
+        for entry in trace:
+            yield ("tool_call", entry)
         raw = result if isinstance(result, str) else json.dumps(result, ensure_ascii=False)
         for idx in range(0, len(raw), 64):
-            yield raw[idx:idx + 64]
+            yield ("delta", raw[idx:idx + 64])
         self.last_metrics = CallMetrics(
             provider="mock",
             model="mock-rules",
             latency_ms=round((time.perf_counter() - started) * 1000),
             attempts=1,
             streamed=True,
+            tool_rounds=1 if trace else 0,
+            tool_calls=trace,
         )
 
     def marketing(self, context: str, draft_type: str) -> Any:
@@ -277,7 +331,15 @@ class OpenAICompatibleProvider:
     def _headers(self) -> dict[str, str]:
         return {"Authorization": f"Bearer {settings.ai_api_key}"} if settings.ai_api_key else {}
 
-    def _build_payload(self, messages: list[dict], *, stream: bool = False, include_usage: bool = True) -> dict[str, Any]:
+    def _build_payload(
+        self,
+        messages: list[dict],
+        *,
+        stream: bool = False,
+        include_usage: bool = True,
+        tools: list[dict[str, Any]] | None = None,
+        tool_choice: str | None = None,
+    ) -> dict[str, Any]:
         payload: dict[str, Any] = {
             "model": settings.ai_model,
             "temperature": 0.2,
@@ -286,41 +348,60 @@ class OpenAICompatibleProvider:
         }
         if effort := settings.ai_reasoning_effort.strip():
             payload["reasoning_effort"] = effort
+        if tools:
+            payload["tools"] = tools
+            if tool_choice:
+                payload["tool_choice"] = tool_choice
         if stream:
             payload["stream"] = True
             if include_usage:
                 payload["stream_options"] = {"include_usage": True}
         return payload
 
-    def _request(self, messages: list[dict], *, operation: str = "chat") -> str:
+    def _request_message(
+        self,
+        messages: list[dict],
+        *,
+        operation: str = "chat",
+        tools: list[dict[str, Any]] | None = None,
+        tool_choice: str | None = None,
+    ) -> tuple[dict[str, Any], CallMetrics]:
         url = settings.ai_base_url.rstrip("/") + "/chat/completions"
         headers = self._headers()
-        payload = self._build_payload(messages, stream=False)
         max_attempts = max(1, settings.ai_max_retries + 1)
         started = time.perf_counter()
         metrics = CallMetrics(provider=settings.ai_provider, model=settings.ai_model, attempts=0)
-        for attempt in range(max_attempts):
+        active_tools = tools
+        active_choice = tool_choice
+        attempt = 0
+        while attempt < max_attempts:
             metrics.attempts = attempt + 1
             try:
+                payload = self._build_payload(messages, stream=False, tools=active_tools, tool_choice=active_choice)
                 response = httpx.post(url, headers=headers, json=payload, timeout=settings.ai_timeout)
+                if response.status_code == 400 and active_tools:
+                    preview = response.text.lower()
+                    if "tool" in preview or "function" in preview:
+                        active_tools = None
+                        active_choice = None
+                        continue
                 response.raise_for_status()
                 body = response.json()
                 metrics.add_usage(body.get("usage"))
                 choice = body["choices"][0]
                 if choice.get("finish_reason") == "length":
                     raise ValueError("模型输出被截断（finish_reason=length），请提高 max_tokens 或缩短输入")
-                content = choice["message"]["content"]
-                if not isinstance(content, str):
-                    raise ValueError("模型响应缺少文本内容")
+                message = choice["message"]
                 metrics.latency_ms = round((time.perf_counter() - started) * 1000)
                 self.last_metrics = metrics
                 _log_llm_call(operation, metrics)
-                return content
+                return message, metrics
             except Exception as exc:
                 if attempt + 1 < max_attempts and _is_retryable(exc):
                     delay = _retry_delay(attempt, exc)
                     if delay > 0:
                         time.sleep(delay)
+                    attempt += 1
                     continue
                 metrics.latency_ms = round((time.perf_counter() - started) * 1000)
                 metrics.error_type = type(exc).__name__
@@ -329,24 +410,52 @@ class OpenAICompatibleProvider:
                 raise
         raise RuntimeError("unreachable")
 
-    def _stream_request(self, messages: list[dict], *, operation: str = "analyze_stream") -> Iterator[str]:
+    def _request(self, messages: list[dict], *, operation: str = "chat") -> str:
+        message, _ = self._request_message(messages, operation=operation)
+        content = message.get("content")
+        if not isinstance(content, str):
+            raise ValueError("模型响应缺少文本内容")
+        return content
+
+    def _stream_round(
+        self,
+        messages: list[dict],
+        *,
+        operation: str = "analyze_stream",
+        tools: list[dict[str, Any]] | None = None,
+        tool_choice: str | None = None,
+    ) -> Iterator[tuple[str, Any]]:
         url = settings.ai_base_url.rstrip("/") + "/chat/completions"
         headers = self._headers()
         max_attempts = max(1, settings.ai_max_retries + 1)
         started = time.perf_counter()
         metrics = CallMetrics(provider=settings.ai_provider, model=settings.ai_model, attempts=0, streamed=True)
         include_usage = True
+        active_tools = tools
+        active_choice = tool_choice
         attempt = 0
         while attempt < max_attempts:
             metrics.attempts = attempt + 1
             emitted = False
+            assembled_content: list[str] = []
+            assembled_tools: dict[int, dict[str, Any]] = {}
             try:
-                payload = self._build_payload(messages, stream=True, include_usage=include_usage)
+                payload = self._build_payload(
+                    messages,
+                    stream=True,
+                    include_usage=include_usage,
+                    tools=active_tools,
+                    tool_choice=active_choice,
+                )
                 with httpx.stream("POST", url, headers=headers, json=payload, timeout=settings.ai_timeout) as response:
-                    if response.status_code == 400 and include_usage:
-                        body_preview = response.read().decode("utf-8", errors="replace")
-                        if "stream_options" in body_preview:
+                    if response.status_code == 400 and (include_usage or active_tools):
+                        body_preview = response.read().decode("utf-8", errors="replace").lower()
+                        if include_usage and "stream_options" in body_preview:
                             include_usage = False
+                            continue
+                        if active_tools and ("tool" in body_preview or "function" in body_preview):
+                            active_tools = None
+                            active_choice = None
                             continue
                         response.raise_for_status()
                     response.raise_for_status()
@@ -366,13 +475,31 @@ class OpenAICompatibleProvider:
                         choice = choices[0]
                         if choice.get("finish_reason") == "length":
                             raise ValueError("模型输出被截断（finish_reason=length），请提高 max_tokens 或缩短输入")
-                        delta = (choice.get("delta") or {}).get("content")
+                        delta_obj = choice.get("delta") or {}
+                        delta = delta_obj.get("content")
                         if isinstance(delta, str) and delta:
                             emitted = True
-                            yield delta
+                            assembled_content.append(delta)
+                            yield ("delta", delta)
+                        for tc in delta_obj.get("tool_calls") or []:
+                            idx = int(tc.get("index", 0))
+                            slot = assembled_tools.setdefault(idx, {
+                                "id": tc.get("id") or f"call_{idx}",
+                                "type": "function",
+                                "function": {"name": "", "arguments": ""},
+                            })
+                            if tc.get("id"):
+                                slot["id"] = tc["id"]
+                            fn = tc.get("function") or {}
+                            if fn.get("name"):
+                                slot["function"]["name"] += fn["name"]
+                            if fn.get("arguments"):
+                                slot["function"]["arguments"] += fn["arguments"]
                 metrics.latency_ms = round((time.perf_counter() - started) * 1000)
                 self.last_metrics = metrics
                 _log_llm_call(operation, metrics)
+                tool_calls_list = [assembled_tools[i] for i in sorted(assembled_tools)]
+                yield ("round_end", ("".join(assembled_content), tool_calls_list, metrics))
                 return
             except Exception as exc:
                 if not emitted and attempt + 1 < max_attempts and _is_retryable(exc):
@@ -394,15 +521,114 @@ class OpenAICompatibleProvider:
         if images:
             content = [{"type": "text", "text": text or "请提取附件中的装修事实。"}] + images
         return [
-            {"role": "system", "content": prompt("analysis") + "\n输出 JSON Schema：\n" + json.dumps(AnalysisResult.model_json_schema(), ensure_ascii=False)},
+            {"role": "system", "content": prompt("analysis") + "\n输出 JSON Schema：\n" + json.dumps(_compact_schema(AnalysisResult.model_json_schema()), ensure_ascii=False)},
             {"role": "user", "content": content},
         ]
 
-    def analyze(self, text: str, images: list[dict]) -> str:
-        return self._request(self._analysis_messages(text, images), operation="analyze")
+    def analyze(self, text: str, images: list[dict], tool_executor: ToolExecutor | None = None) -> str:
+        messages = self._analysis_messages(text, images)
+        if not settings.ai_enable_tools or tool_executor is None:
+            return self._request(messages, operation="analyze")
+        tools = get_openai_tool_schemas()
+        max_rounds = max(1, settings.ai_max_tool_rounds)
+        total_metrics: CallMetrics | None = None
+        for round_idx in range(max_rounds):
+            message, round_metrics = self._request_message(
+                messages,
+                operation="analyze",
+                tools=tools,
+                tool_choice="auto",
+            )
+            total_metrics = round_metrics if total_metrics is None else total_metrics.merge(round_metrics)
+            tool_calls = message.get("tool_calls") or []
+            if not tool_calls:
+                content = message.get("content")
+                if not isinstance(content, str):
+                    raise ValueError("模型响应缺少文本内容")
+                total_metrics.tool_calls = list(tool_executor.trace)
+                self.last_metrics = total_metrics
+                return content
+            total_metrics.tool_rounds += 1
+            messages.append({
+                "role": "assistant",
+                "content": message.get("content") or "",
+                "tool_calls": tool_calls,
+            })
+            for idx, tc in enumerate(tool_calls):
+                fn = tc.get("function") or {}
+                fn_name = str(fn.get("name") or "")
+                fn_args = fn.get("arguments", "{}")
+                tool_result = tool_executor.execute(fn_name, fn_args)
+                messages.append({
+                    "role": "tool",
+                    "tool_call_id": str(tc.get("id") or f"call_{round_idx}_{idx}"),
+                    "content": json.dumps(tool_result, ensure_ascii=False),
+                })
+        # Tool round budget reached: force final JSON synthesis without further tools
+        messages.append({"role": "user", "content": "工具调用已完成，请基于已有工具结果直接输出最终 JSON，不再调用工具。"})
+        final_msg, final_metrics = self._request_message(messages, operation="analyze")
+        total_metrics = final_metrics if total_metrics is None else total_metrics.merge(final_metrics)
+        total_metrics.tool_calls = list(tool_executor.trace)
+        self.last_metrics = total_metrics
+        content = final_msg.get("content")
+        if not isinstance(content, str):
+            raise ValueError("模型响应缺少文本内容")
+        return content
 
-    def analyze_stream(self, text: str, images: list[dict]) -> Iterator[str]:
-        return self._stream_request(self._analysis_messages(text, images), operation="analyze_stream")
+    def analyze_stream(self, text: str, images: list[dict], tool_executor: ToolExecutor | None = None) -> Iterator[tuple[str, Any]]:
+        messages = self._analysis_messages(text, images)
+        use_tools = bool(settings.ai_enable_tools and tool_executor is not None)
+        tools = get_openai_tool_schemas() if use_tools else None
+        max_rounds = max(1, settings.ai_max_tool_rounds) if use_tools else 1
+        total_metrics: CallMetrics | None = None
+        for round_idx in range(max_rounds):
+            round_content = ""
+            round_tool_calls: list[dict[str, Any]] = []
+            round_metrics: CallMetrics | None = None
+            for ev, payload in self._stream_round(
+                messages,
+                operation="analyze_stream",
+                tools=tools,
+                tool_choice="auto" if tools else None,
+            ):
+                if ev == "delta":
+                    yield ("delta", payload)
+                elif ev == "round_end":
+                    round_content, round_tool_calls, round_metrics = payload
+            if round_metrics is not None:
+                total_metrics = round_metrics if total_metrics is None else total_metrics.merge(round_metrics)
+            if not round_tool_calls or tool_executor is None:
+                if total_metrics is not None:
+                    total_metrics.tool_calls = list(tool_executor.trace) if tool_executor else []
+                    self.last_metrics = total_metrics
+                return
+            if total_metrics is not None:
+                total_metrics.tool_rounds += 1
+            messages.append({
+                "role": "assistant",
+                "content": round_content,
+                "tool_calls": round_tool_calls,
+            })
+            for idx, tc in enumerate(round_tool_calls):
+                fn = tc.get("function") or {}
+                tool_result = tool_executor.execute(str(fn.get("name") or ""), fn.get("arguments", "{}"))
+                if tool_executor.trace:
+                    yield ("tool_call", tool_executor.trace[-1])
+                messages.append({
+                    "role": "tool",
+                    "tool_call_id": str(tc.get("id") or f"call_{round_idx}_{idx}"),
+                    "content": json.dumps(tool_result, ensure_ascii=False),
+                })
+        messages.append({"role": "user", "content": "工具调用已完成，请基于已有工具结果直接输出最终 JSON，不再调用工具。"})
+        for ev, payload in self._stream_round(messages, operation="analyze_stream"):
+            if ev == "delta":
+                yield ("delta", payload)
+            elif ev == "round_end":
+                _, _, final_metrics = payload
+                total_metrics = final_metrics if total_metrics is None else total_metrics.merge(final_metrics)
+        if total_metrics is not None:
+            total_metrics.tool_calls = list(tool_executor.trace) if tool_executor else []
+            self.last_metrics = total_metrics
 
     def marketing(self, context: str, draft_type: str) -> str:
         return self._request([
@@ -431,7 +657,9 @@ def _parse_schema(value: Any, schema: type[T]) -> T:
 def _snapshot_metrics(provider, *, streamed: bool = False) -> CallMetrics:
     existing = getattr(provider, "last_metrics", None)
     if isinstance(existing, CallMetrics):
-        return CallMetrics(**existing.to_dict())
+        data = existing.to_dict()
+        data["tool_calls"] = list(data.get("tool_calls") or [])
+        return CallMetrics(**data)
     return CallMetrics(
         provider=settings.ai_provider,
         model="mock-rules" if settings.ai_provider == "mock" else settings.ai_model,
@@ -469,37 +697,67 @@ def _collect_images(assets: list) -> list[dict]:
     return images
 
 
-def parse_analysis_with_metrics(provider, text: str, assets: list) -> tuple[AnalysisResult, CallMetrics]:
+def _call_provider_analyze(provider, text: str, images: list[dict], tool_executor: ToolExecutor | None) -> Any:
+    if isinstance(provider, (OpenAICompatibleProvider, MockProvider)) and type(provider).analyze in {
+        OpenAICompatibleProvider.analyze, MockProvider.analyze
+    }:
+        return provider.analyze(text, images, tool_executor=tool_executor)
+    return provider.analyze(text, images)
+
+
+def parse_analysis_with_metrics(
+    provider, text: str, assets: list, tool_executor: ToolExecutor | None = None
+) -> tuple[AnalysisResult, CallMetrics]:
     images = _collect_images(assets)
     started = time.perf_counter()
-    raw = provider.analyze(text, images)
+    raw = _call_provider_analyze(provider, text, images, tool_executor)
     metrics = _snapshot_metrics(provider)
     if metrics.latency_ms == 0:
         metrics.latency_ms = round((time.perf_counter() - started) * 1000)
+    if tool_executor and not metrics.tool_calls:
+        metrics.tool_calls = list(tool_executor.trace)
     result, metrics = validate_with_repair_with_metrics(provider, raw, AnalysisResult, metrics)
-    return calibrate_confidence(result, text, image_count=len(images)), metrics
+    merged = _merge_tool_proposals(result, tool_executor)
+    return calibrate_confidence(merged, text, image_count=len(images)), metrics
 
 
-def parse_analysis(provider, text: str, assets: list) -> AnalysisResult:
-    result, _ = parse_analysis_with_metrics(provider, text, assets)
+def parse_analysis(provider, text: str, assets: list, tool_executor: ToolExecutor | None = None) -> AnalysisResult:
+    result, _ = parse_analysis_with_metrics(provider, text, assets, tool_executor=tool_executor)
     return result
 
 
-def stream_analysis(provider, text: str, assets: list) -> Iterator[tuple[str, Any]]:
+def stream_analysis(
+    provider, text: str, assets: list, tool_executor: ToolExecutor | None = None
+) -> Iterator[tuple[str, Any]]:
     images = _collect_images(assets)
     started = time.perf_counter()
     chunks: list[str] = []
     if hasattr(provider, "analyze_stream"):
-        for delta in provider.analyze_stream(text, images):
-            chunks.append(delta)
-            yield ("delta", delta)
+        stream_iter = (
+            provider.analyze_stream(text, images, tool_executor=tool_executor)
+            if type(provider).analyze_stream in {OpenAICompatibleProvider.analyze_stream, MockProvider.analyze_stream}
+            else provider.analyze_stream(text, images)
+        )
+        for item in stream_iter:
+            if isinstance(item, tuple) and len(item) == 2:
+                ev_kind, ev_val = item
+                if ev_kind == "delta":
+                    chunks.append(ev_val)
+                    yield ("delta", ev_val)
+                elif ev_kind == "tool_call":
+                    yield ("tool_call", ev_val)
+            else:
+                chunks.append(str(item))
+                yield ("delta", str(item))
         raw: Any = "".join(chunks)
         metrics = _snapshot_metrics(provider, streamed=True)
     else:
-        raw = provider.analyze(text, images)
+        raw = _call_provider_analyze(provider, text, images, tool_executor)
         metrics = _snapshot_metrics(provider, streamed=False)
     if metrics.latency_ms == 0:
         metrics.latency_ms = round((time.perf_counter() - started) * 1000)
+    if tool_executor and not metrics.tool_calls:
+        metrics.tool_calls = list(tool_executor.trace)
     yield ("stage", "validating")
     try:
         parsed = _parse_schema(raw, AnalysisResult)
@@ -511,7 +769,8 @@ def stream_analysis(provider, text: str, assets: list) -> Iterator[tuple[str, An
             metrics.merge(repair_metrics)
         metrics.repaired = True
         parsed = _parse_schema(repaired_raw, AnalysisResult)
-    calibrated = calibrate_confidence(parsed, text, image_count=len(images))
+    merged = _merge_tool_proposals(parsed, tool_executor)
+    calibrated = calibrate_confidence(merged, text, image_count=len(images))
     yield ("done", (calibrated, metrics))
 
 

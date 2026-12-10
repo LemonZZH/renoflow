@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     ai_reasoning_effort: str = ""
     ai_max_retries: int = 2
     ai_retry_backoff_seconds: float = 0.5
+    ai_enable_tools: bool = True
+    ai_max_tool_rounds: int = 3
     ai_input_cost_per_1m: float = 0.0
     ai_output_cost_per_1m: float = 0.0
     cors_origins: str = "http://localhost:4188,http://localhost:5174,http://localhost:5173"

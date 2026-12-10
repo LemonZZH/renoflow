@@ -34,13 +34,15 @@ export default function LeadDetail() {
   const { run, busy } = useJob();
   const [streamHint, setStreamHint] = useState<string>('');
   const formatStage = (p: StreamProgress) =>
-    p.stage === 'generating'
-      ? `流式生成中（已接收 ${p.chars} 字）…`
-      : p.stage === 'repairing'
-        ? '结构校验未通过，自动修复中…'
-        : p.stage === 'validating'
-          ? '结构校验与置信度校准中…'
-          : '正在连接模型…';
+    p.stage === 'tool_call'
+      ? `正在调用业务工具 ${p.lastTool || ''}…`
+      : p.stage === 'generating'
+        ? `流式生成中（已接收 ${p.chars} 字）…`
+        : p.stage === 'repairing'
+          ? '结构校验未通过，自动修复中…'
+          : p.stage === 'validating'
+            ? '结构校验与置信度校准中…'
+            : '正在连接模型…';
   if (!d)
     return error ? <LoadError error={error} reload={reload} /> : <Loading />;
   return (

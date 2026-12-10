@@ -99,6 +99,11 @@ export default function AnalysisReview({
           )}
           {analysis.meta_json?.repaired && <Tag color="orange">已自动修复</Tag>}
           {analysis.meta_json?.streamed && <Tag color="blue">SSE</Tag>}
+          {analysis.meta_json?.tool_calls && analysis.meta_json.tool_calls.length > 0 && (
+            <Tag color="geekblue">
+              工具调用 {analysis.meta_json.tool_calls.length} 次
+            </Tag>
+          )}
           <Typography.Text type="secondary">
             仅人工确认后生成正式行动
           </Typography.Text>

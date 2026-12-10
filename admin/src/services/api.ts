@@ -67,6 +67,15 @@ export type Facts = {
   confidence: number;
   requires_human_review: true;
 };
+export type ToolCallTrace = {
+  tool: string;
+  mode: string;
+  requires_approval: boolean;
+  ok: boolean;
+  error_code?: string | null;
+  deduplicated?: boolean;
+  latency_ms?: number;
+};
 export type AnalysisMeta = {
   provider?: string;
   model?: string;
@@ -79,6 +88,8 @@ export type AnalysisMeta = {
   total_tokens?: number;
   estimated_cost?: number;
   streamed?: boolean;
+  tool_rounds?: number;
+  tool_calls?: ToolCallTrace[];
   error_type?: string | null;
 };
 export type Analysis = {
@@ -208,6 +219,7 @@ export const patch = <T>(path: string, token: string, data: unknown) =>
 export type StreamProgress = {
   stage: string;
   chars: number;
+  lastTool?: string;
 };
 
 export async function analyzeIntakeStream(
@@ -262,6 +274,8 @@ export async function analyzeIntakeStream(
     if (eventName === 'stage') {
       stage = String(payload.stage || stage);
       onProgress?.({ stage, chars });
+    } else if (eventName === 'tool_call') {
+      onProgress?.({ stage: 'tool_call', chars, lastTool: String(payload.tool || '') });
     } else if (eventName === 'delta') {
       chars += String(payload.delta || '').length;
       onProgress?.({ stage: 'generating', chars });
