@@ -17,3 +17,8 @@ python3 scripts/eval_agent.py --base-url http://localhost:8011
 - 断言覆盖：状态、置信度上下限、线索字段命中/不命中、变更条数、风险条数、任务条数、结果关键词
 
 见 `agent-eval-20261201.md`。
+
+## 基线后校准更新
+
+- 修复“无事实/缺字段输入置信度偏高”问题：`ai-prompts/analysis.md` 补充校准标准，且 `server/app/services/agent.py` 增加确定性后处理上限（无有效装修事实时 `<= 0.3`、仅单维度画像无具体范围时 `<= 0.55`、缺少面积/预算/风格时 `<= 0.7`、存在冲突时 `<= 0.5`）。
+- `examples/eval/cases.jsonl` 中 `eval-03-no-facts` 的 `conf_max` 从 `0.5` 收紧至 `0.3`，`eval-04-area-only` 从 `0.85` 收紧至 `0.7`；历史基线文件 `agent-eval-20261201.md` 保持原样不改。

@@ -101,6 +101,8 @@ npm run dev  # Umi Max，默认 http://localhost:5174
 | `AI_BASE_URL` | 截止 `/v1` 的地址，服务端追加 `/chat/completions` |
 | `AI_MODEL` / `AI_API_KEY` | 模型名 / 服务端密钥；Ollama 可留空密钥 |
 | `AI_VISION=true` | 仅在模型支持图片时开启；文字模型不会自动获得视觉能力 |
+| `AI_TIMEOUT` / `AI_MAX_TOKENS` | 模型请求超时秒数（默认 `60`）与最大输出 token（默认 `5000`） |
+| `AI_REASONING_EFFORT` | 可选透传推理模型的 `reasoning_effort`（如设 `none` 关闭思考消耗；留空不发送） |
 | `APP_ENV` | 仅 `development` 允许演示登录；非开发环境会拒绝 Mock AI |
 | `SECRET_KEY` | 非开发环境必须提供至少 32 个字符的独立随机值 |
 | `WECHAT_APP_ID` / `WECHAT_APP_SECRET` | 小程序微信登录的服务端凭据；非开发环境必须提供 |
@@ -108,7 +110,12 @@ npm run dev  # Umi Max，默认 http://localhost:5174
 | `BOOTSTRAP_ADMIN_LOGIN` / `BOOTSTRAP_ADMIN_PASSWORD` | 首次没有企业员工时创建 company_admin；密码只在首次启动时哈希保存 |
 | `API_PORT` / `ADMIN_PORT` | 宿主机端口，默认 8011 / 4188 |
 
-Docker 访问本机 Ollama 通常使用 `http://host.docker.internal:11434/v1`，本地 Python 使用 `http://localhost:11434/v1`。配置后 `docker compose up -d --force-recreate api admin`。模型请求超时 60 秒；格式无效最多修复一次，仍失败保留 `needs_review`，企业可人工补录。接口协议已有自动化测试，**未使用真实模型或密钥完成联调**。
+Docker 访问本机 Ollama 通常使用 `http://host.docker.internal:11434/v1`，本地 Python 使用 `http://localhost:11434/v1`。配置后 `docker compose up -d --force-recreate api admin`。默认请求超时 60 秒（可通过 `AI_TIMEOUT` 调整），开启截断检测（`finish_reason=length` 直接报错而非静默丢弃），格式无效最多自动修复一次，仍失败保留 `needs_review` 并支持人工补录；并对分析结果补充了基于有效装修事实完整度的确定性置信度上限校准（无有效事实时 `<= 0.3`，缺少核心画像字段时 `<= 0.7`）。
+
+### 模型联调与评测现状（保持边界）
+
+- **已完成**：在局域网接入本地 OpenAI 兼容模型（`qwen/qwen3.8-27b`，`AI_PROVIDER=openai`）完成 5 条真实家装需求全链路联调（5/5 `completed`，含 10s socket 读超时与 60s 超时降级对照证据；本地报告位于被忽略的 `artifacts/agent-evidence/`），并运行 18 条 Agent 用例评测基线取得 **18/18 通过**（见 [Agent 评测基线](docs/eval/README.md) 与 [2026-12-01 基线报告](docs/eval/agent-eval-20261201.md)）。
+- **尚未完成（边界）**：目前仅在局域网单机单模型完成联调与评测，**尚未完成云端商业模型 API 实测、视觉模型（`AI_VISION=true`）实测、SSE 流式输出、Function Calling、RAG 检索、PostgreSQL/pgvector、多模型路由、并发压测及公网 HTTPS 域名/真机验收**。
 
 ## 验证与贡献
 
@@ -126,6 +133,7 @@ Docker 访问本机 Ollama 通常使用 `http://host.docker.internal:11434/v1`�
 - [上游模板与许可证](admin/UPSTREAM.md)
 - [界面参考与项目导航](docs/DESIGN.md)
 - [实际验收记录](docs/VERIFICATION.md)
+- [Agent 评测基线](docs/eval/README.md)（[2026-12-01 基线报告](docs/eval/agent-eval-20261201.md)）
 - [接口与状态约定](docs/API.md)；运行后的 `/docs`、`/openapi.json` 为完整接口文档
 - [隐私与部署限制](docs/PRIVACY.md)
 - [真实试运行部署准备](deploy/README.md)
@@ -134,6 +142,8 @@ Docker 访问本机 Ollama 通常使用 `http://host.docker.internal:11434/v1`�
 ```bash
 # 连接正在运行的 Mock 服务，创建独立虚构数据，可重复运行
 python3 scripts/demo.py --base-url http://localhost:4188
+# 运行 18 条 Agent 用例评测（需先启动服务并配置模型）
+python3 scripts/eval_agent.py --base-url http://localhost:8011
 # 浏览器端到端验证（创建虚构数据，不修改真实资料）
 cd admin
 npx playwright install chromium
@@ -153,6 +163,6 @@ CI 包含后端测试、两端构建、Compose Mock 流程、浏览器回放与�
 
 ## 范围与许可
 
-这是本地开发 MVP；development 使用演示身份，production 使用员工账号密码和小程序微信客户身份。未实现最终报价、自动调整工期、自动群发/发布、个人微信聊天同步、复杂 CRM 或多租户运营。正式部署前仍需完成 HTTPS、访问控制、隐私声明、备份与保留政策。
+这是开源协作工程原型；development 使用演示身份，production 使用员工账号密码和小程序微信客户身份。尚未实现最终报价、自动调整工期、自动群发/发布、个人微信聊天同步、复杂 CRM、多租户运营、RAG 知识检索及公网生产部署验收。正式部署前仍需完成 HTTPS、访问控制、隐私声明、备份与保留政策。
 
-[MIT License](LICENSE)。本目录是独立 Git 仓库；未创建或推送任何远端仓库。
+[MIT License](LICENSE)。仓库地址：[github.com/LemonZZH/renoflow](https://github.com/LemonZZH/renoflow)。
