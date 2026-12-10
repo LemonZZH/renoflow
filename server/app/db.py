@@ -1,3 +1,4 @@
+import logging
 from pathlib import Path
 
 from sqlalchemy import create_engine, event, inspect, text
@@ -5,16 +6,23 @@ from sqlalchemy.orm import declarative_base, sessionmaker
 
 from .config import settings
 
+logger = logging.getLogger("renoflow.db")
+IS_SQLITE = settings.database_url.startswith("sqlite")
+IS_POSTGRES = settings.database_url.startswith("postgresql")
 
-if settings.database_url.startswith("sqlite"):
+if IS_SQLITE:
     from sqlalchemy.engine import make_url
     database = make_url(settings.database_url).database
     if database and database != ":memory:":
         Path(database).parent.mkdir(parents=True, exist_ok=True)
 
-connect_args = {"check_same_thread": False} if settings.database_url.startswith("sqlite") else {}
-engine = create_engine(settings.database_url, connect_args=connect_args, future=True)
-if settings.database_url.startswith("sqlite"):
+connect_args = {"check_same_thread": False} if IS_SQLITE else {}
+engine_kwargs = {"connect_args": connect_args, "future": True}
+if IS_POSTGRES:
+    engine_kwargs["pool_pre_ping"] = True
+
+engine = create_engine(settings.database_url, **engine_kwargs)
+if IS_SQLITE:
     @event.listens_for(engine, "connect")
     def sqlite_constraints(dbapi_connection, _):
         dbapi_connection.execute("PRAGMA foreign_keys=ON")
@@ -22,28 +30,53 @@ if settings.database_url.startswith("sqlite"):
 
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False, future=True)
 Base = declarative_base()
+PGVECTOR_ENABLED = False
+
+
+def has_pgvector() -> bool:
+    return PGVECTOR_ENABLED
 
 
 def ensure_compat_schema() -> None:
-    """Apply additive SQLite changes for databases created by earlier MVP builds."""
-    if not settings.database_url.startswith("sqlite"):
-        return
+    """Apply additive SQLite changes or initialize PostgreSQL + pgvector indexes."""
+    global PGVECTOR_ENABLED
     inspector = inspect(engine)
     tables = set(inspector.get_table_names())
-    with engine.begin() as connection:
-        if "users" in tables:
-            columns = {column["name"] for column in inspector.get_columns("users")}
-            if "login_name" not in columns:
-                connection.execute(text("ALTER TABLE users ADD COLUMN login_name VARCHAR(120)"))
-            if "password_hash" not in columns:
-                connection.execute(text("ALTER TABLE users ADD COLUMN password_hash VARCHAR(240)"))
-            if "is_active" not in columns:
-                connection.execute(text("ALTER TABLE users ADD COLUMN is_active BOOLEAN NOT NULL DEFAULT 1"))
-            connection.execute(text("CREATE INDEX IF NOT EXISTS ix_users_login_name ON users (login_name)"))
-        if "analysis_runs" in tables:
-            run_columns = {column["name"] for column in inspector.get_columns("analysis_runs")}
-            if "meta_json" not in run_columns:
-                connection.execute(text("ALTER TABLE analysis_runs ADD COLUMN meta_json JSON NOT NULL DEFAULT '{}'"))
+    if IS_SQLITE:
+        with engine.begin() as connection:
+            if "users" in tables:
+                columns = {column["name"] for column in inspector.get_columns("users")}
+                if "login_name" not in columns:
+                    connection.execute(text("ALTER TABLE users ADD COLUMN login_name VARCHAR(120)"))
+                if "password_hash" not in columns:
+                    connection.execute(text("ALTER TABLE users ADD COLUMN password_hash VARCHAR(240)"))
+                if "is_active" not in columns:
+                    connection.execute(text("ALTER TABLE users ADD COLUMN is_active BOOLEAN NOT NULL DEFAULT 1"))
+                connection.execute(text("CREATE INDEX IF NOT EXISTS ix_users_login_name ON users (login_name)"))
+            if "analysis_runs" in tables:
+                run_columns = {column["name"] for column in inspector.get_columns("analysis_runs")}
+                if "meta_json" not in run_columns:
+                    connection.execute(text("ALTER TABLE analysis_runs ADD COLUMN meta_json JSON NOT NULL DEFAULT '{}'"))
+        return
+
+    if IS_POSTGRES and "knowledge_chunks" in tables:
+        dim = max(64, int(settings.ai_embedding_dim))
+        try:
+            with engine.begin() as connection:
+                connection.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+                connection.execute(text(f"ALTER TABLE knowledge_chunks ADD COLUMN IF NOT EXISTS embedding vector({dim})"))
+                connection.execute(text(
+                    "CREATE INDEX IF NOT EXISTS ix_knowledge_chunks_embedding_hnsw "
+                    "ON knowledge_chunks USING hnsw (embedding vector_cosine_ops)"
+                ))
+                connection.execute(text(
+                    "CREATE INDEX IF NOT EXISTS ix_knowledge_chunks_content_tsv "
+                    "ON knowledge_chunks USING gin (to_tsvector('simple', content))"
+                ))
+            PGVECTOR_ENABLED = True
+        except Exception as exc:  # pragma: no cover - fallback when PG lacks pgvector extension
+            PGVECTOR_ENABLED = False
+            logger.warning("pgvector extension unavailable, falling back to JSON cosine search: %s", exc)
 
 
 def get_db():

@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, JSON, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, JSON, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
@@ -180,3 +180,36 @@ class IntakeReceipt(Base):
     request_id: Mapped[str] = mapped_column(String(80))
     intake_id: Mapped[str] = mapped_column(ForeignKey("intakes.id"))
     digest: Mapped[str] = mapped_column(String(64))
+
+
+class KnowledgeDocument(Base):
+    __tablename__ = "knowledge_documents"
+    __table_args__ = (Index("ix_knowledge_docs_org_vis", "organization_id", "visibility"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    asset_id: Mapped[str | None] = mapped_column(ForeignKey("assets.id"), nullable=True, index=True)
+    lead_id: Mapped[str | None] = mapped_column(ForeignKey("leads.id"), nullable=True, index=True)
+    project_id: Mapped[str | None] = mapped_column(ForeignKey("projects.id"), nullable=True, index=True)
+    uploaded_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
+    visibility: Mapped[str] = mapped_column(String(40), default="org_shared")
+    source_type: Mapped[str] = mapped_column(String(40), default="kb")
+    title: Mapped[str] = mapped_column(String(240))
+    content_sha256: Mapped[str] = mapped_column(String(64), index=True)
+    chunk_count: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+
+
+class KnowledgeChunk(Base):
+    __tablename__ = "knowledge_chunks"
+    __table_args__ = (Index("ix_knowledge_chunks_org_doc", "organization_id", "document_id"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    document_id: Mapped[str] = mapped_column(ForeignKey("knowledge_documents.id"), index=True)
+    chunk_index: Mapped[int] = mapped_column(Integer, default=0)
+    page_number: Mapped[int] = mapped_column(Integer, default=1)
+    section: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    content: Mapped[str] = mapped_column(Text)
+    embedding_json: Mapped[list] = mapped_column(JSON, default=list)
+    embedding_model: Mapped[str] = mapped_column(String(120), default="hash-768")
+    embedding_dim: Mapped[int] = mapped_column(Integer, default=768)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)

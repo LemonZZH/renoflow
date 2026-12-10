@@ -29,6 +29,11 @@ class LookupStandardArgs(ToolInput):
     topic: str = Field(min_length=1, max_length=80, description="家装工序或主材关键词，如 防水、水电、岩板台面、定制柜、木门、吊顶")
 
 
+class SearchKnowledgeArgs(ToolInput):
+    query: str = Field(min_length=1, max_length=240, description="要在已授权家装知识库与附件中检索的问题或关键词")
+    top_k: int = Field(default=3, ge=1, le=8, description="返回的相关切片数量（1-8）")
+
+
 class ProposeApprovalActionArgs(ToolInput):
     action_type: Literal["task", "change_request"] = Field(description="待审批动作类型：task（待办任务）或 change_request（变更草稿）")
     idempotency_key: str = Field(min_length=1, max_length=80, description="幂等键，防止同一动作重复提案")
@@ -352,6 +357,34 @@ def _handle_lookup_standard(_ctx: ToolExecutor, args: LookupStandardArgs) -> dic
     }
 
 
+def _handle_search_knowledge(ctx: ToolExecutor, args: SearchKnowledgeArgs) -> dict[str, Any]:
+    from .rag import retrieve_chunks
+
+    res = retrieve_chunks(
+        ctx.db,
+        ctx.user,
+        args.query.strip(),
+        top_k=args.top_k,
+        mode="hybrid",
+        use_rerank=True,
+        project_id=ctx.intake.project_id,
+    )
+    return {
+        "ok": True,
+        "query": args.query.strip(),
+        "backend": res["backend"],
+        "hits": [
+            {
+                "citation": h["citation"],
+                "section": h.get("section"),
+                "snippet": h["content"][:240],
+                "rerank_score": h["rerank_score"],
+            }
+            for h in res["hits"]
+        ],
+    }
+
+
 def _handle_propose_action(ctx: ToolExecutor, args: ProposeApprovalActionArgs) -> dict[str, Any]:
     key = args.idempotency_key.strip()
     title = args.title.strip()
@@ -409,6 +442,14 @@ TOOL_REGISTRY: dict[str, ToolSpec] = {
         description="【只读】查询家装常见工序参考工期、前置依赖、施工风险和验收节点（如水电、防水、瓦工、吊顶、定制柜、岩板台面、木门封窗）。",
         args_model=LookupStandardArgs,
         handler=_handle_lookup_standard,
+    ),
+    "search_knowledge_base": ToolSpec(
+        name="search_knowledge_base",
+        mode="read",
+        requires_approval=False,
+        description="【只读】按租户与角色权限检索家装知识库和已授权附件切片（混合检索+重排），返回带 [文档标题 p.页码] 出处的原文依据。",
+        args_model=SearchKnowledgeArgs,
+        handler=_handle_search_knowledge,
     ),
     "propose_approval_action": ToolSpec(
         name="propose_approval_action",

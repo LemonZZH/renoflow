@@ -255,3 +255,31 @@ class UploadOut(ORMModel):
 class UpdateEdit(Input):
     body: str = Field(min_length=1, max_length=10000)
     status: Literal["draft", "published"] = "draft"
+
+
+class KnowledgeDocCreate(Input):
+    title: str = Field(min_length=1, max_length=240)
+    content: str = Field(min_length=1, max_length=60000)
+    visibility: Literal["org_shared", "project_scoped", "staff_internal"] = "org_shared"
+    project_id: str | None = None
+
+
+class KnowledgeDocOut(ORMModel):
+    id: str
+    asset_id: str | None
+    lead_id: str | None
+    project_id: str | None
+    visibility: str
+    source_type: str
+    title: str
+    chunk_count: int
+    created_at: datetime
+
+
+class KnowledgeQueryRequest(Input):
+    query: str = Field(min_length=1, max_length=1000)
+    top_k: int = Field(default=5, ge=1, le=20)
+    mode: Literal["hybrid", "bm25", "vector"] = "hybrid"
+    use_rerank: bool = True
+    generate_answer: bool = True
+    project_id: str | None = None

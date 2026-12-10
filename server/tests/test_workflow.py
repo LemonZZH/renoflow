@@ -902,7 +902,7 @@ def test_openai_function_calling_loop_and_approval_handoff(client, monkeypatch):
         req = httpx.Request("POST", url)
         if len(round_payloads) == 1:
             assert kwargs["json"]["tool_choice"] == "auto"
-            assert len(kwargs["json"]["tools"]) == 3
+            assert len(kwargs["json"]["tools"]) == 4
             return httpx.Response(200, request=req, json={
                 "choices": [{
                     "finish_reason": "tool_calls",
@@ -1011,3 +1011,111 @@ def test_openai_function_calling_loop_and_approval_handoff(client, monkeypatch):
     assert [t["title"] for t in after["tasks"]] == ["现场复核岩板承重与开孔尺寸"]
     assert [ch["title"] for ch in after["changes"]] == ["厨房台面升级为岩板"]
     assert after["changes"][0]["status"] == "draft"
+
+
+def test_rag_pipeline_citations_hybrid_rerank_and_permission_isolation(client, monkeypatch):
+    import httpx
+    from app.security import CurrentUser
+    from app.services.tools import ToolExecutor
+
+    c1, staff = login(client, name="客户A"), login(client, "company_admin", "管理员")
+    c2 = login(client, name="客户B")
+
+    # Seed built-in KB idempotently
+    seeded = client.post(P + "/knowledge/seed", headers=staff)
+    assert seeded.status_code == 200 and len(seeded.json()) >= 3
+    seeded_again = client.post(P + "/knowledge/seed", headers=staff)
+    assert len(seeded_again.json()) == len(seeded.json())
+
+    # Staff creates an internal-only document
+    internal_doc = client.post(P + "/knowledge/documents", headers=staff, json={
+        "title": "内部底价与利润测算表",
+        "content": "# 内部成本底线\n岩板进货内部底价密钥 INTERNAL_MARGIN_8848 严禁对外公开。",
+        "visibility": "staff_internal",
+    })
+    assert internal_doc.status_code == 201 and internal_doc.json()["chunk_count"] >= 1
+
+    # Customer A and Customer B upload private assets (auto-indexed into RAG)
+    asset_a = client.post(
+        P + "/assets", headers=c1, data={"processing_consent": "true"},
+        files={"file": ("客户A户型备注.txt", "客厅承重柱私有尺寸 PRIVATE_A_320MM".encode())},
+    )
+    assert asset_a.status_code == 201
+    asset_b = client.post(
+        P + "/assets", headers=c2, data={"processing_consent": "true"},
+        files={"file": ("客户B私密方案.txt", "主卧隐藏门加密备注 PRIVATE_B_777MM".encode())},
+    )
+    assert asset_b.status_code == 201
+
+    # Customer A can search shared KB and get explicit [doc p.X] citations
+    for mode in ("bm25", "vector", "hybrid"):
+        q = client.post(P + "/knowledge/query", headers=c1, json={
+            "query": "卫生间防水闭水试验要做多少小时",
+            "mode": mode,
+            "use_rerank": True,
+            "top_k": 3,
+        })
+        assert q.status_code == 200, q.text
+        data = q.json()
+        assert data["hits"] and "48" in data["hits"][0]["content"]
+        assert data["citations"] and "p." in data["citations"][0]["citation"]
+        assert data["citations"][0]["citation"] in data["answer"]
+
+    # Permission isolation: Customer A sees own asset, NEVER sees Customer B or staff_internal
+    q_own = client.post(P + "/knowledge/query", headers=c1, json={"query": "PRIVATE_A_320MM", "mode": "hybrid"})
+    assert any("PRIVATE_A_320MM" in h["content"] for h in q_own.json()["hits"])
+
+    q_b_from_a = client.post(P + "/knowledge/query", headers=c1, json={"query": "PRIVATE_B_777MM", "mode": "hybrid"})
+    assert not any("PRIVATE_B_777MM" in h["content"] for h in q_b_from_a.json()["hits"])
+
+    q_internal_from_a = client.post(P + "/knowledge/query", headers=c1, json={"query": "INTERNAL_MARGIN_8848", "mode": "hybrid"})
+    assert not any("INTERNAL_MARGIN_8848" in h["content"] for h in q_internal_from_a.json()["hits"])
+
+    # Staff CAN query internal doc
+    q_internal_staff = client.post(P + "/knowledge/query", headers=staff, json={"query": "INTERNAL_MARGIN_8848", "mode": "hybrid"})
+    assert any("INTERNAL_MARGIN_8848" in h["content"] for h in q_internal_staff.json()["hits"])
+
+    # Cross-tenant isolation: another org sees zero docs from default org
+    with SessionLocal() as db:
+        db.add(m.Organization(id="org-rag-other", name="OtherOrg"))
+        db.flush()
+        other_admin = m.User(organization_id="org-rag-other", name="Other", role="company_admin")
+        db.add(other_admin)
+        db.commit()
+        other_headers = {"Authorization": "Bearer " + create_token(other_admin)}
+    assert client.get(P + "/knowledge/documents", headers=other_headers).json() == []
+    q_other = client.post(P + "/knowledge/query", headers=other_headers, json={"query": "闭水试验"})
+    assert q_other.json()["hits"] == []
+
+    # OpenAI-compatible /embeddings wire format check
+    embed_calls = []
+
+    def fake_embed_post(url, **kwargs):
+        embed_calls.append((url, kwargs["json"]))
+        vecs = [{"index": i, "embedding": [0.1] * 8} for i, _ in enumerate(kwargs["json"]["input"])]
+        return httpx.Response(200, request=httpx.Request("POST", url), json={"data": vecs})
+
+    monkeypatch.setattr("app.services.rag.httpx.post", fake_embed_post)
+    monkeypatch.setattr(settings, "ai_embedding_provider", "openai")
+    monkeypatch.setattr(settings, "ai_embedding_base_url", "http://localhost:12345/v1")
+    monkeypatch.setattr(settings, "ai_embedding_model", "nomic-embed-test")
+    monkeypatch.setattr(settings, "ai_embedding_dim", 64)
+    q_oai = client.post(P + "/knowledge/query", headers=staff, json={"query": "防水验收", "mode": "vector"})
+    assert q_oai.status_code == 200
+    assert embed_calls and embed_calls[0][0].endswith("/v1/embeddings")
+    assert embed_calls[0][1]["model"] == "nomic-embed-test"
+
+    # Function calling tool search_knowledge_base returns cited excerpts
+    monkeypatch.setattr(settings, "ai_embedding_provider", "hash")
+    intake_a = submit(client, c1, assets=[asset_a.json()["id"]])
+    with SessionLocal() as db:
+        in_row = db.get(m.Intake, intake_a["id"])
+        u_row = db.get(m.User, db.get(m.Lead, intake_a["lead_id"]).customer_user_id)
+        ex = ToolExecutor(db, CurrentUser(u_row.id, u_row.organization_id, u_row.name, u_row.role), in_row)
+        t_res = ex.execute("search_knowledge_base", {"query": "闭水试验", "top_k": 2})
+        assert t_res["ok"] is True and t_res["hits"] and "p." in t_res["hits"][0]["citation"]
+
+    # Deleting customer A's data removes their private knowledge docs & chunks cleanly
+    assert client.delete(P + "/me/data", headers=c1).status_code == 204
+    q_after_del = client.post(P + "/knowledge/query", headers=staff, json={"query": "PRIVATE_A_320MM", "mode": "bm25"})
+    assert not any("PRIVATE_A_320MM" in h["content"] for h in q_after_del.json()["hits"])

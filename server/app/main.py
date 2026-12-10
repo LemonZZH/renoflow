@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from . import models as m, schemas as s
 from .config import settings
-from .db import Base, engine, get_db, SessionLocal, ensure_compat_schema
+from .db import Base, IS_POSTGRES, SessionLocal, engine, ensure_compat_schema, get_db, has_pgvector
 from .security import (CurrentUser, create_token, get_current_user, require_company_admin,
                        require_staff)
 from .services.agent import (CallMetrics, get_provider, parse_analysis_with_metrics,
@@ -24,7 +24,10 @@ from .services.agent import (CallMetrics, get_provider, parse_analysis_with_metr
                              generate_client_update, redact)
 from .services.tools import ToolExecutor, list_tool_catalog
 from .services.files import save_upload
+from .services.parsers import parse_document_segments
 from .services.passwords import hash_password, verify_password
+from .services.rag import (answer_with_citations, delete_documents_for_assets, index_document,
+                           permitted_documents, retrieve_chunks, seed_builtin_kb)
 from .services.wechat import exchange_code, WechatLoginError
 from .workflow import approved_facts, audit, materialize, owned
 
@@ -99,6 +102,8 @@ def health():
         "status": "ok",
         "provider": settings.ai_provider,
         "model": "mock-rules" if settings.ai_provider == "mock" else settings.ai_model,
+        "db_backend": "postgresql+pgvector" if has_pgvector() else ("postgresql" if IS_POSTGRES else "sqlite"),
+        "embedding_provider": settings.ai_embedding_provider,
         "mock_login": settings.app_env == "development",
         "demo_mode": settings.demo_mode,
         "demo_daily_limit": settings.demo_max_analyses_per_day if settings.demo_mode else None,
@@ -327,13 +332,24 @@ async def upload_asset(file: UploadFile = File(...), processing_consent: bool = 
         raise HTTPException(422, "请先同意资料处理说明")
     if original_filename:
         file.filename = original_filename[:240]
-    path, mime, size, text, note = await save_upload(file)
+    path, mime, size, text, note, segments = await save_upload(file)
     asset = m.Asset(organization_id=user.organization_id, uploaded_by=user.id,
                     filename=(file.filename or "附件")[:240], mime_type=mime, path=path,
                     size_bytes=size, extracted_text=text, parse_note=note)
     try:
         db.add(asset)
         db.flush()
+        if segments:
+            index_document(
+                db,
+                organization_id=user.organization_id,
+                title=asset.filename,
+                segments=segments,
+                visibility="customer_private" if user.role == "customer" else "project_scoped",
+                source_type="asset",
+                asset_id=asset.id,
+                uploaded_by=user.id,
+            )
         audit(db, user, "upload_asset", asset, {"size_bytes": size})
         db.commit()
     except Exception:
@@ -384,6 +400,9 @@ def create_intake(body, user, db):
     for asset in assets:
         asset.lead_id = lead.id
         asset.project_id = intake.project_id
+        for doc in db.scalars(select(m.KnowledgeDocument).where(m.KnowledgeDocument.asset_id == asset.id)):
+            doc.lead_id = lead.id
+            doc.project_id = intake.project_id
     audit(db, user, "create_intake", intake, {"processing_consent": True})
     if body.request_id:
         db.add(m.IntakeReceipt(user_id=user.id, request_id=body.request_id, intake_id=intake.id, digest=digest))
@@ -449,6 +468,73 @@ def _sse_frame(event: str, data: dict) -> str:
 @app.get(PREFIX + "/agent/tools")
 def agent_tools(_user: CurrentUser = Depends(get_current_user)):
     return list_tool_catalog()
+
+
+@app.post(PREFIX + "/knowledge/documents", response_model=s.KnowledgeDocOut, status_code=201)
+def create_knowledge_doc(body: s.KnowledgeDocCreate, user: CurrentUser = Depends(require_staff), db: Session = Depends(get_db)):
+    if body.project_id:
+        owned(db, m.Project, body.project_id, user)
+    segments, _, _ = parse_document_segments(body.content.encode("utf-8"), ".md")
+    doc = index_document(
+        db,
+        organization_id=user.organization_id,
+        title=body.title,
+        segments=segments,
+        visibility=body.visibility,
+        source_type="kb",
+        project_id=body.project_id,
+        uploaded_by=user.id,
+    )
+    if doc is None:
+        raise HTTPException(422, "文档内容为空，无法建立索引")
+    audit(db, user, "index_knowledge_doc", doc, {"chunks": doc.chunk_count, "visibility": doc.visibility})
+    db.commit()
+    db.refresh(doc)
+    return doc
+
+
+@app.get(PREFIX + "/knowledge/documents", response_model=list[s.KnowledgeDocOut])
+def list_knowledge_docs(project_id: str | None = None, user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    return permitted_documents(db, user, project_id=project_id)
+
+
+@app.post(PREFIX + "/knowledge/seed", response_model=list[s.KnowledgeDocOut])
+def seed_knowledge(user: CurrentUser = Depends(require_staff), db: Session = Depends(get_db)):
+    docs = seed_builtin_kb(db, user.organization_id)
+    for doc in docs:
+        audit(db, user, "seed_knowledge_doc", doc, {"chunks": doc.chunk_count})
+    db.commit()
+    return docs
+
+
+@app.post(PREFIX + "/knowledge/query")
+def query_knowledge(
+    body: s.KnowledgeQueryRequest,
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    provider=Depends(get_provider),
+):
+    retrieval = retrieve_chunks(
+        db,
+        user,
+        body.query,
+        top_k=body.top_k,
+        mode=body.mode,
+        use_rerank=body.use_rerank,
+        project_id=body.project_id,
+    )
+    ans = answer_with_citations(provider, body.query, retrieval["hits"], generate_answer=body.generate_answer)
+    actor_entity = db.get(m.User, user.id)
+    if actor_entity is not None:
+        audit(db, user, "rag_query", actor_entity, {
+            "mode": body.mode,
+            "reranked": body.use_rerank,
+            "backend": retrieval["backend"],
+            "hits": len(retrieval["hits"]),
+            "latency_ms": retrieval["latency_ms"],
+        })
+        db.commit()
+    return {**retrieval, **ans}
 
 
 def run_analysis(intake, user, db, provider):
@@ -637,6 +723,8 @@ def convert(lead_id: str, body: s.ProjectCreate, user: CurrentUser = Depends(req
         intake.project_id = project.id
     for asset in db.scalars(select(m.Asset).where(m.Asset.lead_id == lead.id)):
         asset.project_id = project.id
+    for doc in db.scalars(select(m.KnowledgeDocument).where(m.KnowledgeDocument.lead_id == lead.id)):
+        doc.project_id = project.id
     for run in db.scalars(select(m.AnalysisRun).where(m.AnalysisRun.intake_id.in_([i.id for i in intakes]))):
         run.project_id = project.id
         materialize(db, run)
@@ -858,6 +946,7 @@ def delete_my_data(user: CurrentUser = Depends(get_current_user), db: Session = 
     paths = [a.path for a in assets]
     for model in (m.MarketingDraft, m.ClientUpdate, m.Task, m.ChangeRequest):
         db.execute(delete(model).where(model.project_id.in_(project_ids)))
+    delete_documents_for_assets(db, [a.id for a in assets], lead_ids, project_ids)
     db.execute(delete(m.AnalysisRun).where(m.AnalysisRun.intake_id.in_(intake_ids)))
     db.execute(delete(m.IntakeReceipt).where(m.IntakeReceipt.intake_id.in_(intake_ids)))
     db.execute(delete(m.Intake).where(m.Intake.id.in_(intake_ids)))

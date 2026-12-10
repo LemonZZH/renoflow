@@ -23,6 +23,14 @@ class Settings(BaseSettings):
     ai_retry_backoff_seconds: float = 0.5
     ai_enable_tools: bool = True
     ai_max_tool_rounds: int = 3
+    ai_embedding_provider: Literal["hash", "openai"] = "hash"
+    ai_embedding_base_url: str = ""
+    ai_embedding_api_key: str = ""
+    ai_embedding_model: str = "text-embedding-nomic-embed-text-v1.5"
+    ai_embedding_dim: int = 768
+    ai_rerank_url: str = ""
+    ai_rerank_api_key: str = ""
+    ai_rerank_model: str = ""
     ai_input_cost_per_1m: float = 0.0
     ai_output_cost_per_1m: float = 0.0
     cors_origins: str = "http://localhost:4188,http://localhost:5174,http://localhost:5173"

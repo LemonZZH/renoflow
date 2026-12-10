@@ -1,0 +1,35 @@
+# PostgreSQL 16 + pgvector overlay (keeps default docker-compose.yml zero-config SQLite).
+# Usage:
+#   docker compose -f docker-compose.yml -f deploy/docker-compose.pg.yml up --build -d --wait
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-renoflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-renoflow}
+      POSTGRES_DB: ${POSTGRES_DB:-renoflow}
+    ports:
+      - "${PG_BIND:-127.0.0.1}:${PG_PORT:-5432}:5432"
+    volumes:
+      - renoflow_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-renoflow} -d ${POSTGRES_DB:-renoflow}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-renoflow}:${POSTGRES_PASSWORD:-renoflow}@postgres:5432/${POSTGRES_DB:-renoflow}
+      AI_EMBEDDING_PROVIDER: ${AI_EMBEDDING_PROVIDER:-hash}
+      AI_EMBEDDING_BASE_URL: ${AI_EMBEDDING_BASE_URL:-}
+      AI_EMBEDDING_API_KEY: ${AI_EMBEDDING_API_KEY:-}
+      AI_EMBEDDING_MODEL: ${AI_EMBEDDING_MODEL:-text-embedding-nomic-embed-text-v1.5}
+      AI_EMBEDDING_DIM: ${AI_EMBEDDING_DIM:-768}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  renoflow_pgdata:
