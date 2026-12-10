@@ -816,6 +816,10 @@ def test_tool_executor_four_failure_categories_and_catalog(client):
     assert tools_by_name["lookup_renovation_standard"]["mode"] == "read"
     assert tools_by_name["propose_approval_action"]["mode"] == "write_proposal"
     assert tools_by_name["propose_approval_action"]["requires_approval"] is True
+    from app.services.tools import get_openai_tool_schemas
+    openai_tools = {t["function"]["name"]: t["function"]["parameters"] for t in get_openai_tool_schemas()}
+    propose_props = openai_tools["propose_approval_action"]["properties"]
+    assert "title" in propose_props and "title" not in propose_props["title"]
 
     with SessionLocal() as db:
         u1 = db.get(m.User, db.get(m.Lead, intake1["lead_id"]).customer_user_id)

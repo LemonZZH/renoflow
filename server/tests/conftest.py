@@ -12,6 +12,11 @@ os.environ.update(
     AI_PROVIDER="openai",
     AI_BASE_URL="http://test-llm.local/v1",
     AI_MODEL="test-fake-model",
+    AI_EMBEDDING_PROVIDER="hash",
+    AI_REASONING_EFFORT="",
+    DEMO_MODE="false",
+    BOOTSTRAP_ADMIN_LOGIN="",
+    BOOTSTRAP_ADMIN_PASSWORD="",
     APP_ENV="development",
     SECRET_KEY="test-only-key-with-at-least-32-bytes",
 )

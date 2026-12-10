@@ -121,7 +121,7 @@ RENOVATION_STANDARDS: list[dict[str, Any]] = [
 
 
 def _compact_schema(node: Any) -> Any:
-    """Strip Pydantic metadata noise (title/default/anyOf-null) to save tool-call prompt tokens."""
+    """Strip Pydantic metadata noise (title/default/anyOf-null) without dropping actual property keys."""
     if isinstance(node, list):
         return [_compact_schema(item) for item in node]
     if not isinstance(node, dict):
@@ -134,6 +134,9 @@ def _compact_schema(node: Any) -> Any:
             return _compact_schema(merged)
     for key, val in node.items():
         if key in {"title", "default"}:
+            continue
+        if key in {"properties", "$defs"} and isinstance(val, dict):
+            out[key] = {prop_name: _compact_schema(prop_schema) for prop_name, prop_schema in val.items()}
             continue
         out[key] = _compact_schema(val)
     return out
