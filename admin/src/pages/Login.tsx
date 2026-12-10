@@ -5,29 +5,48 @@ import {
 } from '@ant-design/icons';
 import { LoginForm, ProFormText } from '@ant-design/pro-components';
 import { history, useModel, useSearchParams } from '@umijs/max';
-import { App, Button, Segmented, Tag } from 'antd';
+import { Alert, App, Button, Segmented, Tag } from 'antd';
 import { useEffect, useState } from 'react';
-import { type DemoSession, health, post, type Health, type Session } from '@/services/api';
+import {
+  type DemoSession,
+  type Health,
+  health,
+  post,
+  type Session,
+} from '@/services/api';
 import { type Mode, safeRedirect, verify } from '@/services/session';
+
 const DEMO_SANDBOX_KEY = 'renoflow_demo_sandbox';
+
 export default function Login() {
   const [query] = useSearchParams();
   const [mode, setMode] = useState<Mode>(
     query.get('mode') === 'customer' ? 'customer' : 'admin',
   );
+  const [authWay, setAuthWay] = useState<'password' | 'demo'>('password');
   const [healthState, setHealthState] = useState<Health | undefined>();
   const [sandboxId, setSandboxId] = useState<string>(
     () => localStorage.getItem(DEMO_SANDBOX_KEY) || '',
   );
   const { setInitialState } = useModel('@@initialState');
   const { message } = App.useApp();
+
   useEffect(() => {
     health()
-      .then(setHealthState)
+      .then((h) => {
+        setHealthState(h);
+        if (h.demo_mode && query.get('mode') === 'customer') {
+          setAuthWay('demo');
+        }
+      })
       .catch(() => setHealthState(undefined));
-  }, []);
-  const demoMode = Boolean(healthState?.demo_mode && !healthState?.mock_login);
-  const passwordMode = mode === 'admin' && healthState?.staff_auth === 'password';
+  }, [query]);
+
+  const demoEnabled = Boolean(healthState?.demo_mode);
+  const useSandbox =
+    demoEnabled && (mode === 'customer' || authWay === 'demo');
+  const customerUnavailable = mode === 'customer' && !demoEnabled;
+
   return (
     <div className="login-page">
       <section className="login-story">
@@ -87,133 +106,185 @@ export default function Login() {
             value={mode}
             onChange={(v) => setMode(v as Mode)}
           />
-          <LoginForm
-          title={mode === 'admin' ? '进入工作室' : '开始规划你的家'}
-          subTitle={
-            mode === 'admin'
-              ? '让客户需求、项目协作与内容草稿井然有序。'
-              : '提交需求、查看进展，确认每一个重要变化。'
-          }
-          initialValues={{
-            ...(passwordMode ? { login: 'admin' } : { name: mode === 'admin' ? '工作室管理员' : '演示客户' }),
-          }}
-          key={`${mode}-${passwordMode ? 'password' : demoMode ? 'demo' : 'mock'}`}
-          submitter={{
-            searchConfig: {
-              submitText: passwordMode
-                ? '登录工作台'
-                : mode === 'admin'
-                  ? '进入企业演示'
-                  : '进入客户演示',
-            },
-            submitButtonProps: {
-              size: 'large',
-              icon: <ArrowRightOutlined aria-hidden="true" />,
-            },
-          }}
-          onFinish={async (values) => {
-            try {
-              let session: Session;
-              if (passwordMode) {
-                session = await post<Session>('/auth/password-login', '', {
-                  login: values.login,
-                  password: values.password,
-                });
-              } else if (demoMode) {
-                const payload: Record<string, string> = {
-                  name: values.name,
-                  role: mode === 'admin' ? 'company_admin' : 'customer',
-                };
-                if (sandboxId) payload.sandbox_id = sandboxId;
-                const demo = await post<DemoSession>('/auth/demo-login', '', payload);
-                localStorage.setItem(DEMO_SANDBOX_KEY, demo.sandbox_id);
-                setSandboxId(demo.sandbox_id);
-                session = demo;
-              } else {
-                session = await post<Session>('/auth/mock-login', '', {
-                  name: values.name,
-                  role: mode === 'admin' ? 'company_admin' : 'customer',
-                });
-              }
-              localStorage.setItem('renoflow_' + mode, JSON.stringify(session));
-              const verified = await verify(mode);
-              await setInitialState(verified);
-              history.replace(safeRedirect(query.get('redirect'), mode));
-              return true;
-            } catch (e) {
-              if (demoMode && sandboxId) {
-                localStorage.removeItem(DEMO_SANDBOX_KEY);
-                setSandboxId('');
-              }
-              message.error((e as Error).message);
-              return false;
-            }
-          }}
-        >
-          {passwordMode ? (
-            <>
-              <ProFormText
-                name="login"
-                label="账号"
-                placeholder="输入员工账号"
-                fieldProps={{ size: 'large', maxLength: 120, autoComplete: 'username' }}
-                rules={[{ required: true, message: '请输入员工账号' }]}
-              />
-              <ProFormText.Password
-                name="password"
-                label="密码"
-                placeholder="输入员工密码"
-                fieldProps={{ size: 'large', maxLength: 256, autoComplete: 'current-password' }}
-                rules={[{ required: true, message: '请输入员工密码' }]}
-              />
-            </>
-          ) : (
-            <ProFormText
-              name="name"
-              label="演示称呼"
-              placeholder="填写你的演示称呼"
-              fieldProps={{ size: 'large', maxLength: 120 }}
-              rules={[{ required: true, message: '请填写演示称呼' }]}
+          {mode === 'admin' && demoEnabled && (
+            <Segmented
+              aria-label="选择登录方式"
+              size="small"
+              block
+              style={{ marginBottom: 14 }}
+              options={[
+                { label: '员工账号登录', value: 'password' },
+                { label: '公开沙箱体验', value: 'demo' },
+              ]}
+              value={authWay}
+              onChange={(v) => setAuthWay(v as 'password' | 'demo')}
             />
           )}
-          <div className="login-disclosure">
-            <SafetyCertificateOutlined aria-hidden="true" />
-            <span>
-              {passwordMode
-                ? '员工账号由服务端验证，客户微信登录在小程序中完成。'
-                : demoMode
-                  ? `公开演示沙箱（独立隔离空间${sandboxId ? ' · ' + sandboxId : ''}），受每日 AI 额度（${healthState?.demo_daily_limit ?? 30} 次）与频控保护。`
-                  : '开发演示身份，无需 AppID；生产模式会切换为员工账号登录。'}
-              <br />
-              {passwordMode
-                ? '请勿使用客户微信身份登录企业工作台。'
-                : demoMode
-                  ? '同浏览器切换企业与客户角色共享当前沙箱；请勿填写真实个人信息。'
-                  : '请选择虚构资料体验完整流程。'}
-              {demoMode && sandboxId && (
+          {customerUnavailable ? (
+            <div style={{ paddingBlock: 12 }}>
+              <Alert
+                type="info"
+                showIcon
+                title="客户请使用微信小程序登录"
+                description="正式环境客户身份通过微信小程序 wx.login 认证，不开放浏览器免密登录。如需在浏览器端体验完整双端流程，部署方可在环境变量开启 DEMO_MODE=true 启用独立隔离沙箱。"
+              />
+              <Button
+                type="primary"
+                block
+                size="large"
+                onClick={() => setMode('admin')}
+              >
+                切换到公司工作台登录
+              </Button>
+            </div>
+          ) : (
+            <LoginForm
+              title={
+                mode === 'admin'
+                  ? useSandbox
+                    ? '进入公开沙箱工作室'
+                    : '登录工作室'
+                  : '开始规划你的家'
+              }
+              subTitle={
+                mode === 'admin'
+                  ? '让客户需求、项目协作、知识库检索与链路观测井然有序。'
+                  : '提交需求、查看进展，确认每一个重要变化。'
+              }
+              initialValues={
+                useSandbox
+                  ? { name: mode === 'admin' ? '工作室管理员' : '体验客户' }
+                  : { login: 'admin' }
+              }
+              key={`${mode}-${useSandbox ? 'demo' : 'password'}`}
+              submitter={{
+                searchConfig: {
+                  submitText: useSandbox
+                    ? mode === 'admin'
+                      ? '进入企业沙箱'
+                      : '进入客户沙箱'
+                    : '登录工作台',
+                },
+                submitButtonProps: {
+                  size: 'large',
+                  icon: <ArrowRightOutlined aria-hidden="true" />,
+                },
+              }}
+              onFinish={async (values) => {
+                try {
+                  let session: Session;
+                  if (useSandbox) {
+                    const payload: Record<string, string> = {
+                      name: values.name,
+                      role: mode === 'admin' ? 'company_admin' : 'customer',
+                    };
+                    if (sandboxId) payload.sandbox_id = sandboxId;
+                    const demo = await post<DemoSession>(
+                      '/auth/demo-login',
+                      '',
+                      payload,
+                    );
+                    localStorage.setItem(DEMO_SANDBOX_KEY, demo.sandbox_id);
+                    setSandboxId(demo.sandbox_id);
+                    session = demo;
+                  } else {
+                    session = await post<Session>('/auth/password-login', '', {
+                      login: values.login,
+                      password: values.password,
+                    });
+                  }
+                  localStorage.setItem(
+                    'renoflow_' + mode,
+                    JSON.stringify(session),
+                  );
+                  const verified = await verify(mode);
+                  await setInitialState(verified);
+                  history.replace(safeRedirect(query.get('redirect'), mode));
+                  return true;
+                } catch (e) {
+                  if (useSandbox && sandboxId) {
+                    localStorage.removeItem(DEMO_SANDBOX_KEY);
+                    setSandboxId('');
+                  }
+                  message.error((e as Error).message);
+                  return false;
+                }
+              }}
+            >
+              {useSandbox ? (
+                <ProFormText
+                  name="name"
+                  label="体验称呼"
+                  placeholder="填写你的体验称呼"
+                  fieldProps={{ size: 'large', maxLength: 120 }}
+                  rules={[{ required: true, message: '请填写体验称呼' }]}
+                />
+              ) : (
                 <>
-                  {' '}
-                  <Button
-                    type="link"
-                    size="small"
-                    style={{ padding: 0, height: 'auto' }}
-                    onClick={() => {
-                      localStorage.removeItem(DEMO_SANDBOX_KEY);
-                      localStorage.removeItem('renoflow_admin');
-                      localStorage.removeItem('renoflow_customer');
-                      setSandboxId('');
-                      message.info('已重置演示沙箱，下次进入将创建全新隔离空间。');
+                  <ProFormText
+                    name="login"
+                    label="账号"
+                    placeholder="输入员工账号"
+                    fieldProps={{
+                      size: 'large',
+                      maxLength: 120,
+                      autoComplete: 'username',
                     }}
-                  >
-                    重置独立沙箱
-                  </Button>
+                    rules={[{ required: true, message: '请输入员工账号' }]}
+                  />
+                  <ProFormText.Password
+                    name="password"
+                    label="密码"
+                    placeholder="输入员工密码"
+                    fieldProps={{
+                      size: 'large',
+                      maxLength: 256,
+                      autoComplete: 'current-password',
+                    }}
+                    rules={[{ required: true, message: '请输入员工密码' }]}
+                  />
                 </>
               )}
-            </span>
-          </div>
-        </LoginForm>
+              <div className="login-disclosure">
+                <SafetyCertificateOutlined aria-hidden="true" />
+                <span>
+                  {useSandbox
+                    ? `独立隔离沙箱（${sandboxId || '首次进入自动创建'}），受每日 AI 额度（${healthState?.demo_daily_limit ?? 30} 次）与频控保护。`
+                    : `当前接入模型：${healthState?.model || 'OpenAI 兼容模型'}（${healthState?.db_backend || 'sqlite'}）。`}
+                  <br />
+                  {useSandbox
+                    ? '同浏览器切换企业与客户角色共享当前沙箱；请勿填写真实个人信息。'
+                    : '员工账号由服务端密码哈希校验，客户微信登录在小程序中完成。'}
+                  {useSandbox && sandboxId && (
+                    <>
+                      {' '}
+                      <Button
+                        type="link"
+                        size="small"
+                        style={{ padding: 0, height: 'auto' }}
+                        onClick={() => {
+                          localStorage.removeItem(DEMO_SANDBOX_KEY);
+                          localStorage.removeItem('renoflow_admin');
+                          localStorage.removeItem('renoflow_customer');
+                          setSandboxId('');
+                          message.info(
+                            '已重置独立沙箱，下次进入将创建全新隔离空间。',
+                          );
+                        }}
+                      >
+                        重置独立沙箱
+                      </Button>
+                    </>
+                  )}
+                </span>
+              </div>
+            </LoginForm>
+          )}
         </div>
-        <footer>RenoFlow AI Studio · Open source, built for transparent renovation delivery.</footer>
+        <footer>
+          RenoFlow AI Studio · Open source, built for transparent renovation
+          delivery.
+        </footer>
       </section>
     </div>
   );

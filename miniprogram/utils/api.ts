@@ -1,4 +1,4 @@
-import { API_BASE, AUTH_MODE } from "./config";
+import { API_BASE } from "./config";
 export type Intake = {
   id: string;
   lead_id: string;
@@ -84,7 +84,7 @@ export function request<T>(
         } else {
           if (res.statusCode === 401) {
             wx.removeStorageSync("renoflow_token");
-            reject(new Error("演示登录已过期，请回首页重新进入。"));
+            reject(new Error("登录状态已过期，请回首页重新登录。"));
             return;
           }
           const err = res.data as { detail?: unknown };
@@ -107,17 +107,13 @@ export function request<T>(
 }
 export async function ensureLogin() {
   if (wx.getStorageSync("renoflow_token")) return;
-  let data: object;
-  if (AUTH_MODE === "wechat") {
-    const code = await new Promise<string>((resolve, reject) =>
-      wx.login({ success: (r) => resolve(r.code), fail: reject }),
-    );
-    data = { code };
-  } else data = { role: "customer", name: "小程序演示客户" };
+  const code = await new Promise<string>((resolve, reject) =>
+    wx.login({ success: (r) => resolve(r.code), fail: reject }),
+  );
   const session = await request<{ access_token: string }>(
-    "/auth/" + (AUTH_MODE === "mock" ? "mock-login" : "wechat-login"),
+    "/auth/wechat-login",
     "POST",
-    data,
+    { code },
   );
   wx.setStorageSync("renoflow_token", session.access_token);
 }

@@ -37,7 +37,7 @@ def main() -> int:
     health_request = Request(base + "/healthz")
     with urlopen(health_request, timeout=10) as response:
         health = json.loads(response.read())
-    assert health["staff_auth"] == "password" and health["mock_login"] is False
+    assert health["staff_auth"] == "password" and health["demo_mode"] is False
 
     staff = call("/auth/password-login", body={"login": args.staff_login, "password": args.staff_password})["access_token"]
     staff_rows = call("/staff", staff)

@@ -20,10 +20,10 @@ export type Health = {
   model?: string;
   db_backend?: string;
   embedding_provider?: string;
-  mock_login: boolean;
+  embedding_model?: string;
   demo_mode?: boolean;
   demo_daily_limit?: number | null;
-  staff_auth: 'mock' | 'demo' | 'password';
+  staff_auth: 'demo' | 'password';
 };
 export type Lead = {
   id: string;
@@ -298,7 +298,7 @@ export async function api<T>(
     const detail = e.response?.data?.detail;
     throw new ApiError(
       status === 401
-        ? '登录已失效，请重新进入演示。'
+        ? '登录已失效，请重新登录。'
         : typeof detail === 'string'
           ? detail
           : status

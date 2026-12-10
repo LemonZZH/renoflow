@@ -106,16 +106,12 @@ function HeaderActions() {
   useEffect(() => {
     health().then(setHealthState).catch(() => setHealthState(undefined));
   }, []);
-  const envLabel = healthState?.demo_mode
-    ? '公开演示沙箱'
-    : healthState?.mock_login === false
-      ? '生产工作台'
-      : '本地演示';
+  const envLabel = healthState?.demo_mode ? '演示沙箱' : '生产工作台';
   return (
     <Space size={10}>
       {healthState?.model && (
         <Tag variant="filled" color="blue" className="header-model-tag">
-          {healthState.provider === 'mock' ? 'Mock 规则引擎' : healthState.model}
+          {healthState.model}
         </Tag>
       )}
       <Tag variant="filled" color={healthState?.demo_mode ? 'orange' : 'geekblue'}>
@@ -139,7 +135,7 @@ function HeaderActions() {
             {
               key: 'logout',
               icon: <LogoutOutlined aria-hidden="true" />,
-              label: '退出演示',
+              label: '退出登录',
               onClick: () => logout('admin'),
             },
           ],

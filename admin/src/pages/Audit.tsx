@@ -32,7 +32,6 @@ import {
 } from '@/services/api';
 
 const names: Record<string, string> = {
-  mock_login: '进入演示',
   demo_login: '公开沙箱登录',
   password_login: '员工登录',
   wechat_login: '微信登录',

@@ -46,7 +46,7 @@ def main() -> int:
         os.environ["AI_EMBEDDING_BASE_URL"] = args.embedding_base_url
     os.environ["AI_EMBEDDING_MODEL"] = args.embedding_model
     os.environ["AI_EMBEDDING_DIM"] = str(args.embedding_dim)
-    os.environ["AI_PROVIDER"] = "mock"
+    os.environ["AI_PROVIDER"] = "openai"
     os.environ["APP_ENV"] = "development"
 
     from app import models as m

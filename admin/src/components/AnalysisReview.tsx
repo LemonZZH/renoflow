@@ -80,9 +80,7 @@ export default function AnalysisReview({
     >
       <div className="analysis-provenance">
         <span className="overline">
-          {analysis.provider === 'mock'
-            ? 'MOCK · 演示规则，不识别图片'
-            : `AI 辅助整理${analysis.meta_json?.model ? ' · ' + analysis.meta_json.model : ''} · 请对照原始资料`}
+          {`AI 辅助整理${analysis.meta_json?.model ? ' · ' + analysis.meta_json.model : ''} · 请对照原始资料`}
         </span>
         <Space size={4} wrap>
           {typeof facts.confidence === 'number' && analysis.status !== 'needs_review' && (

@@ -13,17 +13,22 @@ from app.config import settings
 from app.db import SessionLocal
 from app.main import app
 from app.security import create_token
-from app.services.agent import (get_provider, MockProvider, OpenAICompatibleProvider,
+from app.services.agent import (get_provider, OpenAICompatibleProvider,
                                calibrate_confidence, extract_project_facts)
 from app.services.passwords import hash_password
+from tests.conftest import FakeLLMProvider
 
 P = "/api/v1"
 
 
 def login(c, role="customer", name="林女士"):
-    r = c.post(P + "/auth/mock-login", json={"name": name, "role": role})
-    assert r.status_code == 200, r.text
-    return {"Authorization": "Bearer " + r.json()["access_token"]}
+    with SessionLocal() as db:
+        user = m.User(organization_id="default", name=name, role=role)
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+        token = create_token(user)
+    return {"Authorization": "Bearer " + token}
 
 
 def submit(c, customer, consent=False, assets=None):
@@ -175,7 +180,7 @@ def test_file_errors_and_required_consent(client, monkeypatch):
 
 @pytest.mark.parametrize("fixed", [True, False])
 def test_malformed_model_repair_and_manual_fallback(client, fixed):
-    class Broken(MockProvider):
+    class Broken(FakeLLMProvider):
         repairs = 0
         def analyze(self, text, images):
             return "{broken JSON"
@@ -197,7 +202,7 @@ def test_malformed_model_repair_and_manual_fallback(client, fixed):
 
 def test_provider_timeout_is_visible(client):
     import httpx
-    class Timeout(MockProvider):
+    class Timeout(FakeLLMProvider):
         def analyze(self, text, images):
             raise httpx.ReadTimeout("timeout")
     app.dependency_overrides[get_provider] = Timeout
@@ -247,7 +252,7 @@ def test_auth_and_production_mock_guard(client, monkeypatch):
     monkeypatch.setattr(settings, "app_env", "production")
     monkeypatch.setattr(settings, "wechat_app_id", "")
     monkeypatch.setattr(settings, "wechat_app_secret", "")
-    assert client.post(P + "/auth/mock-login", json={}).status_code == 403
+    assert client.post(P + "/auth/mock-login", json={}).status_code == 404
     assert client.post(P + "/auth/wechat-login", json={"code": "fake"}).status_code == 503
 
 
@@ -378,7 +383,7 @@ def test_vision_disabled_and_ollama_adapter(client, monkeypatch):
 
 
 def test_unexpected_model_envelope_keeps_manual_recovery(client):
-    class EmptyResponse(MockProvider):
+    class EmptyResponse(FakeLLMProvider):
         def analyze(self, text, images):
             raise IndexError('empty model choices')
     app.dependency_overrides[get_provider] = EmptyResponse
@@ -529,7 +534,7 @@ def test_confidence_calibration_across_fact_completeness(
         "requires_human_review": True,
     }
 
-    class InflatedProvider(MockProvider):
+    class InflatedProvider(FakeLLMProvider):
         def analyze(self, _text, _images):
             return payload
 
@@ -690,7 +695,7 @@ def test_analyze_stream_sse_mock_cached_and_openai_wire(client, monkeypatch):
     # Cached replay does not re-run provider
     cached_resp = client.post(f'{P}/intakes/{intake["id"]}/analyze/stream', headers=c)
     cached_events = _parse_sse(cached_resp.text)
-    assert cached_events[0] == ("stage", {"stage": "cached", "provider": "mock"})
+    assert cached_events[0] == ("stage", {"stage": "cached", "provider": "openai"})
     assert next(d for n, d in cached_events if n == "result")["id"] == result_payload["id"]
 
     # Real OpenAI SSE chunk parsing + usage + confidence calibration
@@ -753,7 +758,7 @@ def test_public_demo_mode_sandbox_isolation_and_quotas(client, monkeypatch):
     assert health_resp["demo_mode"] is True
     assert health_resp["staff_auth"] == "demo"
     assert health_resp["demo_daily_limit"] == 1
-    assert client.post(P + "/auth/mock-login", json={}).status_code == 403
+    assert client.post(P + "/auth/mock-login", json={}).status_code == 404
 
     # Visitor A creates sandbox as customer and joins same sandbox as company_admin
     vis_a_cust = client.post(P + "/auth/demo-login", json={"name": "面试官A", "role": "customer"})

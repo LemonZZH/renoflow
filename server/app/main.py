@@ -43,8 +43,6 @@ async def lifespan(app):
     if settings.app_env != "development":
         if settings.secret_key in {"local-development-key", "change-me-in-production"} or len(settings.secret_key) < 32:
             raise RuntimeError("请配置至少 32 个字符的独立 SECRET_KEY 后运行非开发环境")
-        if settings.ai_provider == "mock" and not settings.demo_mode:
-            raise RuntimeError("非开发环境禁止使用 Mock AI；请配置 openai 或 ollama")
         if not settings.demo_mode and (not settings.wechat_app_id or not settings.wechat_app_secret):
             raise RuntimeError("非开发环境必须配置 WECHAT_APP_ID 和 WECHAT_APP_SECRET")
     Base.metadata.create_all(engine)
@@ -132,26 +130,14 @@ def health():
     return {
         "status": "ok",
         "provider": settings.ai_provider,
-        "model": "mock-rules" if settings.ai_provider == "mock" else settings.ai_model,
+        "model": settings.ai_model,
         "db_backend": "postgresql+pgvector" if has_pgvector() else ("postgresql" if IS_POSTGRES else "sqlite"),
         "embedding_provider": settings.ai_embedding_provider,
-        "mock_login": settings.app_env == "development",
+        "embedding_model": settings.ai_embedding_model,
         "demo_mode": settings.demo_mode,
         "demo_daily_limit": settings.demo_max_analyses_per_day if settings.demo_mode else None,
-        "staff_auth": "mock" if settings.app_env == "development" else ("demo" if settings.demo_mode else "password"),
+        "staff_auth": "demo" if settings.demo_mode else "password",
     }
-
-
-@app.post(PREFIX + "/auth/mock-login", response_model=s.LoginResponse)
-def login(body: s.MockLoginRequest, db: Session = Depends(get_db)):
-    if settings.app_env != "development":
-        raise HTTPException(403, "Mock 登录只在 development 环境开放")
-    user = m.User(organization_id="default", name=body.name, role=body.role)
-    db.add(user)
-    db.flush()
-    audit(db, CurrentUser(user.id, user.organization_id, user.name, user.role), "mock_login", user)
-    db.commit()
-    return {"access_token": create_token(user), "user": user}
 
 
 @app.post(PREFIX + "/auth/demo-login", response_model=s.DemoLoginResponse)
@@ -492,7 +478,7 @@ def _failure_metrics(provider, exc: Exception, started: float, *, streamed: bool
         return data
     return CallMetrics(
         provider=settings.ai_provider,
-        model="mock-rules" if settings.ai_provider == "mock" else settings.ai_model,
+        model=settings.ai_model,
         trace_id=tid,
         latency_ms=elapsed_ms,
         attempts=1,
@@ -736,7 +722,7 @@ def analyze_intake_stream(intake_id: str, request: Request, user: CurrentUser = 
                 if hasattr(provider, "last_metrics"):
                     provider.last_metrics = None
                 tool_executor = ToolExecutor(db=stream_db, user=user, intake=intake)
-                model_name = "mock-rules" if settings.ai_provider == "mock" else settings.ai_model
+                model_name = settings.ai_model
                 yield _sse_frame("stage", {"stage": "preparing", "provider": settings.ai_provider, "model": model_name, "trace_id": stream_trace_id})
                 set_trace_id(stream_trace_id)
                 try:

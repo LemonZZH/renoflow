@@ -11,11 +11,6 @@ class ORMModel(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
-class MockLoginRequest(Input):
-    name: str = Field(default="演示管理员", min_length=1, max_length=120)
-    role: Literal["company_admin", "staff", "customer"] = "company_admin"
-
-
 class DemoLoginRequest(Input):
     name: str = Field(default="面试官体验", min_length=1, max_length=120)
     role: Literal["company_admin", "customer"] = "company_admin"

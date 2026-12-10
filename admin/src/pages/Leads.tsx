@@ -10,14 +10,15 @@ import { useState } from 'react';
 import { LoadError, Status, useJob } from '@/components/common';
 import IntakeModal from '@/components/IntakeModal';
 import {
+  analyzeIntakeStream,
   date,
   type Intake,
   type Lead,
   post,
-  type Session,
   sample,
 } from '@/services/api';
 export default function Leads() {
+  const { initialState } = useModel('@@initialState');
   const w = useModel('workspace');
   const { run, busy } = useJob();
   const [query, setQuery] = useState<Record<string, string>>({});
@@ -128,23 +129,16 @@ export default function Leads() {
             loading={busy}
             onClick={() =>
               run(async () => {
-                const c = await post<Session>('/auth/mock-login', '', {
-                  name: '示例客户（虚构）',
-                  role: 'customer',
-                });
-                const intake = await post<Intake>('/intakes', c.access_token, {
+                const token = initialState?.token || '';
+                const intake = await post<Intake>('/intakes', token, {
                   customer_name: '林女士（示例）',
                   text: sample,
                   processing_consent: true,
-                  marketing_consent: true,
+                  marketing_consent: false,
                 });
-                localStorage.setItem('renoflow_customer', JSON.stringify(c));
-                await post(
-                  '/intakes/' + intake.id + '/analyze',
-                  c.access_token,
-                );
+                await analyzeIntakeStream(intake.id, token);
                 history.push('/leads/' + intake.lead_id);
-              }, '已导入虚构示例线索')
+              }, '已导入示例线索并完成 AI 分析')
             }
           >
             导入示例线索

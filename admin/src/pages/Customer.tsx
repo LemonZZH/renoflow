@@ -252,9 +252,9 @@ function CustomerSpace() {
         )}
       </Layout.Content>
       <Layout.Footer className="customer-footer">
-        RenoFlow Mini · AI 辅助整理，人工核对后生效。
+        RenoFlow AI Studio · AI 辅助整理，人工核对后生效。
         <br />
-        当前为开发演示身份，真实微信登录尚未启用。
+        支持微信小程序微信登录与独立隔离沙箱体验。
       </Layout.Footer>
       <Drawer
         title="需求结果与授权"

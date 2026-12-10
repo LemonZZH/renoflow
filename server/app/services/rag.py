@@ -537,7 +537,7 @@ def answer_with_citations(provider, query: str, hits: list[dict[str, Any]], *, g
         except Exception:
             pass
 
-    # Deterministic grounded extractive summary (Mock / fallback)
+    # Deterministic grounded extractive fallback when LLM synthesis is unavailable or disabled
     bullets = [f"- {hit['content'][:160].strip()} {hit['citation']}" for hit in hits[:3]]
     answer = "依据已检索到的资料要点如下（具体报价与工期仍须工作人员现场核对）：\n" + "\n".join(bullets)
     return {"answer": answer, "citations": citations, "answer_mode": "extractive"}

@@ -1,6 +1,6 @@
 # RenoFlow Mini
 
-面向家装公司与客户的开源 AI 协作 MVP：原生微信小程序 + Ant Design Pro v6 / Umi Max 公司后台 + FastAPI。默认使用 Mock AI、SQLite 与本地文件存储，不需要模型密钥。
+面向家装公司与客户的开源 AI 协作工程应用：原生微信小程序 + Ant Design Pro v6 / Umi Max 公司后台 + FastAPI。全面对接真实 OpenAI 兼容 / 本地大模型与 Embedding 服务，支持账号密码 / 微信登录 / 独立隔离 `DEMO_MODE` 沙箱，业务代码不包含 Mock AI 或免密 Mock 登录。
 
 客户主动提交需求和附件 → AI 整理 → 工作人员核对 → 线索转项目 → 任务与变更 → 发布客户进度 → 客户授权后生成可编辑营销草稿。AI 建议不直接执行，变更最终由客户确认，营销内容只供人工复制发布。
 
@@ -95,8 +95,7 @@ npm run dev  # Umi Max，默认 http://localhost:5174
 
 | 配置 | 含义 |
 | --- | --- |
-| `AI_PROVIDER=mock` | 默认、无密钥演示规则；不会识别图片 |
-| `AI_PROVIDER=openai` | 使用 OpenAI 兼容 Chat Completions 协议 |
+| `AI_PROVIDER=openai` | 默认，使用 OpenAI 兼容 Chat Completions 协议（支持云端 API 或本地网关 / LM Studio） |
 | `AI_PROVIDER=ollama` | 使用 Ollama 的兼容 `/v1/chat/completions` 接口 |
 | `AI_BASE_URL` | 截止 `/v1` 的地址，服务端追加 `/chat/completions` |
 | `AI_MODEL` / `AI_API_KEY` | 模型名 / 服务端密钥；Ollama 可留空密钥 |

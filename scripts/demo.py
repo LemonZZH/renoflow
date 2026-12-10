@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Repeatable, fictitious Mock workflow against a running HTTP service; stdlib only."""
+"""Repeatable end-to-end workflow against a running HTTP service (DEMO_MODE=true); stdlib only."""
 import argparse
 import json
 from pathlib import Path
@@ -38,8 +38,10 @@ def main():
         print('PASS: project, tasks, published report and customer confirmation persisted after restart')
         return
 
-    customer = call('/auth/mock-login', body={'name': '端到端示例客户（虚构）', 'role': 'customer'})['access_token']
-    staff = call('/auth/mock-login', body={'name': '端到端示例员工', 'role': 'staff'})['access_token']
+    vis_c = call('/auth/demo-login', body={'name': '端到端示例客户（虚构）', 'role': 'customer'})
+    sandbox_id = vis_c['sandbox_id']
+    customer = vis_c['access_token']
+    staff = call('/auth/demo-login', body={'name': '端到端示例员工', 'role': 'company_admin', 'sandbox_id': sandbox_id})['access_token']
     body = {'request_id': str(uuid4()), 'customer_name': '示例客户', 'contact': '13800000000',
             'text': '虚构示例：89平米两居室，厨房增加收纳，台面换成岩板，颜色未确认可能影响工期。预算20万元。',
             'processing_consent': True, 'marketing_consent': False}
@@ -71,7 +73,7 @@ def main():
         assert '13800000000' not in draft['body']
     call(f'/leads/{intake["lead_id"]}/consent', customer, {'marketing_consent': False})
     assert not call(f'/projects/{pid}', staff)['marketing_drafts']
-    stranger = call('/auth/mock-login', body={'role': 'customer'})['access_token']
+    stranger = call('/auth/demo-login', body={'role': 'customer'})['access_token']
     call(f'/projects/{pid}', stranger, expected=404)
     assert not call('/me/intakes', stranger)
     if args.output:

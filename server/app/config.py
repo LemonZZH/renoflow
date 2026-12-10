@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     upload_dir: str = "./data/uploads"
     max_upload_bytes: int = 20 * 1024 * 1024
     ai_prompts_dir: str = str(Path(__file__).resolve().parents[2] / "ai-prompts")
-    ai_provider: Literal["mock", "openai", "ollama"] = "mock"
+    ai_provider: Literal["openai", "ollama"] = "openai"
     ai_base_url: str = "http://localhost:11434/v1"
     ai_api_key: str = ""
     ai_model: str = "qwen2.5:7b"

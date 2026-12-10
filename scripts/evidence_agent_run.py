@@ -70,7 +70,7 @@ def main():
         health = json.loads(response.read())
     provider = (health or {}).get("provider")
 
-    status, login = call(base, "/auth/mock-login", body={"name": "证据采集客户（虚构）", "role": "customer"})
+    status, login = call(base, "/auth/demo-login", body={"name": "证据采集客户（虚构）", "role": "customer"})
     assert status == 200, (status, login)
     token = login["access_token"]
 

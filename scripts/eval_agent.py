@@ -91,7 +91,7 @@ def main():
 
     with urlopen(base + "/healthz", timeout=10) as response:
         provider = (json.loads(response.read()) or {}).get("provider")
-    status, login = call(base, "/auth/mock-login", body={"name": "评测客户（虚构）", "role": "customer"})
+    status, login = call(base, "/auth/demo-login", body={"name": "评测客户（虚构）", "role": "customer"})
     assert status == 200, (status, login)
     token = login["access_token"]
 
