@@ -22,3 +22,8 @@ python3 scripts/eval_agent.py --base-url http://localhost:8011
 
 - 修复“无事实/缺字段输入置信度偏高”问题：`ai-prompts/analysis.md` 补充校准标准，且 `server/app/services/agent.py` 增加确定性后处理上限（无有效装修事实时 `<= 0.3`、仅单维度画像无具体范围时 `<= 0.55`、缺少面积/预算/风格时 `<= 0.7`、存在冲突时 `<= 0.5`）。
 - `examples/eval/cases.jsonl` 中 `eval-03-no-facts` 的 `conf_max` 从 `0.5` 收紧至 `0.3`，`eval-04-area-only` 从 `0.85` 收紧至 `0.7`；历史基线文件 `agent-eval-20261201.md` 保持原样不改。
+
+## RAG 检索对比评测（2026-12-10）
+
+- 用例定义：`examples/eval/rag_cases.jsonl`（16 条，含 4 条中文口语改写问句）；脚本：`scripts/eval_rag.py`。
+- 已在真实 `pgvector/pgvector:pg16` + `text-embedding-nomic-embed-text-v1.5` 上完成 `bm25_only` / `vector_only` / `hybrid_rrf` / `hybrid_rrf_rerank` 四路对比与 `EXPLAIN (ANALYZE, BUFFERS)` 验证，结果见 [rag-eval-20261210.md](rag-eval-20261210.md)。

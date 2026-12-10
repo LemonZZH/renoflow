@@ -21,6 +21,10 @@
 | POST `/intakes/{id}/analyze` | 有效结果复用；失败可重试，不执行正式任务；响应含 `meta_json`（模型、耗时、重试、token 与估算成本） |
 | POST `/intakes/{id}/analyze/stream` | SSE 流式分析（`text/event-stream`，依次推送 `stage` / `tool_call` / `delta` / `result` / `done`）；与 `/analyze` 共享权限、幂等复用与 `needs_review` 降级 |
 | GET `/agent/tools` | 查看已注册的 Function Calling 工具目录（区分 `read` 只读与 `write_proposal` 待审批提案及 JSON Schema） |
+| POST `/knowledge/documents` | 企业写入并切片索引家装知识库文档（保留章节与页码，支持 `org_shared` / `project_scoped` / `staff_internal` 权限） |
+| GET `/knowledge/documents` | 按租户与角色权限列出当前可见的知识库与附件索引 |
+| POST `/knowledge/seed` | 企业幂等导入内置家装工艺/报价/工期知识库（`examples/kb/`） |
+| POST `/knowledge/query` | RAG 混合检索与带出处回答（支持 `bm25` / `vector` / `hybrid` RRF + `use_rerank`，返回 `[文档标题 p.页码]` 原文引用） |
 | GET `/leads`、`/leads/{id}` | 企业线索及原始资料 |
 | PATCH 或 POST `/leads/{id}/consent` | 仅该客户本人；撤权删除相关营销草稿 |
 | POST `/leads/{id}/convert-project` | 企业；重复返回同一项目 |

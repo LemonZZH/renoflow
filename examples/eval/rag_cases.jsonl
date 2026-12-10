@@ -1,0 +1,16 @@
+{"id": "rag-01-waterproof", "query": "卫生间防水闭水试验需要做多少小时，淋浴区刷多高？", "expected_doc": "01-施工工艺与验收规范", "expected_keywords": ["48 小时", "1800mm"]}
+{"id": "rag-02-plumbing-pressure", "query": "水电改造水管打压试验的压力和保压时间标准是什么？", "expected_doc": "01-施工工艺与验收规范", "expected_keywords": ["0.8MPa", "30 分钟"]}
+{"id": "rag-03-hollow-wall", "query": "老房测量发现墙体空鼓应该怎么处理？", "expected_doc": "01-施工工艺与验收规范", "expected_keywords": ["空鼓", "挂网批荡"]}
+{"id": "rag-04-tile-check", "query": "瓦工瓷砖铺贴验收要注意哪些指标？", "expected_doc": "01-施工工艺与验收规范", "expected_keywords": ["空鼓率", "3mm"]}
+{"id": "rag-05-rock-slab", "query": "厨房台面从石英石换成岩板有什么结构风险和加工周期？", "expected_doc": "02-主材选型与变更报价说明", "expected_keywords": ["全垫板", "7 至 12 天"]}
+{"id": "rag-06-quote-area", "query": "木饰面按展开面积和按投影面积计价有什么区别，调整需要走什么流程？", "expected_doc": "02-主材选型与变更报价说明", "expected_keywords": ["投影面积", "变更单"]}
+{"id": "rag-07-cabinet-door", "query": "只换厨房门板不换柜体和台面需要注意哪些五金和预算要求？", "expected_doc": "02-主材选型与变更报价说明", "expected_keywords": ["铰链", "色板留样"]}
+{"id": "rag-08-over-budget", "query": "主材报价超预算时 AI 能不能直接改合同价？费用分摊怎么确认？", "expected_doc": "02-主材选型与变更报价说明", "expected_keywords": ["变更草稿", "客户本人"]}
+{"id": "rag-09-cabinet-leadtime", "query": "定制柜和成品木门的生产交期通常是多久？", "expected_doc": "03-工期排布与常见延期风险", "expected_keywords": ["25 至 40 天", "25 至 35 天"]}
+{"id": "rag-10-beam-wardrobe", "query": "主卧衣柜受梁位影响以及客厅吊顶反复修改该怎么控制风险？", "expected_doc": "03-工期排布与常见延期风险", "expected_keywords": ["重新出图", "费用分摊"]}
+{"id": "rag-11-humid-paint", "query": "深圳回南天潮湿天气对乳胶漆油漆工期有什么影响？", "expected_doc": "03-工期排布与常见延期风险", "expected_keywords": ["2 至 4 天", "回南天"]}
+{"id": "rag-12-marketing-consent", "query": "客户撤回营销授权后，系统对已生成的营销草稿和审计记录怎么处理？", "expected_doc": "03-工期排布与常见延期风险", "expected_keywords": ["营销草稿", "审计"]}
+{"id": "rag-13-paraphrase-leak", "query": "洗手间防渗漏泡水验收要持续多久，需要谁到场签字？", "expected_doc": "01-施工工艺与验收规范", "expected_keywords": ["48 小时", "物业"]}
+{"id": "rag-14-paraphrase-countertop", "query": "灶台面换大板石材怕开裂的话，底柜要怎么加固？", "expected_doc": "02-主材选型与变更报价说明", "expected_keywords": ["全垫板", "圆角"]}
+{"id": "rag-15-paraphrase-wardrobe-delay", "query": "为什么衣柜和房门最容易拖慢整体交付时间？", "expected_doc": "03-工期排布与常见延期风险", "expected_keywords": ["25 至 40 天", "25 至 35 天"]}
+{"id": "rag-16-paraphrase-structural", "query": "二手房敲墙改造前必须跟小区办什么手续，哪些墙绝对不能动？", "expected_doc": "01-施工工艺与验收规范", "expected_keywords": ["物业报备", "承重墙"]}
