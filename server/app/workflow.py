@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from . import models as m
 from .security import CurrentUser
+from .tracing import get_trace_id
 
 
 def owned(db: Session, model, entity_id: str, user: CurrentUser):
@@ -35,9 +36,13 @@ def owned(db: Session, model, entity_id: str, user: CurrentUser):
 
 
 def audit(db, user, action, entity, detail=None):
+    payload = dict(detail or {})
+    tid = get_trace_id()
+    if tid and "trace_id" not in payload:
+        payload["trace_id"] = tid
     db.add(m.AuditEvent(organization_id=user.organization_id, actor_user_id=user.id,
                         action=action, entity_type=entity.__tablename__, entity_id=entity.id,
-                        detail_json=detail or {}))
+                        detail_json=payload))
 
 
 def create_task(db, run, item):

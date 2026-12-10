@@ -1146,3 +1146,126 @@ def test_rag_pipeline_citations_hybrid_rerank_and_permission_isolation(client, m
     assert client.delete(f"{P}/knowledge/documents/{doc_id}", headers=staff).status_code == 204
     q_up_after = client.post(P + "/knowledge/query", headers=staff, json={"query": "0.08mg/m3", "mode": "bm25"})
     assert not any("0.08mg/m3" in h["content"] for h in q_up_after.json()["hits"])
+
+
+def test_trace_id_propagation_stage_timings_and_sse(client):
+    c = login(client)
+    staff = login(client, "company_admin", "观测管理员")
+
+    # 1. Auto-generated X-Trace-Id and sanitization of unsafe values
+    r_auto = client.get("/healthz")
+    assert r_auto.status_code == 200
+    assert r_auto.headers["X-Trace-Id"].startswith("tr-")
+
+    r_unsafe = client.get("/healthz", headers={"X-Trace-Id": "../../bad header!"})
+    assert r_unsafe.status_code == 200
+    assert r_unsafe.headers["X-Trace-Id"].startswith("tr-")
+
+    # 2. Explicit valid X-Trace-Id propagates to sync analyze, AnalysisRun.meta_json & AuditEvent
+    intake = submit(client, c)
+    sync_tid = "tr-sync-check-001"
+    r_sync = client.post(
+        f'{P}/intakes/{intake["id"]}/analyze',
+        headers={**c, "X-Trace-Id": sync_tid},
+    )
+    assert r_sync.status_code == 200
+    assert r_sync.headers["X-Trace-Id"] == sync_tid
+    meta = r_sync.json()["meta_json"]
+    assert meta["trace_id"] == sync_tid
+    assert meta["error_category"] is None
+    timings = meta["stage_timings_ms"]
+    for key in ("prepare_ms", "llm_ms", "tool_ms", "validate_ms", "total_ms"):
+        assert key in timings and isinstance(timings[key], int) and timings[key] >= 0
+
+    audits = client.get(P + "/audit-events", headers=staff).json()
+    assert any(a["trace_id"] == sync_tid and a["action"] == "extract_project_facts" for a in audits)
+
+    # 3. Explicit valid X-Trace-Id propagates through SSE streaming endpoint
+    intake2 = submit(client, c)
+    sse_tid = "tr-sse-check-002"
+    r_sse = client.post(
+        f'{P}/intakes/{intake2["id"]}/analyze/stream',
+        headers={**c, "X-Trace-Id": sse_tid},
+    )
+    assert r_sse.status_code == 200
+    assert r_sse.headers["X-Trace-Id"] == sse_tid
+    frames = _parse_sse(r_sse.text)
+    done_frame = next(data for ev, data in frames if ev == "done")
+    result_frame = next(data for ev, data in frames if ev == "result")
+    assert done_frame["trace_id"] == sse_tid
+    assert result_frame["meta_json"]["trace_id"] == sse_tid
+    assert "total_ms" in result_frame["meta_json"]["stage_timings_ms"]
+
+    tr_detail = client.get(f"{P}/observability/traces/{sse_tid}", headers=staff)
+    assert tr_detail.status_code == 200
+    body = tr_detail.json()
+    assert body["trace_id"] == sse_tid
+    assert len(body["analyses"]) == 1
+    assert any(ev["action"] == "extract_project_facts" for ev in body["events"])
+
+
+def test_error_category_classification_and_observability_apis(client, monkeypatch):
+    import httpx
+    from app.tracing import classify_error
+
+    # Unit checks for error taxonomy
+    assert classify_error(httpx.ReadTimeout("read timed out")) == "timeout"
+    req = httpx.Request("POST", "http://example.test/v1/chat/completions")
+    assert classify_error(httpx.HTTPStatusError("429", request=req, response=httpx.Response(429, request=req))) == "rate_limit"
+    assert classify_error(httpx.HTTPStatusError("401", request=req, response=httpx.Response(401, request=req))) == "upstream_auth"
+    assert classify_error(httpx.HTTPStatusError("503", request=req, response=httpx.Response(503, request=req))) == "upstream_5xx"
+    assert classify_error(ValueError("模型输出被截断（finish_reason=length）")) == "output_truncated"
+    assert classify_error(ValueError("JSON 字段缺失")) == "schema_validation"
+
+    c = login(client)
+    staff = login(client, "company_admin", "可观测管理员")
+    # One successful run
+    intake_ok = submit(client, c)
+    ok_tid = "tr-obs-ok-001"
+    assert client.post(f'{P}/intakes/{intake_ok["id"]}/analyze', headers={**c, "X-Trace-Id": ok_tid}).status_code == 200
+
+    # One failed run degraded to needs_review with timeout error_category
+    intake_fail = submit(client, c)
+    monkeypatch.setattr(settings, "ai_provider", "openai")
+    monkeypatch.setattr(settings, "ai_base_url", "http://mock-obs.local/v1")
+    monkeypatch.setattr(settings, "ai_model", "test-obs-model")
+    monkeypatch.setattr(settings, "ai_max_retries", 0)
+    monkeypatch.setattr(settings, "ai_enable_tools", False)
+
+    def fake_timeout(*args, **kwargs):
+        raise httpx.ReadTimeout("upstream timed out")
+
+    monkeypatch.setattr(httpx, "post", fake_timeout)
+    fail_tid = "tr-obs-timeout-002"
+    r_fail = client.post(f'{P}/intakes/{intake_fail["id"]}/analyze', headers={**c, "X-Trace-Id": fail_tid})
+    assert r_fail.status_code == 200
+    assert r_fail.json()["status"] == "needs_review"
+    assert r_fail.json()["meta_json"]["error_category"] == "timeout"
+    assert r_fail.json()["meta_json"]["trace_id"] == fail_tid
+
+    # Customer cannot access observability endpoints
+    assert client.get(P + "/observability/summary", headers=c).status_code == 403
+    assert client.get(f"{P}/observability/traces/{fail_tid}", headers=c).status_code == 403
+
+    # Staff summary aggregates metrics and error breakdown accurately
+    summary = client.get(P + "/observability/summary?days=7", headers=staff)
+    assert summary.status_code == 200
+    s_data = summary.json()
+    assert s_data["total_runs"] >= 2
+    assert s_data["needs_review_runs"] >= 1
+    assert s_data["error_breakdown"].get("timeout", 0) >= 1
+    assert 0.0 <= s_data["completion_rate"] <= 1.0
+    assert set(s_data["latency_ms"].keys()) == {"avg", "p50", "p95", "max"}
+    assert any(item["trace_id"] == fail_tid and item["error_category"] == "timeout" for item in s_data["recent_traces"])
+
+    # Trace detail lookup + 404 on unknown + tenant isolation
+    detail = client.get(f"{P}/observability/traces/{fail_tid}", headers=staff)
+    assert detail.status_code == 200
+    assert detail.json()["analyses"][0]["meta_json"]["error_category"] == "timeout"
+    assert client.get(f"{P}/observability/traces/tr-nonexistent-999", headers=staff).status_code == 404
+
+    monkeypatch.setattr(settings, "demo_mode", True)
+    demo_staff = client.post(P + "/auth/demo-login", json={"role": "company_admin"}).json()
+    demo_headers = {"Authorization": f'Bearer {demo_staff["access_token"]}'}
+    assert client.get(f"{P}/observability/traces/{fail_tid}", headers=demo_headers).status_code == 404
+    assert client.get(P + "/observability/summary", headers=demo_headers).json()["total_runs"] == 0

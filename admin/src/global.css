@@ -2487,3 +2487,25 @@ p {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.obs-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.obs-metric-tile {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fdfbf8;
+  min-width: 0;
+}
+@media (max-width: 992px) {
+  .obs-metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 576px) {
+  .obs-metrics-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -13,7 +13,7 @@ import {
   ProFormTextArea,
 } from '@ant-design/pro-components';
 import { useModel } from '@umijs/max';
-import { Alert, Button, Divider, Space, Tag, Typography } from 'antd';
+import { Alert, Button, Divider, Space, Tag, Tooltip, Typography } from 'antd';
 import { useState } from 'react';
 import { type Analysis, type Facts, post } from '@/services/api';
 import { Status, useJob } from './common';
@@ -89,7 +89,17 @@ export default function AnalysisReview({
             <Tag>置信度 {Math.round(facts.confidence * 100)}%</Tag>
           )}
           {typeof analysis.meta_json?.latency_ms === 'number' && analysis.meta_json.latency_ms > 0 && (
-            <Tag>{(analysis.meta_json.latency_ms / 1000).toFixed(1)}s</Tag>
+            <Tooltip
+              title={
+                analysis.meta_json.stage_timings_ms
+                  ? Object.entries(analysis.meta_json.stage_timings_ms)
+                      .map(([k, v]) => `${k.replace(/_ms$/, '')}: ${v}ms`)
+                      .join(' · ')
+                  : undefined
+              }
+            >
+              <Tag>{(analysis.meta_json.latency_ms / 1000).toFixed(1)}s</Tag>
+            </Tooltip>
           )}
           {typeof analysis.meta_json?.total_tokens === 'number' && analysis.meta_json.total_tokens > 0 && (
             <Tag>{analysis.meta_json.total_tokens} tok</Tag>
@@ -103,6 +113,12 @@ export default function AnalysisReview({
             <Tag color="geekblue">
               工具调用 {analysis.meta_json.tool_calls.length} 次
             </Tag>
+          )}
+          {analysis.meta_json?.error_category && (
+            <Tag color="red">异常: {analysis.meta_json.error_category}</Tag>
+          )}
+          {analysis.meta_json?.trace_id && (
+            <Tag color="default">Trace: {analysis.meta_json.trace_id}</Tag>
           )}
           <Typography.Text type="secondary">
             仅人工确认后生成正式行动

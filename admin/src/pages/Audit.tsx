@@ -1,13 +1,39 @@
-import { PageContainer, ProTable } from '@ant-design/pro-components';
+import {
+  NodeIndexOutlined,
+  ReloadOutlined,
+} from '@ant-design/icons';
+import { PageContainer, ProCard, ProTable } from '@ant-design/pro-components';
 import { useModel } from '@umijs/max';
-import { Tag } from 'antd';
+import {
+  Alert,
+  Button,
+  Descriptions,
+  Drawer,
+  Empty,
+  Segmented,
+  Space,
+  Spin,
+  Statistic,
+  Tag,
+  Timeline,
+  Typography,
+} from 'antd';
 import dayjs from 'dayjs';
-import { useState } from 'react';
-import { LoadError } from '@/components/common';
-import { type Audit, date } from '@/services/api';
+import { useCallback, useEffect, useState } from 'react';
+import { LoadError, Status } from '@/components/common';
+import {
+  type Audit,
+  date,
+  getObservabilitySummary,
+  getTraceDetail,
+  type ObservabilitySummary,
+  type StageTimings,
+  type TraceDetail,
+} from '@/services/api';
 
 const names: Record<string, string> = {
   mock_login: '进入演示',
+  demo_login: '公开沙箱登录',
   password_login: '员工登录',
   wechat_login: '微信登录',
   bootstrap_admin_created: '创建初始管理员',
@@ -29,20 +55,242 @@ const names: Record<string, string> = {
   staff_password_changed: '修改员工密码',
   staff_deactivated: '停用员工账号',
   staff_activated: '启用员工账号',
+  knowledge_seed: '导入内置知识库',
+  knowledge_ingest: '知识库文档入库',
+  knowledge_delete: '删除知识库文档',
+  knowledge_query: '知识库检索',
 };
+
+const errorLabels: Record<string, string> = {
+  timeout: '调用超时',
+  rate_limit: '限流 (429)',
+  upstream_auth: '鉴权失败 (401/403)',
+  upstream_5xx: '上游 5xx',
+  upstream_http: '上游 HTTP 异常',
+  upstream_network: '网络中断',
+  output_truncated: '输出截断 (length)',
+  schema_validation: 'Schema 校验失败',
+  internal_error: '内部异常',
+};
+
+const stageLabels: Record<keyof StageTimings, string> = {
+  prepare_ms: '准备',
+  tool_ms: '工具调用',
+  llm_ms: '模型生成',
+  validate_ms: '校验/校准',
+  repair_ms: '自动修复',
+  total_ms: '总耗时',
+};
+
+function renderStageTags(timings?: StageTimings) {
+  if (!timings) return null;
+  const entries = Object.entries(timings).filter(
+    ([, val]) => typeof val === 'number',
+  ) as [keyof StageTimings, number][];
+  if (!entries.length) return null;
+  return (
+    <Space size={4} wrap>
+      {entries.map(([k, v]) => (
+        <Tag key={k} color={k === 'total_ms' ? 'blue' : undefined}>
+          {stageLabels[k] || k}: {v}ms
+        </Tag>
+      ))}
+    </Space>
+  );
+}
+
 export default function AuditPage() {
+  const { initialState } = useModel('@@initialState');
+  const token = initialState?.token || '';
   const w = useModel('workspace');
   const [query, setQuery] = useState<{
     action?: string;
     entity_type?: string;
+    trace_id?: string;
     created_range?: [string, string];
   }>({});
+  const [days, setDays] = useState<number>(7);
+  const [summary, setSummary] = useState<ObservabilitySummary | null>(null);
+  const [summaryLoading, setSummaryLoading] = useState(false);
+  const [summaryError, setSummaryError] = useState<string | null>(null);
+  const [drawerTraceId, setDrawerTraceId] = useState<string | null>(null);
+  const [traceDetail, setTraceDetail] = useState<TraceDetail | null>(null);
+  const [traceLoading, setTraceLoading] = useState(false);
+  const [traceError, setTraceError] = useState<string | null>(null);
+
+  const loadSummary = useCallback(
+    async (windowDays = days) => {
+      if (!token) return;
+      setSummaryLoading(true);
+      setSummaryError(null);
+      try {
+        const res = await getObservabilitySummary(token, windowDays);
+        setSummary(res);
+      } catch (err) {
+        setSummaryError(err instanceof Error ? err.message : '观测指标加载失败');
+      } finally {
+        setSummaryLoading(false);
+      }
+    },
+    [token, days],
+  );
+
+  useEffect(() => {
+    void loadSummary(days);
+  }, [days, loadSummary]);
+
+  const openTrace = useCallback(
+    async (traceId: string) => {
+      const tid = traceId.trim();
+      if (!tid || !token) return;
+      setDrawerTraceId(tid);
+      setTraceDetail(null);
+      setTraceError(null);
+      setTraceLoading(true);
+      try {
+        const res = await getTraceDetail(token, tid);
+        setTraceDetail(res);
+      } catch (err) {
+        setTraceError(err instanceof Error ? err.message : '未找到该 Trace 记录');
+      } finally {
+        setTraceLoading(false);
+      }
+    },
+    [token],
+  );
+
+  const errorEntries = Object.entries(summary?.error_breakdown || {});
+
   return (
     <PageContainer
       title="操作记录"
-      subTitle="记录资料处理、人工确认及授权操作，不保存资料正文。"
+      subTitle="追踪 Agent 链路耗时、成本与降级分类，并记录人工确认与授权审计（不保存资料正文）。"
     >
       {w.error && <LoadError error={w.error} reload={w.refresh} />}
+      <ProCard
+        title={
+          <Space>
+            <NodeIndexOutlined aria-hidden="true" />
+            <span>Agent 观测概览</span>
+          </Space>
+        }
+        extra={
+          <Space size="small" wrap>
+            <Segmented
+              size="small"
+              value={days}
+              onChange={(val) => setDays(Number(val))}
+              options={[
+                { label: '近 7 天', value: 7 },
+                { label: '近 30 天', value: 30 },
+              ]}
+            />
+            <Button
+              size="small"
+              icon={<ReloadOutlined />}
+              loading={summaryLoading}
+              onClick={() => void loadSummary(days)}
+            >
+              刷新观测
+            </Button>
+          </Space>
+        }
+        variant="outlined"
+        style={{ marginBottom: 16 }}
+        loading={summaryLoading && !summary}
+      >
+        {summaryError ? (
+          <Alert type="warning" showIcon title={summaryError} />
+        ) : summary ? (
+          <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+            <div className="obs-metrics-grid">
+              <div className="obs-metric-tile">
+                <Statistic
+                  title="AI 分析完成率"
+                  value={Math.round(summary.completion_rate * 100)}
+                  suffix="%"
+                />
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  共 {summary.total_runs} 次 · 待复核 {summary.needs_review_runs} · 自动修复{' '}
+                  {summary.repaired_runs}
+                </Typography.Text>
+              </div>
+              <div className="obs-metric-tile">
+                <Statistic
+                  title="耗时 P50 / P95"
+                  value={`${summary.latency_ms.p50} / ${summary.latency_ms.p95}`}
+                  suffix="ms"
+                />
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  平均 {summary.latency_ms.avg}ms · 最大 {summary.latency_ms.max}ms
+                </Typography.Text>
+              </div>
+              <div className="obs-metric-tile">
+                <Statistic
+                  title="Token 累计消耗"
+                  value={summary.total_tokens}
+                />
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  估算成本 {summary.total_estimated_cost.toFixed(4)} · 工具调用{' '}
+                  {summary.tool_assisted_runs} 次
+                </Typography.Text>
+              </div>
+              <div className="obs-metric-tile">
+                <div className="ant-statistic-title">失败 / 降级分布</div>
+                <div style={{ marginTop: 6 }}>
+                  {errorEntries.length ? (
+                    <Space size={4} wrap>
+                      {errorEntries.map(([cat, count]) => (
+                        <Tag key={cat} color="red">
+                          {errorLabels[cat] || cat}: {count}
+                        </Tag>
+                      ))}
+                    </Space>
+                  ) : (
+                    <Tag color="green">无异常降级</Tag>
+                  )}
+                </div>
+              </div>
+            </div>
+            {summary.recent_traces.some((item) => item.trace_id) && (
+              <div>
+                <Typography.Text type="secondary" style={{ marginRight: 8 }}>
+                  最近 Trace（点击查看阶段耗时与事件链）：
+                </Typography.Text>
+                <Space size={6} wrap style={{ marginTop: 4 }}>
+                  {summary.recent_traces
+                    .filter((item) => item.trace_id)
+                    .slice(0, 8)
+                    .map((item) => (
+                      <Button
+                        key={`${item.analysis_id}-${item.trace_id}`}
+                        size="small"
+                        type="default"
+                        onClick={() => void openTrace(item.trace_id)}
+                      >
+                        <Space size={4}>
+                          <span>{item.trace_id}</span>
+                          <Tag
+                            color={
+                              item.status === 'needs_review'
+                                ? 'red'
+                                : item.status === 'approved'
+                                  ? 'green'
+                                  : 'blue'
+                            }
+                            style={{ marginInlineEnd: 0 }}
+                          >
+                            {item.latency_ms}ms
+                          </Tag>
+                        </Space>
+                      </Button>
+                    ))}
+                </Space>
+              </div>
+            )}
+          </Space>
+        ) : null}
+      </ProCard>
       <ProTable<Audit>
         rowKey="id"
         className="audit-table"
@@ -57,6 +305,25 @@ export default function AuditPage() {
             render: (_, r) => <Tag>{names[r.action] || r.action}</Tag>,
           },
           { title: '对象类型', dataIndex: 'entity_type', responsive: ['md'] },
+          {
+            title: 'Trace ID',
+            dataIndex: 'trace_id',
+            ellipsis: true,
+            responsive: ['lg'],
+            render: (_, r) =>
+              r.trace_id ? (
+                <Button
+                  type="link"
+                  size="small"
+                  style={{ padding: 0, height: 'auto', fontFamily: 'monospace' }}
+                  onClick={() => void openTrace(r.trace_id || '')}
+                >
+                  {r.trace_id}
+                </Button>
+              ) : (
+                <Typography.Text type="secondary">-</Typography.Text>
+              ),
+          },
           {
             title: '操作人',
             dataIndex: 'actor_name',
@@ -74,7 +341,7 @@ export default function AuditPage() {
             dataIndex: 'entity_id',
             search: false,
             ellipsis: true,
-            responsive: ['lg'],
+            responsive: ['xl'],
           },
           {
             title: '时间',
@@ -87,6 +354,7 @@ export default function AuditPage() {
           (a) =>
             (!query.action || a.action === query.action) &&
             (!query.entity_type || a.entity_type.includes(query.entity_type)) &&
+            (!query.trace_id || (a.trace_id || '').includes(query.trace_id.trim())) &&
             (!query.created_range?.[0] ||
               !query.created_range?.[1] ||
               (() => {
@@ -104,10 +372,130 @@ export default function AuditPage() {
         onSubmit={setQuery}
         onReset={() => setQuery({})}
         search={{ defaultCollapsed: false }}
-        options={{ reload: w.refresh }}
+        options={{
+          reload: () => {
+            w.refresh();
+            void loadSummary(days);
+          },
+        }}
         loading={w.loading}
         pagination={{ defaultPageSize: 10 }}
       />
+      <Drawer
+        title={drawerTraceId ? `链路追踪 · ${drawerTraceId}` : '链路追踪'}
+        open={Boolean(drawerTraceId)}
+        onClose={() => setDrawerTraceId(null)}
+        width={640}
+      >
+        {traceLoading ? (
+          <div style={{ textAlign: 'center', padding: 32 }}>
+            <Spin />
+          </div>
+        ) : traceError ? (
+          <Alert type="error" showIcon title={traceError} />
+        ) : traceDetail ? (
+          <Space direction="vertical" size="large" style={{ width: '100%' }}>
+            {traceDetail.analyses.length > 0 && (
+              <div>
+                <Typography.Title level={5} style={{ marginTop: 0 }}>
+                  AI 执行记录（{traceDetail.analyses.length}）
+                </Typography.Title>
+                <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+                  {traceDetail.analyses.map((run) => (
+                    <ProCard key={run.id} variant="outlined" size="small">
+                      <Descriptions size="small" column={2}>
+                        <Descriptions.Item label="状态">
+                          <Status value={run.status} />
+                        </Descriptions.Item>
+                        <Descriptions.Item label="模型">
+                          {run.meta_json?.model || run.provider}
+                        </Descriptions.Item>
+                        <Descriptions.Item label="Token / 成本">
+                          {run.meta_json?.total_tokens || 0} tok / 约{' '}
+                          {(run.meta_json?.estimated_cost || 0).toFixed(4)}
+                        </Descriptions.Item>
+                        <Descriptions.Item label="重试 / 修复">
+                          {run.meta_json?.attempts || 1} 次
+                          {run.meta_json?.repaired ? ' · 已自动修复' : ''}
+                          {run.meta_json?.streamed ? ' · SSE' : ''}
+                        </Descriptions.Item>
+                        {run.meta_json?.error_category && (
+                          <Descriptions.Item label="错误分类" span={2}>
+                            <Tag color="red">
+                              {errorLabels[run.meta_json.error_category] ||
+                                run.meta_json.error_category}
+                            </Tag>
+                            {run.meta_json.error_type && (
+                              <Typography.Text type="secondary">
+                                ({run.meta_json.error_type})
+                              </Typography.Text>
+                            )}
+                          </Descriptions.Item>
+                        )}
+                      </Descriptions>
+                      {run.meta_json?.stage_timings_ms && (
+                        <div style={{ marginTop: 8 }}>
+                          <Typography.Text type="secondary" style={{ display: 'block', marginBottom: 4 }}>
+                            分阶段耗时：
+                          </Typography.Text>
+                          {renderStageTags(run.meta_json.stage_timings_ms)}
+                        </div>
+                      )}
+                      {run.meta_json?.tool_calls && run.meta_json.tool_calls.length > 0 && (
+                        <div style={{ marginTop: 8 }}>
+                          <Typography.Text type="secondary" style={{ display: 'block', marginBottom: 4 }}>
+                            工具调用轨迹（{run.meta_json.tool_calls.length} 次）：
+                          </Typography.Text>
+                          <Space size={4} wrap>
+                            {run.meta_json.tool_calls.map((tc, idx) => (
+                              <Tag
+                                key={`${tc.tool}-${idx}`}
+                                color={tc.ok ? 'geekblue' : 'red'}
+                              >
+                                {tc.tool} ({tc.mode}
+                                {tc.latency_ms !== undefined ? ` · ${tc.latency_ms}ms` : ''}
+                                {tc.error_code ? ` · ${tc.error_code}` : ''})
+                              </Tag>
+                            ))}
+                          </Space>
+                        </div>
+                      )}
+                    </ProCard>
+                  ))}
+                </Space>
+              </div>
+            )}
+            <div>
+              <Typography.Title level={5} style={{ marginTop: 0 }}>
+                链路事件时间线（{traceDetail.events.length}）
+              </Typography.Title>
+              {traceDetail.events.length ? (
+                <Timeline
+                  items={traceDetail.events.map((ev) => ({
+                    key: ev.id,
+                    color: ev.detail?.status === 'needs_review' ? 'red' : 'blue',
+                    children: (
+                      <div>
+                        <Space size={6} wrap>
+                          <Tag>{names[ev.action] || ev.action}</Tag>
+                          <Typography.Text strong>{ev.actor_name || '系统'}</Typography.Text>
+                          <Typography.Text type="secondary">{date(ev.created_at)}</Typography.Text>
+                        </Space>
+                        <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
+                          对象：{ev.entity_type}
+                          {ev.entity_id ? ` / ${ev.entity_id}` : ''}
+                        </div>
+                      </div>
+                    ),
+                  }))}
+                />
+              ) : (
+                <Empty description="暂无关联审计事件" />
+              )}
+            </div>
+          </Space>
+        ) : null}
+      </Drawer>
     </PageContainer>
   );
 }

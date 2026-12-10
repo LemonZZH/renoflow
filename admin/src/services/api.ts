@@ -78,10 +78,20 @@ export type ToolCallTrace = {
   deduplicated?: boolean;
   latency_ms?: number;
 };
+export type StageTimings = {
+  prepare_ms?: number;
+  tool_ms?: number;
+  llm_ms?: number;
+  validate_ms?: number;
+  repair_ms?: number;
+  total_ms?: number;
+};
 export type AnalysisMeta = {
+  trace_id?: string;
   provider?: string;
   model?: string;
   latency_ms?: number;
+  stage_timings_ms?: StageTimings;
   attempts?: number;
   repaired?: boolean;
   prompt_tokens?: number;
@@ -93,6 +103,7 @@ export type AnalysisMeta = {
   tool_rounds?: number;
   tool_calls?: ToolCallTrace[];
   error_type?: string | null;
+  error_category?: string | null;
 };
 export type Analysis = {
   id: string;
@@ -145,8 +156,59 @@ export type Audit = {
   entity_id: string | null;
   actor_user_id?: string | null;
   actor_name?: string | null;
+  trace_id?: string | null;
   created_at: string;
   detail: Record<string, unknown>;
+};
+export type RecentTraceItem = {
+  trace_id: string;
+  analysis_id: string;
+  intake_id: string;
+  status: string;
+  provider: string;
+  model: string;
+  latency_ms: number;
+  stage_timings_ms: StageTimings;
+  total_tokens: number;
+  estimated_cost: number;
+  attempts: number;
+  repaired: boolean;
+  streamed: boolean;
+  tool_calls_count: number;
+  error_category: string | null;
+  created_at: string;
+};
+export type ObservabilitySummary = {
+  window_days: number;
+  total_runs: number;
+  completed_runs: number;
+  approved_runs: number;
+  needs_review_runs: number;
+  completion_rate: number;
+  repaired_runs: number;
+  streamed_runs: number;
+  tool_assisted_runs: number;
+  total_prompt_tokens: number;
+  total_completion_tokens: number;
+  total_reasoning_tokens: number;
+  total_tokens: number;
+  total_estimated_cost: number;
+  latency_ms: { avg: number; p50: number; p95: number; max: number };
+  error_breakdown: Record<string, number>;
+  recent_traces: RecentTraceItem[];
+};
+export type TraceDetail = {
+  trace_id: string;
+  events: {
+    id: string;
+    action: string;
+    entity_type: string;
+    entity_id: string | null;
+    actor_name?: string | null;
+    detail: Record<string, unknown>;
+    created_at: string;
+  }[];
+  analyses: Analysis[];
 };
 export type Asset = { id: string; filename: string; parse_note: string | null };
 export type KnowledgeDoc = {
@@ -294,6 +356,10 @@ export const queryKnowledge = (
     project_id?: string | null;
   },
 ) => post<KnowledgeQueryResponse>('/knowledge/query', token, data);
+export const getObservabilitySummary = (token: string, days = 7) =>
+  api<ObservabilitySummary>('/observability/summary?days=' + days, token);
+export const getTraceDetail = (token: string, traceId: string) =>
+  api<TraceDetail>('/observability/traces/' + encodeURIComponent(traceId), token);
 
 export type StreamProgress = {
   stage: string;

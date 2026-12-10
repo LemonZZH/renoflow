@@ -1,6 +1,9 @@
-from collections import deque
+from collections import Counter, deque
 from contextlib import asynccontextmanager
+from datetime import timedelta
+import logging
 from pathlib import Path
+import statistics
 from uuid import uuid4
 import hashlib
 import json
@@ -29,7 +32,10 @@ from .services.passwords import hash_password, verify_password
 from .services.rag import (answer_with_citations, delete_documents_for_assets, index_document,
                            permitted_documents, retrieve_chunks, seed_builtin_kb)
 from .services.wechat import exchange_code, WechatLoginError
+from .tracing import classify_error, get_trace_id, reset_trace_id, resolve_trace_id, set_trace_id
 from .workflow import approved_facts, audit, materialize, owned
+
+http_logger = logging.getLogger("renoflow.http")
 
 
 @asynccontextmanager
@@ -54,7 +60,32 @@ async def lifespan(app):
 app = FastAPI(title="RenoFlow Mini", version="0.1.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins.split(","),
                    allow_methods=["GET", "POST", "PATCH", "DELETE"],
-                   allow_headers=["Authorization", "Content-Type"])
+                   allow_headers=["Authorization", "Content-Type", "X-Trace-Id"],
+                   expose_headers=["X-Trace-Id"])
+
+
+@app.middleware("http")
+async def trace_middleware(request: Request, call_next):
+    tid = resolve_trace_id(request.headers.get("X-Trace-Id"))
+    token = set_trace_id(tid)
+    started = time.perf_counter()
+    try:
+        response = await call_next(request)
+    finally:
+        reset_trace_id(token)
+    response.headers["X-Trace-Id"] = tid
+    if request.url.path.startswith(PREFIX):
+        http_logger.info(json.dumps({
+            "event": "http_request",
+            "trace_id": tid,
+            "method": request.method,
+            "path": request.url.path,
+            "status_code": response.status_code,
+            "latency_ms": round((time.perf_counter() - started) * 1000),
+        }, ensure_ascii=False))
+    return response
+
+
 PREFIX = "/api/v1"
 _demo_rate_buckets: dict[str, deque[float]] = {}
 
@@ -444,20 +475,31 @@ def intake_detail(intake_id: str, user: CurrentUser = Depends(get_current_user),
 def _failure_metrics(provider, exc: Exception, started: float, *, streamed: bool = False) -> dict:
     existing = getattr(provider, "last_metrics", None)
     elapsed_ms = round((time.perf_counter() - started) * 1000)
+    category = classify_error(exc)
+    tid = get_trace_id()
     if isinstance(existing, CallMetrics):
         data = existing.to_dict()
+        if not data.get("trace_id"):
+            data["trace_id"] = tid
         if not data.get("latency_ms"):
             data["latency_ms"] = elapsed_ms
         data["streamed"] = bool(data.get("streamed") or streamed)
         data["error_type"] = type(exc).__name__
+        data["error_category"] = data.get("error_category") or category
+        timings = dict(data.get("stage_timings_ms") or {})
+        timings.setdefault("total_ms", elapsed_ms)
+        data["stage_timings_ms"] = timings
         return data
     return CallMetrics(
         provider=settings.ai_provider,
         model="mock-rules" if settings.ai_provider == "mock" else settings.ai_model,
+        trace_id=tid,
         latency_ms=elapsed_ms,
         attempts=1,
         streamed=streamed,
+        stage_timings_ms={"total_ms": elapsed_ms},
         error_type=type(exc).__name__,
+        error_category=category,
     ).to_dict()
 
 
@@ -663,71 +705,88 @@ def analyze_intake_stream(intake_id: str, request: Request, user: CurrentUser = 
         _check_demo_rate_limit(request, "analyze")
         _check_demo_analysis_quota(db, user)
 
+    stream_trace_id = get_trace_id()
+
     def event_stream():
-        with SessionLocal() as stream_db:
-            intake = stream_db.get(m.Intake, intake_id)
-            if intake is None:
-                yield _sse_frame("error", {"detail": "记录不存在"})
-                return
-            existing = stream_db.scalar(select(m.AnalysisRun).where(
-                m.AnalysisRun.intake_id == intake.id,
-                m.AnalysisRun.status.in_(["completed", "approved"]),
-            ))
-            if existing:
-                yield _sse_frame("stage", {"stage": "cached", "provider": existing.provider})
-                payload = s.AnalysisOut.model_validate(existing).model_dump(mode="json")
+        # Starlette iterates sync generators via anyio.to_thread.run_sync, where each
+        # next() runs in a fresh copy of the parent Context; avoid ContextVar.reset()
+        # across yield boundaries and re-bind stream_trace_id when resuming work.
+        set_trace_id(stream_trace_id)
+        try:
+            with SessionLocal() as stream_db:
+                intake = stream_db.get(m.Intake, intake_id)
+                if intake is None:
+                    yield _sse_frame("error", {"detail": "记录不存在", "trace_id": stream_trace_id})
+                    return
+                existing = stream_db.scalar(select(m.AnalysisRun).where(
+                    m.AnalysisRun.intake_id == intake.id,
+                    m.AnalysisRun.status.in_(["completed", "approved"]),
+                ))
+                if existing:
+                    yield _sse_frame("stage", {"stage": "cached", "provider": existing.provider})
+                    payload = s.AnalysisOut.model_validate(existing).model_dump(mode="json")
+                    yield _sse_frame("result", payload)
+                    yield _sse_frame("done", {"status": existing.status, "analysis_id": existing.id, "trace_id": stream_trace_id})
+                    return
+                assets = [a for aid in intake.asset_ids if (a := stream_db.get(m.Asset, aid)) is not None]
+                text = "\n".join([intake.text] + [a.extracted_text for a in assets if a.extracted_text])
+                run = m.AnalysisRun(organization_id=user.organization_id, intake_id=intake.id,
+                                    project_id=intake.project_id, provider=settings.ai_provider)
+                started = time.perf_counter()
+                if hasattr(provider, "last_metrics"):
+                    provider.last_metrics = None
+                tool_executor = ToolExecutor(db=stream_db, user=user, intake=intake)
+                model_name = "mock-rules" if settings.ai_provider == "mock" else settings.ai_model
+                yield _sse_frame("stage", {"stage": "preparing", "provider": settings.ai_provider, "model": model_name, "trace_id": stream_trace_id})
+                set_trace_id(stream_trace_id)
+                try:
+                    if len(text) > 80000:
+                        raise ValueError("资料总文本过长，请拆成多次提交")
+                    yield _sse_frame("stage", {"stage": "generating", "provider": settings.ai_provider, "model": model_name})
+                    set_trace_id(stream_trace_id)
+                    final_result = None
+                    final_metrics = None
+                    for kind, item in stream_analysis(provider, text, assets, tool_executor=tool_executor):
+                        set_trace_id(stream_trace_id)
+                        if kind == "delta":
+                            yield _sse_frame("delta", {"delta": item})
+                        elif kind == "tool_call":
+                            yield _sse_frame("tool_call", item)
+                        elif kind == "stage":
+                            yield _sse_frame("stage", {"stage": item})
+                        elif kind == "done":
+                            final_result, final_metrics = item
+                        set_trace_id(stream_trace_id)
+                    if final_result is None or final_metrics is None:
+                        raise ValueError("流式响应未返回有效结果")
+                    if not final_metrics.trace_id:
+                        final_metrics.trace_id = stream_trace_id
+                    run.result_json = final_result.model_dump()
+                    run.meta_json = final_metrics.to_dict()
+                    run.status = "completed"
+                    intake.status = "analyzed"
+                except (httpx.HTTPError, ValueError, TypeError, KeyError, IndexError, OSError) as exc:
+                    set_trace_id(stream_trace_id)
+                    run.status = "needs_review"
+                    run.result_json = {}
+                    run.meta_json = _failure_metrics(provider, exc, started, streamed=True)
+                    if tool_executor.trace:
+                        run.meta_json["tool_calls"] = list(tool_executor.trace)
+                    run.error = "模型调用或格式校验失败，请检查模型/视觉配置、缩短资料或手动填写分析。未生成任何任务。"
+                    intake.status = "needs_review"
+                set_trace_id(stream_trace_id)
+                stream_db.add(run)
+                stream_db.flush()
+                audit(stream_db, user, "extract_project_facts", run, {
+                    "status": run.status, "provider": settings.ai_provider, **run.meta_json,
+                })
+                stream_db.commit()
+                stream_db.refresh(run)
+                payload = s.AnalysisOut.model_validate(run).model_dump(mode="json")
                 yield _sse_frame("result", payload)
-                yield _sse_frame("done", {"status": existing.status, "analysis_id": existing.id})
-                return
-            assets = [a for aid in intake.asset_ids if (a := stream_db.get(m.Asset, aid)) is not None]
-            text = "\n".join([intake.text] + [a.extracted_text for a in assets if a.extracted_text])
-            run = m.AnalysisRun(organization_id=user.organization_id, intake_id=intake.id,
-                                project_id=intake.project_id, provider=settings.ai_provider)
-            started = time.perf_counter()
-            if hasattr(provider, "last_metrics"):
-                provider.last_metrics = None
-            tool_executor = ToolExecutor(db=stream_db, user=user, intake=intake)
-            model_name = "mock-rules" if settings.ai_provider == "mock" else settings.ai_model
-            yield _sse_frame("stage", {"stage": "preparing", "provider": settings.ai_provider, "model": model_name})
-            try:
-                if len(text) > 80000:
-                    raise ValueError("资料总文本过长，请拆成多次提交")
-                yield _sse_frame("stage", {"stage": "generating", "provider": settings.ai_provider, "model": model_name})
-                final_result = None
-                final_metrics = None
-                for kind, item in stream_analysis(provider, text, assets, tool_executor=tool_executor):
-                    if kind == "delta":
-                        yield _sse_frame("delta", {"delta": item})
-                    elif kind == "tool_call":
-                        yield _sse_frame("tool_call", item)
-                    elif kind == "stage":
-                        yield _sse_frame("stage", {"stage": item})
-                    elif kind == "done":
-                        final_result, final_metrics = item
-                if final_result is None or final_metrics is None:
-                    raise ValueError("流式响应未返回有效结果")
-                run.result_json = final_result.model_dump()
-                run.meta_json = final_metrics.to_dict()
-                run.status = "completed"
-                intake.status = "analyzed"
-            except (httpx.HTTPError, ValueError, TypeError, KeyError, IndexError, OSError) as exc:
-                run.status = "needs_review"
-                run.result_json = {}
-                run.meta_json = _failure_metrics(provider, exc, started, streamed=True)
-                if tool_executor.trace:
-                    run.meta_json["tool_calls"] = list(tool_executor.trace)
-                run.error = "模型调用或格式校验失败，请检查模型/视觉配置、缩短资料或手动填写分析。未生成任何任务。"
-                intake.status = "needs_review"
-            stream_db.add(run)
-            stream_db.flush()
-            audit(stream_db, user, "extract_project_facts", run, {
-                "status": run.status, "provider": settings.ai_provider, **run.meta_json,
-            })
-            stream_db.commit()
-            stream_db.refresh(run)
-            payload = s.AnalysisOut.model_validate(run).model_dump(mode="json")
-            yield _sse_frame("result", payload)
-            yield _sse_frame("done", {"status": run.status, "analysis_id": run.id})
+                yield _sse_frame("done", {"status": run.status, "analysis_id": run.id, "trace_id": stream_trace_id})
+        finally:
+            set_trace_id("")
 
     return StreamingResponse(
         event_stream(),
@@ -996,7 +1055,140 @@ def events(user: CurrentUser = Depends(require_staff), db: Session = Depends(get
     actors = {actor.id: actor.name for actor in db.scalars(select(m.User).where(m.User.id.in_(actor_ids))).all()} if actor_ids else {}
     return [{"id": e.id, "action": e.action, "entity_type": e.entity_type, "entity_id": e.entity_id,
              "actor_user_id": e.actor_user_id, "actor_name": actors.get(e.actor_user_id),
+             "trace_id": (e.detail_json or {}).get("trace_id"),
              "detail": e.detail_json, "created_at": e.created_at} for e in events]
+
+
+@app.get(PREFIX + "/observability/summary")
+def observability_summary(days: int = 30, user: CurrentUser = Depends(require_staff), db: Session = Depends(get_db)):
+    days = max(1, min(days, 365))
+    since = m.now() - timedelta(days=days)
+    runs = list(db.scalars(
+        select(m.AnalysisRun)
+        .where(m.AnalysisRun.organization_id == user.organization_id, m.AnalysisRun.created_at >= since)
+        .order_by(m.AnalysisRun.created_at.desc())
+        .limit(500)
+    ).all())
+    latencies: list[int] = []
+    errors: Counter[str] = Counter()
+    total_prompt = total_completion = total_reasoning = total_tokens = 0
+    total_cost = 0.0
+    repaired_runs = streamed_runs = tool_runs = 0
+    completed_runs = approved_runs = needs_review_runs = 0
+    recent_traces: list[dict] = []
+
+    for run in runs:
+        if run.status == "completed":
+            completed_runs += 1
+        elif run.status == "approved":
+            approved_runs += 1
+        elif run.status == "needs_review":
+            needs_review_runs += 1
+        meta = run.meta_json or {}
+        lat = int((meta.get("stage_timings_ms") or {}).get("total_ms") or meta.get("latency_ms") or 0)
+        if lat > 0:
+            latencies.append(lat)
+        total_prompt += int(meta.get("prompt_tokens") or 0)
+        total_completion += int(meta.get("completion_tokens") or 0)
+        total_reasoning += int(meta.get("reasoning_tokens") or 0)
+        total_tokens += int(meta.get("total_tokens") or 0)
+        total_cost += float(meta.get("estimated_cost") or 0.0)
+        if meta.get("repaired"):
+            repaired_runs += 1
+        if meta.get("streamed"):
+            streamed_runs += 1
+        tcs = meta.get("tool_calls") or []
+        if tcs:
+            tool_runs += 1
+        err_cat = meta.get("error_category") or (classify_error(meta.get("error_type")) if meta.get("error_type") else None)
+        if run.status == "needs_review":
+            errors[err_cat or "unknown_error"] += 1
+        if len(recent_traces) < 20:
+            recent_traces.append({
+                "trace_id": meta.get("trace_id") or "",
+                "analysis_id": run.id,
+                "intake_id": run.intake_id,
+                "status": run.status,
+                "provider": run.provider,
+                "model": meta.get("model") or run.provider,
+                "latency_ms": lat,
+                "stage_timings_ms": meta.get("stage_timings_ms") or {},
+                "total_tokens": int(meta.get("total_tokens") or 0),
+                "estimated_cost": round(float(meta.get("estimated_cost") or 0.0), 6),
+                "attempts": int(meta.get("attempts") or 1),
+                "repaired": bool(meta.get("repaired")),
+                "streamed": bool(meta.get("streamed")),
+                "tool_calls_count": len(tcs),
+                "error_category": err_cat,
+                "created_at": run.created_at,
+            })
+
+    sorted_lat = sorted(latencies)
+    p50 = round(statistics.median(sorted_lat)) if sorted_lat else 0
+    p95 = sorted_lat[min(len(sorted_lat) - 1, max(0, int((len(sorted_lat) * 95 + 99) // 100) - 1))] if sorted_lat else 0
+    avg_lat = round(statistics.mean(sorted_lat)) if sorted_lat else 0
+    total = len(runs)
+    ok_count = completed_runs + approved_runs
+    return {
+        "window_days": days,
+        "total_runs": total,
+        "completed_runs": completed_runs,
+        "approved_runs": approved_runs,
+        "needs_review_runs": needs_review_runs,
+        "completion_rate": round(ok_count / total, 4) if total else 0.0,
+        "repaired_runs": repaired_runs,
+        "streamed_runs": streamed_runs,
+        "tool_assisted_runs": tool_runs,
+        "total_prompt_tokens": total_prompt,
+        "total_completion_tokens": total_completion,
+        "total_reasoning_tokens": total_reasoning,
+        "total_tokens": total_tokens,
+        "total_estimated_cost": round(total_cost, 6),
+        "latency_ms": {"avg": avg_lat, "p50": p50, "p95": p95, "max": max(sorted_lat) if sorted_lat else 0},
+        "error_breakdown": dict(errors),
+        "recent_traces": recent_traces,
+    }
+
+
+@app.get(PREFIX + "/observability/traces/{trace_id}")
+def trace_detail(trace_id: str, user: CurrentUser = Depends(require_staff), db: Session = Depends(get_db)):
+    tid = trace_id.strip()
+    if not tid:
+        raise HTTPException(422, "trace_id 不能为空")
+    all_events = db.scalars(
+        select(m.AuditEvent)
+        .where(m.AuditEvent.organization_id == user.organization_id)
+        .order_by(m.AuditEvent.created_at.desc())
+        .limit(1000)
+    ).all()
+    matched_events = list(reversed([e for e in all_events if (e.detail_json or {}).get("trace_id") == tid]))
+    all_runs = db.scalars(
+        select(m.AnalysisRun)
+        .where(m.AnalysisRun.organization_id == user.organization_id)
+        .order_by(m.AnalysisRun.created_at.desc())
+        .limit(500)
+    ).all()
+    matched_runs = list(reversed([r for r in all_runs if (r.meta_json or {}).get("trace_id") == tid]))
+    if not matched_events and not matched_runs:
+        raise HTTPException(404, "未找到该 trace_id 的记录")
+    actor_ids = {e.actor_user_id for e in matched_events if e.actor_user_id}
+    actors = {a.id: a.name for a in db.scalars(select(m.User).where(m.User.id.in_(actor_ids))).all()} if actor_ids else {}
+    return {
+        "trace_id": tid,
+        "events": [
+            {
+                "id": e.id,
+                "action": e.action,
+                "entity_type": e.entity_type,
+                "entity_id": e.entity_id,
+                "actor_name": actors.get(e.actor_user_id),
+                "detail": e.detail_json,
+                "created_at": e.created_at,
+            }
+            for e in matched_events
+        ],
+        "analyses": [s.AnalysisOut.model_validate(r) for r in matched_runs],
+    }
 
 
 @app.delete(PREFIX + "/me/data", status_code=204)

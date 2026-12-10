@@ -13,6 +13,7 @@ from pydantic import BaseModel, ValidationError
 
 from ..config import settings
 from ..schemas import AnalysisResult, ChangeResult, CopyResult, TaskResult
+from ..tracing import classify_error, get_trace_id
 from .tools import ToolExecutor, _compact_schema, get_openai_tool_schemas
 
 T = TypeVar("T", bound=BaseModel)
@@ -25,6 +26,7 @@ _RETRYABLE_STATUS_CODES = {408, 429, 500, 502, 503, 504}
 class CallMetrics:
     provider: str
     model: str
+    trace_id: str = ""
     latency_ms: int = 0
     attempts: int = 1
     repaired: bool = False
@@ -36,7 +38,13 @@ class CallMetrics:
     streamed: bool = False
     tool_rounds: int = 0
     tool_calls: list[dict[str, Any]] = field(default_factory=list)
+    stage_timings_ms: dict[str, int] = field(default_factory=dict)
     error_type: str | None = None
+    error_category: str | None = None
+
+    def __post_init__(self) -> None:
+        if not self.trace_id:
+            self.trace_id = get_trace_id()
 
     def add_usage(self, usage: dict[str, Any] | None) -> None:
         if not isinstance(usage, dict):
@@ -71,8 +79,14 @@ class CallMetrics:
         self.tool_rounds += other.tool_rounds
         if other.tool_calls:
             self.tool_calls.extend(other.tool_calls)
+        for stage, ms in (other.stage_timings_ms or {}).items():
+            self.stage_timings_ms[stage] = self.stage_timings_ms.get(stage, 0) + int(ms)
+        if not self.trace_id and other.trace_id:
+            self.trace_id = other.trace_id
         if other.error_type:
             self.error_type = other.error_type
+        if other.error_category:
+            self.error_category = other.error_category
         return self
 
     def to_dict(self) -> dict[str, Any]:
@@ -405,6 +419,7 @@ class OpenAICompatibleProvider:
                     continue
                 metrics.latency_ms = round((time.perf_counter() - started) * 1000)
                 metrics.error_type = type(exc).__name__
+                metrics.error_category = classify_error(exc)
                 self.last_metrics = metrics
                 _log_llm_call(operation, metrics)
                 raise
@@ -510,6 +525,7 @@ class OpenAICompatibleProvider:
                     continue
                 metrics.latency_ms = round((time.perf_counter() - started) * 1000)
                 metrics.error_type = type(exc).__name__
+                metrics.error_category = classify_error(exc)
                 self.last_metrics = metrics
                 _log_llm_call(operation, metrics)
                 raise
@@ -659,10 +675,14 @@ def _snapshot_metrics(provider, *, streamed: bool = False) -> CallMetrics:
     if isinstance(existing, CallMetrics):
         data = existing.to_dict()
         data["tool_calls"] = list(data.get("tool_calls") or [])
+        data["stage_timings_ms"] = dict(data.get("stage_timings_ms") or {})
+        if not data.get("trace_id"):
+            data["trace_id"] = get_trace_id()
         return CallMetrics(**data)
     return CallMetrics(
         provider=settings.ai_provider,
         model="mock-rules" if settings.ai_provider == "mock" else settings.ai_model,
+        trace_id=get_trace_id(),
         streamed=streamed,
     )
 
@@ -676,14 +696,20 @@ def validate_with_repair_with_metrics(
     provider, raw: Any, schema: type[T], base_metrics: CallMetrics | None = None
 ) -> tuple[T, CallMetrics]:
     metrics = base_metrics or _snapshot_metrics(provider)
+    val_started = time.perf_counter()
     try:
-        return _parse_schema(raw, schema), metrics
+        parsed = _parse_schema(raw, schema)
+        metrics.stage_timings_ms["validate_ms"] = round((time.perf_counter() - val_started) * 1000)
+        return parsed, metrics
     except (ValidationError, ValueError, TypeError) as error:
+        metrics.stage_timings_ms["validate_ms"] = round((time.perf_counter() - val_started) * 1000)
+        repair_started = time.perf_counter()
         repaired_raw = provider.repair(raw, str(error), schema.model_json_schema())
         repair_metrics = getattr(provider, "last_metrics", None)
         if isinstance(repair_metrics, CallMetrics):
             metrics.merge(repair_metrics)
         metrics.repaired = True
+        metrics.stage_timings_ms["repair_ms"] = round((time.perf_counter() - repair_started) * 1000)
         return _parse_schema(repaired_raw, schema), metrics
 
 
@@ -708,17 +734,29 @@ def _call_provider_analyze(provider, text: str, images: list[dict], tool_executo
 def parse_analysis_with_metrics(
     provider, text: str, assets: list, tool_executor: ToolExecutor | None = None
 ) -> tuple[AnalysisResult, CallMetrics]:
+    total_started = time.perf_counter()
+    prep_started = time.perf_counter()
     images = _collect_images(assets)
-    started = time.perf_counter()
+    prepare_ms = round((time.perf_counter() - prep_started) * 1000)
+    llm_started = time.perf_counter()
     raw = _call_provider_analyze(provider, text, images, tool_executor)
+    llm_elapsed = round((time.perf_counter() - llm_started) * 1000)
     metrics = _snapshot_metrics(provider)
     if metrics.latency_ms == 0:
-        metrics.latency_ms = round((time.perf_counter() - started) * 1000)
+        metrics.latency_ms = llm_elapsed
     if tool_executor and not metrics.tool_calls:
         metrics.tool_calls = list(tool_executor.trace)
+    tool_ms = sum(int(tc.get("latency_ms") or 0) for tc in metrics.tool_calls)
+    metrics.stage_timings_ms["prepare_ms"] = prepare_ms
+    metrics.stage_timings_ms["tool_ms"] = tool_ms
+    metrics.stage_timings_ms["llm_ms"] = max(0, llm_elapsed - tool_ms)
     result, metrics = validate_with_repair_with_metrics(provider, raw, AnalysisResult, metrics)
     merged = _merge_tool_proposals(result, tool_executor)
-    return calibrate_confidence(merged, text, image_count=len(images)), metrics
+    calibrated = calibrate_confidence(merged, text, image_count=len(images))
+    metrics.stage_timings_ms["total_ms"] = round((time.perf_counter() - total_started) * 1000)
+    if not metrics.trace_id:
+        metrics.trace_id = get_trace_id()
+    return calibrated, metrics
 
 
 def parse_analysis(provider, text: str, assets: list, tool_executor: ToolExecutor | None = None) -> AnalysisResult:
@@ -729,8 +767,11 @@ def parse_analysis(provider, text: str, assets: list, tool_executor: ToolExecuto
 def stream_analysis(
     provider, text: str, assets: list, tool_executor: ToolExecutor | None = None
 ) -> Iterator[tuple[str, Any]]:
+    total_started = time.perf_counter()
+    prep_started = time.perf_counter()
     images = _collect_images(assets)
-    started = time.perf_counter()
+    prepare_ms = round((time.perf_counter() - prep_started) * 1000)
+    llm_started = time.perf_counter()
     chunks: list[str] = []
     if hasattr(provider, "analyze_stream"):
         stream_iter = (
@@ -754,23 +795,36 @@ def stream_analysis(
     else:
         raw = _call_provider_analyze(provider, text, images, tool_executor)
         metrics = _snapshot_metrics(provider, streamed=False)
+    llm_elapsed = round((time.perf_counter() - llm_started) * 1000)
     if metrics.latency_ms == 0:
-        metrics.latency_ms = round((time.perf_counter() - started) * 1000)
+        metrics.latency_ms = llm_elapsed
     if tool_executor and not metrics.tool_calls:
         metrics.tool_calls = list(tool_executor.trace)
+    tool_ms = sum(int(tc.get("latency_ms") or 0) for tc in metrics.tool_calls)
+    metrics.stage_timings_ms["prepare_ms"] = prepare_ms
+    metrics.stage_timings_ms["tool_ms"] = tool_ms
+    metrics.stage_timings_ms["llm_ms"] = max(0, llm_elapsed - tool_ms)
     yield ("stage", "validating")
+    val_started = time.perf_counter()
     try:
         parsed = _parse_schema(raw, AnalysisResult)
+        metrics.stage_timings_ms["validate_ms"] = round((time.perf_counter() - val_started) * 1000)
     except (ValidationError, ValueError, TypeError) as error:
+        metrics.stage_timings_ms["validate_ms"] = round((time.perf_counter() - val_started) * 1000)
         yield ("stage", "repairing")
+        repair_started = time.perf_counter()
         repaired_raw = provider.repair(raw, str(error), AnalysisResult.model_json_schema())
         repair_metrics = getattr(provider, "last_metrics", None)
         if isinstance(repair_metrics, CallMetrics):
             metrics.merge(repair_metrics)
         metrics.repaired = True
+        metrics.stage_timings_ms["repair_ms"] = round((time.perf_counter() - repair_started) * 1000)
         parsed = _parse_schema(repaired_raw, AnalysisResult)
     merged = _merge_tool_proposals(parsed, tool_executor)
     calibrated = calibrate_confidence(merged, text, image_count=len(images))
+    metrics.stage_timings_ms["total_ms"] = round((time.perf_counter() - total_started) * 1000)
+    if not metrics.trace_id:
+        metrics.trace_id = get_trace_id()
     yield ("done", (calibrated, metrics))
 
 
