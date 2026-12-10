@@ -1,11 +1,13 @@
+from collections import deque
 from contextlib import asynccontextmanager
 from pathlib import Path
+from uuid import uuid4
 import hashlib
 import json
 import time
 
 import httpx
-from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from sqlalchemy import delete, func, select, update
@@ -31,9 +33,9 @@ async def lifespan(app):
     if settings.app_env != "development":
         if settings.secret_key in {"local-development-key", "change-me-in-production"} or len(settings.secret_key) < 32:
             raise RuntimeError("请配置至少 32 个字符的独立 SECRET_KEY 后运行非开发环境")
-        if settings.ai_provider == "mock":
+        if settings.ai_provider == "mock" and not settings.demo_mode:
             raise RuntimeError("非开发环境禁止使用 Mock AI；请配置 openai 或 ollama")
-        if not settings.wechat_app_id or not settings.wechat_app_secret:
+        if not settings.demo_mode and (not settings.wechat_app_id or not settings.wechat_app_secret):
             raise RuntimeError("非开发环境必须配置 WECHAT_APP_ID 和 WECHAT_APP_SECRET")
     Base.metadata.create_all(engine)
     ensure_compat_schema()
@@ -50,6 +52,44 @@ app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins.split(","
                    allow_methods=["GET", "POST", "PATCH", "DELETE"],
                    allow_headers=["Authorization", "Content-Type"])
 PREFIX = "/api/v1"
+_demo_rate_buckets: dict[str, deque[float]] = {}
+
+
+def _client_ip(request: Request) -> str:
+    forwarded = request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+    if forwarded:
+        return forwarded
+    return request.client.host if request.client else "unknown"
+
+
+def _check_demo_rate_limit(request: Request, scope: str) -> None:
+    if not settings.demo_mode or settings.demo_rate_limit_per_minute <= 0:
+        return
+    key = f"{scope}:{_client_ip(request)}"
+    now_ts = time.monotonic()
+    bucket = _demo_rate_buckets.setdefault(key, deque())
+    while bucket and now_ts - bucket[0] > 60.0:
+        bucket.popleft()
+    if len(bucket) >= settings.demo_rate_limit_per_minute:
+        raise HTTPException(429, "演示环境请求过于频繁，请 1 分钟后再试")
+    bucket.append(now_ts)
+
+
+def _check_demo_analysis_quota(db: Session, user: CurrentUser) -> None:
+    if not (settings.demo_mode or user.organization_id.startswith("demo-")):
+        return
+    if settings.demo_max_analyses_per_day <= 0:
+        return
+    day_start = m.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    used = db.scalar(select(func.count(m.AnalysisRun.id)).where(
+        m.AnalysisRun.organization_id.like("demo-%"),
+        m.AnalysisRun.created_at >= day_start,
+    )) or 0
+    if used >= settings.demo_max_analyses_per_day:
+        raise HTTPException(
+            429,
+            f"今日公开演示 AI 分析额度（{settings.demo_max_analyses_per_day} 次）已用完，请明日再试或使用本地 Docker 体验",
+        )
 
 
 @app.get("/healthz")
@@ -59,7 +99,9 @@ def health():
         "provider": settings.ai_provider,
         "model": "mock-rules" if settings.ai_provider == "mock" else settings.ai_model,
         "mock_login": settings.app_env == "development",
-        "staff_auth": "mock" if settings.app_env == "development" else "password",
+        "demo_mode": settings.demo_mode,
+        "demo_daily_limit": settings.demo_max_analyses_per_day if settings.demo_mode else None,
+        "staff_auth": "mock" if settings.app_env == "development" else ("demo" if settings.demo_mode else "password"),
     }
 
 
@@ -73,6 +115,42 @@ def login(body: s.MockLoginRequest, db: Session = Depends(get_db)):
     audit(db, CurrentUser(user.id, user.organization_id, user.name, user.role), "mock_login", user)
     db.commit()
     return {"access_token": create_token(user), "user": user}
+
+
+@app.post(PREFIX + "/auth/demo-login", response_model=s.DemoLoginResponse)
+def demo_login(body: s.DemoLoginRequest, request: Request, db: Session = Depends(get_db)):
+    if not settings.demo_mode:
+        raise HTTPException(403, "公开演示模式未开启")
+    _check_demo_rate_limit(request, "demo_login")
+    if body.sandbox_id:
+        sandbox_id = body.sandbox_id.strip()
+        if not sandbox_id.startswith("demo-"):
+            raise HTTPException(403, "只能加入公开演示沙箱")
+        org = db.get(m.Organization, sandbox_id)
+        if org is None:
+            raise HTTPException(404, "演示沙箱不存在或已重置")
+    else:
+        sandbox_id = f"demo-{uuid4().hex[:10]}"
+        org = m.Organization(id=sandbox_id, name=f"公开演示沙箱 {sandbox_id[-4:]}")
+        db.add(org)
+        db.flush()
+    user = db.scalar(select(m.User).where(
+        m.User.organization_id == sandbox_id,
+        m.User.role == body.role,
+        m.User.is_active.is_(True),
+    ).order_by(m.User.created_at))
+    if user is None:
+        user = m.User(organization_id=sandbox_id, name=body.name, role=body.role)
+        db.add(user)
+        db.flush()
+    else:
+        user.name = body.name
+    audit(db, CurrentUser(user.id, user.organization_id, user.name, user.role), "demo_login", user, {
+        "sandbox_id": sandbox_id,
+        "role": body.role,
+    })
+    db.commit()
+    return {"access_token": create_token(user), "user": user, "sandbox_id": sandbox_id}
 
 
 def bootstrap_staff(db: Session) -> None:
@@ -401,15 +479,30 @@ def run_analysis(intake, user, db, provider):
 
 
 @app.post(PREFIX + "/intakes/{intake_id}/analyze", response_model=s.AnalysisOut)
-def analyze_intake(intake_id: str, user: CurrentUser = Depends(get_current_user),
+def analyze_intake(intake_id: str, request: Request, user: CurrentUser = Depends(get_current_user),
                    db: Session = Depends(get_db), provider=Depends(get_provider)):
-    return run_analysis(owned(db, m.Intake, intake_id, user), user, db, provider)
+    intake = owned(db, m.Intake, intake_id, user)
+    cached = db.scalar(select(m.AnalysisRun).where(
+        m.AnalysisRun.intake_id == intake.id,
+        m.AnalysisRun.status.in_(["completed", "approved"]),
+    ))
+    if not cached:
+        _check_demo_rate_limit(request, "analyze")
+        _check_demo_analysis_quota(db, user)
+    return run_analysis(intake, user, db, provider)
 
 
 @app.post(PREFIX + "/intakes/{intake_id}/analyze/stream")
-def analyze_intake_stream(intake_id: str, user: CurrentUser = Depends(get_current_user),
+def analyze_intake_stream(intake_id: str, request: Request, user: CurrentUser = Depends(get_current_user),
                           db: Session = Depends(get_db), provider=Depends(get_provider)):
-    owned(db, m.Intake, intake_id, user)
+    intake = owned(db, m.Intake, intake_id, user)
+    cached = db.scalar(select(m.AnalysisRun).where(
+        m.AnalysisRun.intake_id == intake.id,
+        m.AnalysisRun.status.in_(["completed", "approved"]),
+    ))
+    if not cached:
+        _check_demo_rate_limit(request, "analyze")
+        _check_demo_analysis_quota(db, user)
 
     def event_stream():
         with SessionLocal() as stream_db:
@@ -599,12 +692,19 @@ def update_project(project_id: str, body: s.ProjectCreate, user: CurrentUser = D
 
 
 @app.post(PREFIX + "/projects/{project_id}/analyze", response_model=s.AnalysisOut)
-def analyze_project(project_id: str, body: s.IntakeCreate, user: CurrentUser = Depends(get_current_user),
+def analyze_project(project_id: str, body: s.IntakeCreate, request: Request, user: CurrentUser = Depends(get_current_user),
                     db: Session = Depends(get_db), provider=Depends(get_provider)):
     owned(db, m.Project, project_id, user)
     if body.lead_id or (body.project_id and body.project_id != project_id):
         raise HTTPException(422, "资料目标与项目不一致")
     intake = create_intake(body.model_copy(update={"project_id": project_id}), user, db)
+    cached = db.scalar(select(m.AnalysisRun).where(
+        m.AnalysisRun.intake_id == intake.id,
+        m.AnalysisRun.status.in_(["completed", "approved"]),
+    ))
+    if not cached:
+        _check_demo_rate_limit(request, "analyze")
+        _check_demo_analysis_quota(db, user)
     return run_analysis(intake, user, db, provider)
 
 

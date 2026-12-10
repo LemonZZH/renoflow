@@ -11,5 +11,7 @@ renoflow.example.com {
         Referrer-Policy "strict-origin-when-cross-origin"
     }
 
-    reverse_proxy 127.0.0.1:4188
+    reverse_proxy 127.0.0.1:4188 {
+        flush_interval -1
+    }
 }

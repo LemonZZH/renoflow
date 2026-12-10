@@ -5,16 +5,20 @@ import {
 } from '@ant-design/icons';
 import { LoginForm, ProFormText } from '@ant-design/pro-components';
 import { history, useModel, useSearchParams } from '@umijs/max';
-import { App, Segmented, Tag } from 'antd';
+import { App, Button, Segmented, Tag } from 'antd';
 import { useEffect, useState } from 'react';
-import { health, post, type Health, type Session } from '@/services/api';
+import { type DemoSession, health, post, type Health, type Session } from '@/services/api';
 import { type Mode, safeRedirect, verify } from '@/services/session';
+const DEMO_SANDBOX_KEY = 'renoflow_demo_sandbox';
 export default function Login() {
   const [query] = useSearchParams();
   const [mode, setMode] = useState<Mode>(
     query.get('mode') === 'customer' ? 'customer' : 'admin',
   );
   const [healthState, setHealthState] = useState<Health | undefined>();
+  const [sandboxId, setSandboxId] = useState<string>(
+    () => localStorage.getItem(DEMO_SANDBOX_KEY) || '',
+  );
   const { setInitialState } = useModel('@@initialState');
   const { message } = App.useApp();
   useEffect(() => {
@@ -22,6 +26,7 @@ export default function Login() {
       .then(setHealthState)
       .catch(() => setHealthState(undefined));
   }, []);
+  const demoMode = Boolean(healthState?.demo_mode && !healthState?.mock_login);
   const passwordMode = mode === 'admin' && healthState?.staff_auth === 'password';
   return (
     <div className="login-page">
@@ -74,7 +79,7 @@ export default function Login() {
           initialValues={{
             ...(passwordMode ? { login: 'admin' } : { name: mode === 'admin' ? '工作室管理员' : '演示客户' }),
           }}
-          key={`${mode}-${passwordMode ? 'password' : 'mock'}`}
+          key={`${mode}-${passwordMode ? 'password' : demoMode ? 'demo' : 'mock'}`}
           submitter={{
             searchConfig: {
               submitText: passwordMode
@@ -90,21 +95,38 @@ export default function Login() {
           }}
           onFinish={async (values) => {
             try {
-              const session = passwordMode
-                ? await post<Session>('/auth/password-login', '', {
-                    login: values.login,
-                    password: values.password,
-                  })
-                : await post<Session>('/auth/mock-login', '', {
-                    name: values.name,
-                    role: mode === 'admin' ? 'company_admin' : 'customer',
-                  });
+              let session: Session;
+              if (passwordMode) {
+                session = await post<Session>('/auth/password-login', '', {
+                  login: values.login,
+                  password: values.password,
+                });
+              } else if (demoMode) {
+                const payload: Record<string, string> = {
+                  name: values.name,
+                  role: mode === 'admin' ? 'company_admin' : 'customer',
+                };
+                if (sandboxId) payload.sandbox_id = sandboxId;
+                const demo = await post<DemoSession>('/auth/demo-login', '', payload);
+                localStorage.setItem(DEMO_SANDBOX_KEY, demo.sandbox_id);
+                setSandboxId(demo.sandbox_id);
+                session = demo;
+              } else {
+                session = await post<Session>('/auth/mock-login', '', {
+                  name: values.name,
+                  role: mode === 'admin' ? 'company_admin' : 'customer',
+                });
+              }
               localStorage.setItem('renoflow_' + mode, JSON.stringify(session));
               const verified = await verify(mode);
               await setInitialState(verified);
               history.replace(safeRedirect(query.get('redirect'), mode));
               return true;
             } catch (e) {
+              if (demoMode && sandboxId) {
+                localStorage.removeItem(DEMO_SANDBOX_KEY);
+                setSandboxId('');
+              }
               message.error((e as Error).message);
               return false;
             }
@@ -141,9 +163,34 @@ export default function Login() {
             <span>
               {passwordMode
                 ? '员工账号由服务端验证，客户微信登录在小程序中完成。'
-                : '开发演示身份，无需 AppID；生产模式会切换为员工账号登录。'}
+                : demoMode
+                  ? `公开演示沙箱（独立隔离空间${sandboxId ? ' · ' + sandboxId : ''}），受每日 AI 额度（${healthState?.demo_daily_limit ?? 30} 次）与频控保护。`
+                  : '开发演示身份，无需 AppID；生产模式会切换为员工账号登录。'}
               <br />
-              {passwordMode ? '请勿使用客户微信身份登录企业工作台。' : '请选择虚构资料体验完整流程。'}
+              {passwordMode
+                ? '请勿使用客户微信身份登录企业工作台。'
+                : demoMode
+                  ? '同浏览器切换企业与客户角色共享当前沙箱；请勿填写真实个人信息。'
+                  : '请选择虚构资料体验完整流程。'}
+              {demoMode && sandboxId && (
+                <>
+                  {' '}
+                  <Button
+                    type="link"
+                    size="small"
+                    style={{ padding: 0, height: 'auto' }}
+                    onClick={() => {
+                      localStorage.removeItem(DEMO_SANDBOX_KEY);
+                      localStorage.removeItem('renoflow_admin');
+                      localStorage.removeItem('renoflow_customer');
+                      setSandboxId('');
+                      message.info('已重置演示沙箱，下次进入将创建全新隔离空间。');
+                    }}
+                  >
+                    重置独立沙箱
+                  </Button>
+                </>
+              )}
             </span>
           </div>
         </LoginForm>

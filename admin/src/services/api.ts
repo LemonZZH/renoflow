@@ -13,12 +13,15 @@ export type Staff = User & {
   updated_at?: string | null;
 };
 export type Session = { access_token: string; user: User };
+export type DemoSession = Session & { sandbox_id: string };
 export type Health = {
   status: string;
   provider: string;
   model?: string;
   mock_login: boolean;
-  staff_auth: 'mock' | 'password';
+  demo_mode?: boolean;
+  demo_daily_limit?: number | null;
+  staff_auth: 'mock' | 'demo' | 'password';
 };
 export type Lead = {
   id: string;

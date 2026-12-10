@@ -5,6 +5,7 @@
 | 方法与路径 | 用途与权限 |
 | --- | --- |
 | POST `/auth/mock-login` | 仅 development；新建 company_admin / staff / customer 演示身份 |
+| POST `/auth/demo-login` | 仅 `DEMO_MODE=true`；为访客创建或加入独立隔离沙箱 `demo-*`（支持 company_admin / customer 切换），受频控保护 |
 | POST `/auth/password-login` | 员工正式登录；只允许 company_admin / staff，服务端验证密码哈希并返回 RenoFlow JWT |
 | POST `/auth/wechat-login` | 接收小程序 `wx.login` 的临时 `code`，服务端调用微信 `jscode2session`，映射/创建客户并返回 RenoFlow JWT；未配置 AppID/AppSecret 时返回 503 |
 | GET `/auth/me` | 当前身份 |

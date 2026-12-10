@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     wechat_timeout_seconds: float = 8.0
     bootstrap_admin_login: str = ""
     bootstrap_admin_password: str = ""
+    demo_mode: bool = False
+    demo_max_analyses_per_day: int = 30
+    demo_rate_limit_per_minute: int = 10
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", case_sensitive=False)
 

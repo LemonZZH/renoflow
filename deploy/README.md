@@ -95,3 +95,22 @@ docker compose --env-file deploy/.env.production \
 - 真实 HTTPS 证书签发、DNS、合法域名和微信隐私弹窗验收。
 - 真实模型请求、图片识别和费用/保留策略确认。
 - 员工账号轮换、限流、监控、异地备份和删除请求的运营流程。
+
+## 6. 公开面试演示模式（DEMO_MODE）
+
+如果想在公网服务器部署一个供面试官直接体验真实 AI 链路的在线 Demo（无需准备微信小程序 AppID/AppSecret），可使用 `deploy/docker-compose.demo.yml`：
+
+```bash
+cp deploy/.env.demo.example deploy/.env.demo
+# 填写 RENOFLOW_DOMAIN、32 位以上随机 SECRET_KEY 及云端 OpenAI 兼容模型密钥（如 DeepSeek / 阿里云百炼 / 智谱）
+docker compose --env-file deploy/.env.demo \
+  -f docker-compose.yml -f deploy/docker-compose.demo.yml \
+  up --build -d --wait
+```
+
+### 安全边界与演示隔离
+
+- **独立沙箱组织**：每次首次点击「进入客户演示」或「进入企业演示」通过 `POST /api/v1/auth/demo-login` 创建独立组织 `demo-<10位随机ID>`；不同访客之间数据完全隔离（跨组织访问返回 404），且禁止加入 `default` 正式组织（返回 403）。
+- **双角色同沙箱联动**：同一浏览器保存 `sandbox_id`，在「客户体验」与「公司工作台」之间切换可复用同一沙箱，3 分钟跑通「客户提交需求 → SSE 流式 AI 整理 → 人工修改审批 → 转项目 → 客户确认变更 → 营销草稿与撤权」。页面支持「重置独立沙箱」。
+- **预算与滥用保护**：默认开启单 IP 频控（`DEMO_RATE_LIMIT_PER_MINUTE=10`）与每日公开演示 AI 分析上限（`DEMO_MAX_ANALYSES_PER_DAY=30`，已缓存的结果复用不计入额度）；超限返回 429。
+- **SSE 透传**：`admin/nginx.conf` 已关闭 `proxy_buffering`，`deploy/Caddyfile.example` 已配置 `flush_interval -1`，确保公网 HTTPS 下流式分析实时输出。

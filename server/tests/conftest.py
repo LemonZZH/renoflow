@@ -9,12 +9,14 @@ os.environ.update(DATABASE_URL=f"sqlite:///{_temp.name}/test.db", UPLOAD_DIR=f"{
 import pytest
 from fastapi.testclient import TestClient
 from app.db import Base, engine
-from app.main import app
+from app.main import app, _demo_rate_buckets
 
 
 @pytest.fixture
 def client():
     Base.metadata.drop_all(engine)
+    _demo_rate_buckets.clear()
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
+    _demo_rate_buckets.clear()

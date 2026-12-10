@@ -16,8 +16,10 @@ import {
   useModel,
 } from '@umijs/max';
 import { Avatar, Button, Dropdown, Space, Tag } from 'antd';
+import { useEffect, useState } from 'react';
 import settings from '../config/defaultSettings';
 import { ProjectShortcut } from './components/common';
+import { health, type Health } from './services/api';
 import {
   changeMode,
   type InitialState,
@@ -100,9 +102,20 @@ function SiderProjects() {
 function HeaderActions() {
   const { initialState } = useModel('@@initialState');
   const { refresh } = useModel('workspace');
+  const [healthState, setHealthState] = useState<Health | undefined>();
+  useEffect(() => {
+    health().then(setHealthState).catch(() => setHealthState(undefined));
+  }, []);
+  const envLabel = healthState?.demo_mode
+    ? '公开演示沙箱'
+    : healthState?.mock_login === false
+      ? '生产工作台'
+      : '本地演示';
   return (
     <Space size={12}>
-      <Tag variant="filled">本地演示</Tag>
+      <Tag variant="filled" color={healthState?.demo_mode ? 'orange' : undefined}>
+        {envLabel}
+      </Tag>
       <Button
         aria-label="刷新数据"
         type="text"

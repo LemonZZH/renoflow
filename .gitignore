@@ -22,9 +22,11 @@ miniprogram/project.private.config.json
 .env.*
 !.env.example
 !.env.production.example
+!.env.demo.example
 data/
 uploads/
 backups/
 deploy/.env.production
+deploy/.env.demo
 *.db
 *.sqlite*

@@ -738,3 +738,58 @@ def test_analyze_stream_sse_mock_cached_and_openai_wire(client, monkeypatch):
     assert res2["result_json"]["confidence"] <= 0.3
     assert res2["meta_json"]["streamed"] is True
     assert res2["meta_json"]["total_tokens"] == 300
+
+
+def test_public_demo_mode_sandbox_isolation_and_quotas(client, monkeypatch):
+    # Disabled by default
+    assert client.post(P + "/auth/demo-login", json={"name": "面试官", "role": "customer"}).status_code == 403
+
+    monkeypatch.setattr(settings, "app_env", "production")
+    monkeypatch.setattr(settings, "demo_mode", True)
+    monkeypatch.setattr(settings, "demo_max_analyses_per_day", 1)
+    monkeypatch.setattr(settings, "demo_rate_limit_per_minute", 20)
+
+    health_resp = client.get("/healthz").json()
+    assert health_resp["demo_mode"] is True
+    assert health_resp["staff_auth"] == "demo"
+    assert health_resp["demo_daily_limit"] == 1
+    assert client.post(P + "/auth/mock-login", json={}).status_code == 403
+
+    # Visitor A creates sandbox as customer and joins same sandbox as company_admin
+    vis_a_cust = client.post(P + "/auth/demo-login", json={"name": "面试官A", "role": "customer"})
+    assert vis_a_cust.status_code == 200, vis_a_cust.text
+    sandbox_a = vis_a_cust.json()["sandbox_id"]
+    assert sandbox_a.startswith("demo-")
+    headers_a_cust = {"Authorization": "Bearer " + vis_a_cust.json()["access_token"]}
+
+    # Rejects joining non-demo org
+    assert client.post(P + "/auth/demo-login", json={"name": "越权", "role": "company_admin", "sandbox_id": "default"}).status_code == 403
+
+    vis_a_admin = client.post(P + "/auth/demo-login", json={"name": "面试官A", "role": "company_admin", "sandbox_id": sandbox_a})
+    assert vis_a_admin.status_code == 200
+    headers_a_admin = {"Authorization": "Bearer " + vis_a_admin.json()["access_token"]}
+
+    # Visitor B gets separate isolated sandbox
+    vis_b_admin = client.post(P + "/auth/demo-login", json={"name": "面试官B", "role": "company_admin"})
+    assert vis_b_admin.status_code == 200
+    assert vis_b_admin.json()["sandbox_id"] != sandbox_a
+    headers_b_admin = {"Authorization": "Bearer " + vis_b_admin.json()["access_token"]}
+
+    intake_a = submit(client, headers_a_cust)
+    assert len(client.get(P + "/leads", headers=headers_a_admin).json()) == 1
+    assert client.get(P + "/leads", headers=headers_b_admin).json() == []
+    assert client.get(f'{P}/leads/{intake_a["lead_id"]}', headers=headers_b_admin).status_code == 404
+
+    # First analysis consumes daily quota=1; cached replay still allowed; second new intake hits 429
+    first_run = client.post(f'{P}/intakes/{intake_a["id"]}/analyze', headers=headers_a_cust)
+    assert first_run.status_code == 200 and first_run.json()["status"] == "completed"
+    cached_run = client.post(f'{P}/intakes/{intake_a["id"]}/analyze', headers=headers_a_cust)
+    assert cached_run.status_code == 200 and cached_run.json()["id"] == first_run.json()["id"]
+
+    intake_a2 = submit(client, headers_a_cust)
+    assert client.post(f'{P}/intakes/{intake_a2["id"]}/analyze', headers=headers_a_cust).status_code == 429
+    assert client.post(f'{P}/intakes/{intake_a2["id"]}/analyze/stream', headers=headers_a_cust).status_code == 429
+
+    # Rate limit check on demo-login
+    monkeypatch.setattr(settings, "demo_rate_limit_per_minute", 1)
+    assert client.post(P + "/auth/demo-login", json={"name": "限流测试", "role": "customer"}).status_code == 429

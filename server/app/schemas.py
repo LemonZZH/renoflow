@@ -16,6 +16,12 @@ class MockLoginRequest(Input):
     role: Literal["company_admin", "staff", "customer"] = "company_admin"
 
 
+class DemoLoginRequest(Input):
+    name: str = Field(default="面试官体验", min_length=1, max_length=120)
+    role: Literal["company_admin", "customer"] = "company_admin"
+    sandbox_id: str | None = Field(default=None, min_length=6, max_length=64)
+
+
 class WechatLoginRequest(Input):
     code: str = Field(min_length=1, max_length=512)
 
@@ -61,6 +67,10 @@ class LoginResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: UserOut
+
+
+class DemoLoginResponse(LoginResponse):
+    sandbox_id: str
 
 
 class IntakeCreate(Input):

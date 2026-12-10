@@ -1,0 +1,15 @@
+services:
+  api:
+    environment:
+      APP_ENV: production
+      DEMO_MODE: "true"
+      DEMO_MAX_ANALYSES_PER_DAY: ${DEMO_MAX_ANALYSES_PER_DAY:-30}
+      DEMO_RATE_LIMIT_PER_MINUTE: ${DEMO_RATE_LIMIT_PER_MINUTE:-10}
+      CORS_ORIGINS: https://${RENOFLOW_DOMAIN:?set RenoFlow domain in deploy/.env.demo}
+      AI_PROVIDER: ${AI_PROVIDER:-openai}
+      SECRET_KEY: ${SECRET_KEY:?set a random SECRET_KEY (>=32 chars) in deploy/.env.demo}
+      WECHAT_APP_ID: ${WECHAT_APP_ID:-}
+      WECHAT_APP_SECRET: ${WECHAT_APP_SECRET:-}
+    volumes:
+      - renoflow_data:/app/data
+      - ./backups:/app/backups
