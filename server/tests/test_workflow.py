@@ -573,3 +573,168 @@ def test_mock_provider_and_vision_confidence_calibration():
     assert calibrate_confidence(vision_result, "", image_count=1).confidence == 0.9
     empty_vision = vision_result.model_copy(update={"lead_profile": {}, "requirements": []})
     assert calibrate_confidence(empty_vision, "", image_count=1).confidence <= 0.3
+
+
+def _parse_sse(body: str) -> list[tuple[str, dict]]:
+    events = []
+    for block in body.strip().split("\n\n"):
+        if not block.strip():
+            continue
+        event_name = "message"
+        data_lines = []
+        for line in block.splitlines():
+            if line.startswith("event:"):
+                event_name = line[6:].strip()
+            elif line.startswith("data:"):
+                data_lines.append(line[5:].strip())
+        if data_lines:
+            events.append((event_name, json.loads("\n".join(data_lines))))
+    return events
+
+
+def test_openai_retry_backoff_usage_cost_and_non_retryable(client, monkeypatch):
+    import httpx
+
+    sleeps = []
+    calls = {"n": 0}
+    sample_payload = extract_project_facts("92平米三居室，现代简约风格，预算18万元。厨房增加收纳柜。")
+
+    def flaky_post(url, **kwargs):
+        calls["n"] += 1
+        req = httpx.Request("POST", url)
+        if calls["n"] == 1:
+            return httpx.Response(429, request=req, headers={"Retry-After": "0.25"}, json={"error": "rate_limit"})
+        if calls["n"] == 2:
+            raise httpx.ReadTimeout("transient timeout")
+        return httpx.Response(
+            200,
+            request=req,
+            json={
+                "choices": [{"finish_reason": "stop", "message": {"content": json.dumps(sample_payload, ensure_ascii=False)}}],
+                "usage": {
+                    "prompt_tokens": 1000,
+                    "completion_tokens": 500,
+                    "total_tokens": 1500,
+                    "completion_tokens_details": {"reasoning_tokens": 120},
+                },
+            },
+        )
+
+    monkeypatch.setattr("app.services.agent.httpx.post", flaky_post)
+    monkeypatch.setattr("app.services.agent.time.sleep", lambda s: sleeps.append(s))
+    monkeypatch.setattr(settings, "ai_provider", "openai")
+    monkeypatch.setattr(settings, "ai_model", "test-cloud-model")
+    monkeypatch.setattr(settings, "ai_max_retries", 2)
+    monkeypatch.setattr(settings, "ai_retry_backoff_seconds", 0.5)
+    monkeypatch.setattr(settings, "ai_input_cost_per_1m", 2.0)
+    monkeypatch.setattr(settings, "ai_output_cost_per_1m", 8.0)
+
+    c, staff = login(client), login(client, "company_admin", "管理员")
+    intake = submit(client, c)
+    run = client.post(f'{P}/intakes/{intake["id"]}/analyze', headers=c).json()
+    assert run["status"] == "completed"
+    assert calls["n"] == 3
+    assert sleeps == [0.25, 1.0]
+    meta = run["meta_json"]
+    assert meta["model"] == "test-cloud-model"
+    assert meta["attempts"] == 3
+    assert meta["prompt_tokens"] == 1000
+    assert meta["completion_tokens"] == 500
+    assert meta["reasoning_tokens"] == 120
+    assert meta["total_tokens"] == 1500
+    assert meta["estimated_cost"] == 0.006
+    assert meta["repaired"] is False
+
+    audits = client.get(P + "/audit-events", headers=staff).json()
+    extract_event = next(e for e in audits if e["action"] == "extract_project_facts")
+    assert extract_event["detail"]["total_tokens"] == 1500
+    assert extract_event["detail"]["attempts"] == 3
+
+    # Non-retryable 401 fails on first attempt without sleeping
+    auth_calls = {"n": 0}
+    sleeps.clear()
+
+    def unauth_post(url, **kwargs):
+        auth_calls["n"] += 1
+        return httpx.Response(401, request=httpx.Request("POST", url), json={"error": "bad_key"})
+
+    monkeypatch.setattr("app.services.agent.httpx.post", unauth_post)
+    intake2 = submit(client, c)
+    run2 = client.post(f'{P}/intakes/{intake2["id"]}/analyze', headers=c).json()
+    assert run2["status"] == "needs_review"
+    assert auth_calls["n"] == 1
+    assert sleeps == []
+    assert run2["meta_json"]["error_type"] == "HTTPStatusError"
+
+
+def test_analyze_stream_sse_mock_cached_and_openai_wire(client, monkeypatch):
+    import httpx
+    from contextlib import contextmanager
+
+    c = login(client)
+    stranger = login(client, name="陌生客户")
+    intake = submit(client, c)
+    assert client.post(f'{P}/intakes/{intake["id"]}/analyze/stream').status_code == 401
+    assert client.post(f'{P}/intakes/{intake["id"]}/analyze/stream', headers=stranger).status_code == 404
+
+    resp = client.post(f'{P}/intakes/{intake["id"]}/analyze/stream', headers=c)
+    assert resp.status_code == 200
+    assert "text/event-stream" in resp.headers["content-type"]
+    events = _parse_sse(resp.text)
+    names = [name for name, _ in events]
+    assert "delta" in names and "result" in names and names[-1] == "done"
+    result_payload = next(data for name, data in events if name == "result")
+    assert result_payload["status"] == "completed"
+    assert result_payload["meta_json"]["streamed"] is True
+
+    # Cached replay does not re-run provider
+    cached_resp = client.post(f'{P}/intakes/{intake["id"]}/analyze/stream', headers=c)
+    cached_events = _parse_sse(cached_resp.text)
+    assert cached_events[0] == ("stage", {"stage": "cached", "provider": "mock"})
+    assert next(d for n, d in cached_events if n == "result")["id"] == result_payload["id"]
+
+    # Real OpenAI SSE chunk parsing + usage + confidence calibration
+    full_json = json.dumps({
+        **extract_project_facts("客户明天上午来店里聊聊，具体需求还没说。"),
+        "confidence": 0.95,
+    }, ensure_ascii=False)
+    half = len(full_json) // 2
+    sse_lines = [
+        "data: " + json.dumps({"choices": [{"delta": {"content": full_json[:half]}, "finish_reason": None}]}),
+        "data: " + json.dumps({"choices": [{"delta": {"content": full_json[half:]}, "finish_reason": "stop"}]}),
+        "data: " + json.dumps({"choices": [], "usage": {"prompt_tokens": 200, "completion_tokens": 100, "total_tokens": 300}}),
+        "data: [DONE]",
+    ]
+
+    class FakeStreamResp:
+        status_code = 200
+        headers = {}
+
+        def raise_for_status(self):
+            return None
+
+        def iter_lines(self):
+            return iter(sse_lines)
+
+    @contextmanager
+    def fake_stream(method, url, **kwargs):
+        assert kwargs["json"]["stream"] is True
+        yield FakeStreamResp()
+
+    monkeypatch.setattr("app.services.agent.httpx.stream", fake_stream)
+    monkeypatch.setattr(settings, "ai_provider", "openai")
+    monkeypatch.setattr(settings, "ai_model", "stream-test-model")
+    intake2 = client.post(
+        P + "/intakes",
+        headers=c,
+        json={"customer_name": "测试客户", "text": "客户明天上午来店里聊聊，具体需求还没说。", "processing_consent": True},
+    ).json()
+    resp2 = client.post(f'{P}/intakes/{intake2["id"]}/analyze/stream', headers=c)
+    events2 = _parse_sse(resp2.text)
+    deltas = [d["delta"] for n, d in events2 if n == "delta"]
+    assert "".join(deltas) == full_json
+    res2 = next(d for n, d in events2 if n == "result")
+    assert res2["status"] == "completed"
+    assert res2["result_json"]["confidence"] <= 0.3
+    assert res2["meta_json"]["streamed"] is True
+    assert res2["meta_json"]["total_tokens"] == 300

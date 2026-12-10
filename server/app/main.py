@@ -2,11 +2,12 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 import hashlib
 import json
+import time
 
 import httpx
 from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -16,7 +17,8 @@ from .config import settings
 from .db import Base, engine, get_db, SessionLocal, ensure_compat_schema
 from .security import (CurrentUser, create_token, get_current_user, require_company_admin,
                        require_staff)
-from .services.agent import (get_provider, parse_analysis, generate_marketing_copy,
+from .services.agent import (CallMetrics, get_provider, parse_analysis_with_metrics,
+                             stream_analysis, generate_marketing_copy,
                              generate_client_update, redact)
 from .services.files import save_upload
 from .services.passwords import hash_password, verify_password
@@ -55,6 +57,7 @@ def health():
     return {
         "status": "ok",
         "provider": settings.ai_provider,
+        "model": "mock-rules" if settings.ai_provider == "mock" else settings.ai_model,
         "mock_login": settings.app_env == "development",
         "staff_auth": "mock" if settings.app_env == "development" else "password",
     }
@@ -340,30 +343,59 @@ def intake_detail(intake_id: str, user: CurrentUser = Depends(get_current_user),
             "analyses": [s.AnalysisOut.model_validate(r) for r in db.scalars(select(m.AnalysisRun).where(m.AnalysisRun.intake_id == intake.id).order_by(m.AnalysisRun.created_at.desc()))]}
 
 
+def _failure_metrics(provider, exc: Exception, started: float, *, streamed: bool = False) -> dict:
+    existing = getattr(provider, "last_metrics", None)
+    elapsed_ms = round((time.perf_counter() - started) * 1000)
+    if isinstance(existing, CallMetrics):
+        data = existing.to_dict()
+        if not data.get("latency_ms"):
+            data["latency_ms"] = elapsed_ms
+        data["streamed"] = bool(data.get("streamed") or streamed)
+        data["error_type"] = type(exc).__name__
+        return data
+    return CallMetrics(
+        provider=settings.ai_provider,
+        model="mock-rules" if settings.ai_provider == "mock" else settings.ai_model,
+        latency_ms=elapsed_ms,
+        attempts=1,
+        streamed=streamed,
+        error_type=type(exc).__name__,
+    ).to_dict()
+
+
+def _sse_frame(event: str, data: dict) -> str:
+    return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+
 def run_analysis(intake, user, db, provider):
     existing = db.scalar(select(m.AnalysisRun).where(m.AnalysisRun.intake_id == intake.id,
                          m.AnalysisRun.status.in_(["completed", "approved"])))
     if existing:
         return existing
-    assets = [db.get(m.Asset, aid) for aid in intake.asset_ids]
+    assets = [a for aid in intake.asset_ids if (a := db.get(m.Asset, aid)) is not None]
     text = "\n".join([intake.text] + [a.extracted_text for a in assets if a.extracted_text])
     run = m.AnalysisRun(organization_id=user.organization_id, intake_id=intake.id,
                         project_id=intake.project_id, provider=settings.ai_provider)
+    started = time.perf_counter()
+    if hasattr(provider, "last_metrics"):
+        provider.last_metrics = None
     try:
         if len(text) > 80000:
             raise ValueError("资料总文本过长，请拆成多次提交")
-        result = parse_analysis(provider, text, assets)
+        result, metrics = parse_analysis_with_metrics(provider, text, assets)
         run.result_json = result.model_dump()
+        run.meta_json = metrics.to_dict()
         run.status = "completed"
         intake.status = "analyzed"
-    except (httpx.HTTPError, ValueError, TypeError, KeyError, IndexError, OSError):
+    except (httpx.HTTPError, ValueError, TypeError, KeyError, IndexError, OSError) as exc:
         run.status = "needs_review"
         run.result_json = {}
+        run.meta_json = _failure_metrics(provider, exc, started, streamed=False)
         run.error = "模型调用或格式校验失败，请检查模型/视觉配置、缩短资料或手动填写分析。未生成任何任务。"
         intake.status = "needs_review"
     db.add(run)
     db.flush()
-    audit(db, user, "extract_project_facts", run, {"status": run.status, "provider": settings.ai_provider})
+    audit(db, user, "extract_project_facts", run, {"status": run.status, "provider": settings.ai_provider, **run.meta_json})
     db.commit()
     return run
 
@@ -372,6 +404,79 @@ def run_analysis(intake, user, db, provider):
 def analyze_intake(intake_id: str, user: CurrentUser = Depends(get_current_user),
                    db: Session = Depends(get_db), provider=Depends(get_provider)):
     return run_analysis(owned(db, m.Intake, intake_id, user), user, db, provider)
+
+
+@app.post(PREFIX + "/intakes/{intake_id}/analyze/stream")
+def analyze_intake_stream(intake_id: str, user: CurrentUser = Depends(get_current_user),
+                          db: Session = Depends(get_db), provider=Depends(get_provider)):
+    owned(db, m.Intake, intake_id, user)
+
+    def event_stream():
+        with SessionLocal() as stream_db:
+            intake = stream_db.get(m.Intake, intake_id)
+            if intake is None:
+                yield _sse_frame("error", {"detail": "记录不存在"})
+                return
+            existing = stream_db.scalar(select(m.AnalysisRun).where(
+                m.AnalysisRun.intake_id == intake.id,
+                m.AnalysisRun.status.in_(["completed", "approved"]),
+            ))
+            if existing:
+                yield _sse_frame("stage", {"stage": "cached", "provider": existing.provider})
+                payload = s.AnalysisOut.model_validate(existing).model_dump(mode="json")
+                yield _sse_frame("result", payload)
+                yield _sse_frame("done", {"status": existing.status, "analysis_id": existing.id})
+                return
+            assets = [a for aid in intake.asset_ids if (a := stream_db.get(m.Asset, aid)) is not None]
+            text = "\n".join([intake.text] + [a.extracted_text for a in assets if a.extracted_text])
+            run = m.AnalysisRun(organization_id=user.organization_id, intake_id=intake.id,
+                                project_id=intake.project_id, provider=settings.ai_provider)
+            started = time.perf_counter()
+            if hasattr(provider, "last_metrics"):
+                provider.last_metrics = None
+            model_name = "mock-rules" if settings.ai_provider == "mock" else settings.ai_model
+            yield _sse_frame("stage", {"stage": "preparing", "provider": settings.ai_provider, "model": model_name})
+            try:
+                if len(text) > 80000:
+                    raise ValueError("资料总文本过长，请拆成多次提交")
+                yield _sse_frame("stage", {"stage": "generating", "provider": settings.ai_provider, "model": model_name})
+                final_result = None
+                final_metrics = None
+                for kind, item in stream_analysis(provider, text, assets):
+                    if kind == "delta":
+                        yield _sse_frame("delta", {"delta": item})
+                    elif kind == "stage":
+                        yield _sse_frame("stage", {"stage": item})
+                    elif kind == "done":
+                        final_result, final_metrics = item
+                if final_result is None or final_metrics is None:
+                    raise ValueError("流式响应未返回有效结果")
+                run.result_json = final_result.model_dump()
+                run.meta_json = final_metrics.to_dict()
+                run.status = "completed"
+                intake.status = "analyzed"
+            except (httpx.HTTPError, ValueError, TypeError, KeyError, IndexError, OSError) as exc:
+                run.status = "needs_review"
+                run.result_json = {}
+                run.meta_json = _failure_metrics(provider, exc, started, streamed=True)
+                run.error = "模型调用或格式校验失败，请检查模型/视觉配置、缩短资料或手动填写分析。未生成任何任务。"
+                intake.status = "needs_review"
+            stream_db.add(run)
+            stream_db.flush()
+            audit(stream_db, user, "extract_project_facts", run, {
+                "status": run.status, "provider": settings.ai_provider, **run.meta_json,
+            })
+            stream_db.commit()
+            stream_db.refresh(run)
+            payload = s.AnalysisOut.model_validate(run).model_dump(mode="json")
+            yield _sse_frame("result", payload)
+            yield _sse_frame("done", {"status": run.status, "analysis_id": run.id})
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @app.get(PREFIX + "/leads", response_model=list[s.LeadOut])

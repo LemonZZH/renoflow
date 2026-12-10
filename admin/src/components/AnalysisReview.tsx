@@ -13,7 +13,7 @@ import {
   ProFormTextArea,
 } from '@ant-design/pro-components';
 import { useModel } from '@umijs/max';
-import { Alert, Button, Divider, Space, Typography } from 'antd';
+import { Alert, Button, Divider, Space, Tag, Typography } from 'antd';
 import { useState } from 'react';
 import { type Analysis, type Facts, post } from '@/services/api';
 import { Status, useJob } from './common';
@@ -82,11 +82,27 @@ export default function AnalysisReview({
         <span className="overline">
           {analysis.provider === 'mock'
             ? 'MOCK · 演示规则，不识别图片'
-            : 'AI 辅助整理 · 请对照原始资料'}
+            : `AI 辅助整理${analysis.meta_json?.model ? ' · ' + analysis.meta_json.model : ''} · 请对照原始资料`}
         </span>
-        <Typography.Text type="secondary">
-          仅人工确认后生成正式行动
-        </Typography.Text>
+        <Space size={4} wrap>
+          {typeof facts.confidence === 'number' && analysis.status !== 'needs_review' && (
+            <Tag>置信度 {Math.round(facts.confidence * 100)}%</Tag>
+          )}
+          {typeof analysis.meta_json?.latency_ms === 'number' && analysis.meta_json.latency_ms > 0 && (
+            <Tag>{(analysis.meta_json.latency_ms / 1000).toFixed(1)}s</Tag>
+          )}
+          {typeof analysis.meta_json?.total_tokens === 'number' && analysis.meta_json.total_tokens > 0 && (
+            <Tag>{analysis.meta_json.total_tokens} tok</Tag>
+          )}
+          {typeof analysis.meta_json?.estimated_cost === 'number' && analysis.meta_json.estimated_cost > 0 && (
+            <Tag>约 {analysis.meta_json.estimated_cost.toFixed(4)}</Tag>
+          )}
+          {analysis.meta_json?.repaired && <Tag color="orange">已自动修复</Tag>}
+          {analysis.meta_json?.streamed && <Tag color="blue">SSE</Tag>}
+          <Typography.Text type="secondary">
+            仅人工确认后生成正式行动
+          </Typography.Text>
+        </Space>
       </div>
       {analysis.error && (
         <Alert

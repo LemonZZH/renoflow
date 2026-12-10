@@ -38,6 +38,7 @@ import { ReportEditor } from '@/components/Editors';
 import IntakeModal from '@/components/IntakeModal';
 import {
   type Analysis,
+  analyzeIntakeStream,
   type Asset,
   api,
   type Detail,
@@ -198,7 +199,7 @@ function CustomerSpace() {
                       loading={busy}
                       onClick={() =>
                         run(async () => {
-                          await post('/intakes/' + i.id + '/analyze', token);
+                          await analyzeIntakeStream(i.id, token);
                           setSelected(i.id);
                           reload();
                         }, '资料已整理，等待工作人员核对。')
@@ -310,7 +311,7 @@ function Receipt({ id }: { id: string }) {
         loading={busy}
         onClick={() =>
           run(async () => {
-            await post('/intakes/' + id + '/analyze', token);
+            await analyzeIntakeStream(id, token);
             reload();
           })
         }

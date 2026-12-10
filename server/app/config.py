@@ -19,6 +19,10 @@ class Settings(BaseSettings):
     ai_timeout: float = 60
     ai_max_tokens: int = 5000
     ai_reasoning_effort: str = ""
+    ai_max_retries: int = 2
+    ai_retry_backoff_seconds: float = 0.5
+    ai_input_cost_per_1m: float = 0.0
+    ai_output_cost_per_1m: float = 0.0
     cors_origins: str = "http://localhost:4188,http://localhost:5174,http://localhost:5173"
     wechat_app_id: str = ""
     wechat_app_secret: str = ""

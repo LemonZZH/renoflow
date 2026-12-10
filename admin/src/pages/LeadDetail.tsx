@@ -7,6 +7,7 @@ import {
 import { PageContainer, ProCard } from '@ant-design/pro-components';
 import { history, useModel, useParams } from '@umijs/max';
 import { Alert, Button, Space, Tag, Typography } from 'antd';
+import { useState } from 'react';
 import AnalysisReview from '@/components/AnalysisReview';
 import {
   Blank,
@@ -18,10 +19,12 @@ import {
   useRecord,
 } from '@/components/common';
 import {
+  analyzeIntakeStream,
   type LeadDetail as Data,
   date,
   type Project,
   post,
+  type StreamProgress,
 } from '@/services/api';
 export default function LeadDetail() {
   const { id } = useParams();
@@ -29,6 +32,15 @@ export default function LeadDetail() {
   const token = initialState?.token || '';
   const { data: d, error, reload } = useRecord<Data>('/leads/' + id);
   const { run, busy } = useJob();
+  const [streamHint, setStreamHint] = useState<string>('');
+  const formatStage = (p: StreamProgress) =>
+    p.stage === 'generating'
+      ? `流式生成中（已接收 ${p.chars} 字）…`
+      : p.stage === 'repairing'
+        ? '结构校验未通过，自动修复中…'
+        : p.stage === 'validating'
+          ? '结构校验与置信度校准中…'
+          : '正在连接模型…';
   if (!d)
     return error ? <LoadError error={error} reload={reload} /> : <Loading />;
   return (
@@ -119,18 +131,32 @@ export default function LeadDetail() {
                       />
                     </div>
                   ))}
-                <Button
-                  icon={<RobotOutlined aria-hidden="true" />}
-                  loading={busy}
-                  onClick={() =>
-                    run(async () => {
-                      await post('/intakes/' + i.id + '/analyze', token);
-                      reload();
-                    }, '资料已整理，等待人工核对。')
-                  }
-                >
-                  AI 整理 / 重试
-                </Button>
+                <Space wrap>
+                  <Button
+                    icon={<RobotOutlined aria-hidden="true" />}
+                    loading={busy}
+                    onClick={() =>
+                      run(async () => {
+                        setStreamHint('正在连接模型…');
+                        try {
+                          await analyzeIntakeStream(i.id, token, (p) =>
+                            setStreamHint(formatStage(p)),
+                          );
+                          reload();
+                        } finally {
+                          setStreamHint('');
+                        }
+                      }, '资料已整理，等待人工核对。')
+                    }
+                  >
+                    AI 整理 / 重试
+                  </Button>
+                  {streamHint && (
+                    <Typography.Text type="secondary">
+                      {streamHint}
+                    </Typography.Text>
+                  )}
+                </Space>
               </article>
             ))}
           </ProCard>

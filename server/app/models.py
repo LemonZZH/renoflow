@@ -99,6 +99,7 @@ class AnalysisRun(Base):
     project_id: Mapped[str | None] = mapped_column(ForeignKey("projects.id"), nullable=True, index=True)
     status: Mapped[str] = mapped_column(String(40), default="completed")
     result_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    meta_json: Mapped[dict] = mapped_column(JSON, default=dict)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     approved_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     provider: Mapped[str] = mapped_column(String(40), default="mock")

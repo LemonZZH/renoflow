@@ -16,6 +16,7 @@ export type Session = { access_token: string; user: User };
 export type Health = {
   status: string;
   provider: string;
+  model?: string;
   mock_login: boolean;
   staff_auth: 'mock' | 'password';
 };
@@ -63,11 +64,26 @@ export type Facts = {
   confidence: number;
   requires_human_review: true;
 };
+export type AnalysisMeta = {
+  provider?: string;
+  model?: string;
+  latency_ms?: number;
+  attempts?: number;
+  repaired?: boolean;
+  prompt_tokens?: number;
+  completion_tokens?: number;
+  reasoning_tokens?: number;
+  total_tokens?: number;
+  estimated_cost?: number;
+  streamed?: boolean;
+  error_type?: string | null;
+};
 export type Analysis = {
   id: string;
   intake_id: string;
   status: string;
   result_json: Partial<Facts>;
+  meta_json?: AnalysisMeta;
   error: string | null;
   created_at: string;
   provider: string;
@@ -185,6 +201,91 @@ export const post = <T>(path: string, token: string, data: unknown = {}) =>
   api<T>(path, token, 'POST', data);
 export const patch = <T>(path: string, token: string, data: unknown) =>
   api<T>(path, token, 'PATCH', data);
+
+export type StreamProgress = {
+  stage: string;
+  chars: number;
+};
+
+export async function analyzeIntakeStream(
+  intakeId: string,
+  token: string,
+  onProgress?: (progress: StreamProgress) => void,
+): Promise<Analysis> {
+  const response = await fetch('/api/v1/intakes/' + intakeId + '/analyze/stream', {
+    method: 'POST',
+    headers: {
+      ...(token ? { Authorization: 'Bearer ' + token } : {}),
+      Accept: 'text/event-stream',
+    },
+  });
+  if (!response.ok) {
+    if (response.status === 401) {
+      window.dispatchEvent(
+        new CustomEvent('renoflow:session-expired', { detail: token }),
+      );
+      throw new ApiError('登录已失效，请重新进入演示。', 401);
+    }
+    if (response.status === 403) {
+      window.dispatchEvent(new Event('renoflow:refresh-identity'));
+    }
+    let detail = '请求未完成，请检查填写内容后重试。';
+    try {
+      const err = (await response.json()) as { detail?: unknown };
+      if (typeof err.detail === 'string') detail = err.detail;
+    } catch {
+      // ignore non-JSON error body
+    }
+    throw new ApiError(detail, response.status);
+  }
+  if (!response.body) {
+    return post<Analysis>('/intakes/' + intakeId + '/analyze', token);
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let stage = 'preparing';
+  let chars = 0;
+  let finalResult: Analysis | null = null;
+  const parseBlock = (block: string) => {
+    let eventName = 'message';
+    const dataLines: string[] = [];
+    for (const line of block.split(/\r?\n/)) {
+      if (line.startsWith('event:')) eventName = line.slice(6).trim();
+      else if (line.startsWith('data:')) dataLines.push(line.slice(5).trim());
+    }
+    if (!dataLines.length) return;
+    const payload = JSON.parse(dataLines.join('\n')) as Record<string, unknown>;
+    if (eventName === 'stage') {
+      stage = String(payload.stage || stage);
+      onProgress?.({ stage, chars });
+    } else if (eventName === 'delta') {
+      chars += String(payload.delta || '').length;
+      onProgress?.({ stage: 'generating', chars });
+    } else if (eventName === 'result') {
+      finalResult = payload as unknown as Analysis;
+    } else if (eventName === 'error') {
+      throw new ApiError(String(payload.detail || '分析流中断'), 500);
+    }
+  };
+  while (true) {
+    const { value, done } = await reader.read();
+    if (value) buffer += decoder.decode(value, { stream: !done });
+    const parts = buffer.split(/\r?\n\r?\n/);
+    buffer = parts.pop() || '';
+    for (const part of parts) {
+      if (part.trim()) parseBlock(part);
+    }
+    if (done) {
+      if (buffer.trim()) parseBlock(buffer);
+      break;
+    }
+  }
+  if (!finalResult) {
+    throw new ApiError('流式分析未返回结果，请重试。', 502);
+  }
+  return finalResult;
+}
 export const label = (value: string) =>
   ({
     new: '新线索',

@@ -147,6 +147,7 @@ class AnalysisOut(ORMModel):
     project_id: str | None
     status: str
     result_json: dict[str, Any]
+    meta_json: dict[str, Any] = Field(default_factory=dict)
     error: str | None
     approved_at: datetime | None
     provider: str
