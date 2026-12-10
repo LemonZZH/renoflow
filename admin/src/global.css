@@ -2352,3 +2352,138 @@ p {
     min-width: 0;
   }
 }
+
+.rag-status-strip {
+  margin-bottom: 16px;
+}
+.rag-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.rag-main-column,
+.rag-side-column {
+  min-width: 0;
+}
+.rag-samples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.rag-search-bar {
+  margin-bottom: 14px;
+}
+.rag-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  padding: 12px 14px;
+  background: #faf7f2;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 13px;
+}
+.rag-result-section {
+  margin-top: 18px;
+}
+.rag-result-meta {
+  margin-bottom: 12px;
+}
+.rag-answer-box {
+  background: #fdfbf7;
+  border: 1px solid #e6d6c3;
+  border-radius: 10px;
+  padding: 16px 18px;
+}
+.rag-answer-box h4 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #3b352d;
+}
+.rag-answer-text {
+  white-space: pre-wrap;
+  margin-bottom: 10px !important;
+  line-height: 1.75;
+  color: #2c2824;
+}
+.rag-citation-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed #e5dacb;
+}
+.rag-hits-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.rag-hit-card {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px 16px;
+  background: #fff;
+}
+.rag-hit-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.rag-hit-content {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.75;
+  color: #463f38;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.rag-doc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.rag-doc-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+}
+.rag-doc-icon {
+  margin-top: 3px;
+  color: #a6623d;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+.rag-doc-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.rag-doc-meta strong {
+  font-size: 13px;
+  color: #2c2824;
+  word-break: break-word;
+}
+.rag-doc-meta small {
+  margin-top: 4px;
+  font-size: 11px;
+  color: #9b8c79;
+}
+@media (max-width: 992px) {
+  .rag-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

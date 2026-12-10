@@ -1119,3 +1119,30 @@ def test_rag_pipeline_citations_hybrid_rerank_and_permission_isolation(client, m
     assert client.delete(P + "/me/data", headers=c1).status_code == 204
     q_after_del = client.post(P + "/knowledge/query", headers=staff, json={"query": "PRIVATE_A_320MM", "mode": "bm25"})
     assert not any("PRIVATE_A_320MM" in h["content"] for h in q_after_del.json()["hits"])
+
+    # Staff uploads a real Markdown file into KB, queries it, then deletes it (customer forbidden)
+    up_doc = client.post(
+        P + "/knowledge/documents/upload",
+        headers=staff,
+        data={"visibility": "org_shared", "title": "深圳交付验收补充手册"},
+        files={"file": ("handover.md", "# 竣工验收\n空气质量检测须在通风 7 天后进行，甲醛限值 0.08mg/m3。".encode())},
+    )
+    assert up_doc.status_code == 201, up_doc.text
+    doc_id = up_doc.json()["id"]
+    assert client.post(
+        P + "/knowledge/documents/upload",
+        headers=c2,
+        data={"visibility": "org_shared"},
+        files={"file": ("denied.md", b"# test")},
+    ).status_code == 403
+    assert client.post(
+        P + "/knowledge/documents/upload",
+        headers=staff,
+        data={"visibility": "org_shared"},
+        files={"file": ("bad.png", b"not-supported")},
+    ).status_code == 415
+    q_up = client.post(P + "/knowledge/query", headers=c2, json={"query": "竣工验收甲醛限值", "mode": "hybrid"})
+    assert any("0.08mg/m3" in h["content"] for h in q_up.json()["hits"])
+    assert client.delete(f"{P}/knowledge/documents/{doc_id}", headers=staff).status_code == 204
+    q_up_after = client.post(P + "/knowledge/query", headers=staff, json={"query": "0.08mg/m3", "mode": "bm25"})
+    assert not any("0.08mg/m3" in h["content"] for h in q_up_after.json()["hits"])

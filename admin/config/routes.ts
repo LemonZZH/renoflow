@@ -65,6 +65,14 @@ export default [
     wrappers: ['@/wrappers/RequireSession'],
   },
   {
+    path: '/knowledge',
+    name: '知识库 RAG',
+    icon: 'BookOutlined',
+    component: './Knowledge',
+    access: 'canCompany',
+    wrappers: ['@/wrappers/RequireSession'],
+  },
+  {
     path: '/audit',
     name: '操作记录',
     icon: 'AuditOutlined',

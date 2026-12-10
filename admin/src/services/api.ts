@@ -18,6 +18,8 @@ export type Health = {
   status: string;
   provider: string;
   model?: string;
+  db_backend?: string;
+  embedding_provider?: string;
   mock_login: boolean;
   demo_mode?: boolean;
   demo_daily_limit?: number | null;
@@ -147,6 +149,52 @@ export type Audit = {
   detail: Record<string, unknown>;
 };
 export type Asset = { id: string; filename: string; parse_note: string | null };
+export type KnowledgeDoc = {
+  id: string;
+  asset_id: string | null;
+  lead_id: string | null;
+  project_id: string | null;
+  visibility: 'org_shared' | 'project_scoped' | 'staff_internal' | 'customer_private' | string;
+  source_type: 'kb' | 'asset' | string;
+  title: string;
+  chunk_count: number;
+  created_at: string;
+};
+export type KnowledgeHit = {
+  chunk_id: string;
+  document_id: string;
+  document_title: string;
+  source_type: string;
+  visibility: string;
+  page_number: number;
+  section: string | null;
+  citation: string;
+  content: string;
+  bm25_score: number;
+  vector_score: number;
+  rrf_score: number;
+  rerank_score: number;
+};
+export type KnowledgeCitation = {
+  document_id: string;
+  title: string;
+  page_number: number;
+  section: string | null;
+  citation: string;
+  snippet: string;
+};
+export type KnowledgeQueryResponse = {
+  query: string;
+  mode: 'hybrid' | 'bm25' | 'vector';
+  reranked: boolean;
+  backend: string;
+  embedding_model: string;
+  latency_ms: number;
+  hits: KnowledgeHit[];
+  answer: string;
+  citations: KnowledgeCitation[];
+  answer_mode: 'llm_grounded' | 'extractive' | 'no_match' | string;
+};
 
 export class ApiError extends Error {
   constructor(
@@ -215,6 +263,37 @@ export const post = <T>(path: string, token: string, data: unknown = {}) =>
   api<T>(path, token, 'POST', data);
 export const patch = <T>(path: string, token: string, data: unknown) =>
   api<T>(path, token, 'PATCH', data);
+export const listKnowledgeDocs = (token: string, projectId?: string) =>
+  api<KnowledgeDoc[]>(
+    '/knowledge/documents' + (projectId ? '?project_id=' + encodeURIComponent(projectId) : ''),
+    token,
+  );
+export const seedKnowledge = (token: string) =>
+  post<KnowledgeDoc[]>('/knowledge/seed', token, {});
+export const createKnowledgeDoc = (
+  token: string,
+  data: {
+    title: string;
+    content: string;
+    visibility?: 'org_shared' | 'project_scoped' | 'staff_internal';
+    project_id?: string | null;
+  },
+) => post<KnowledgeDoc>('/knowledge/documents', token, data);
+export const uploadKnowledgeDoc = (token: string, formData: FormData) =>
+  post<KnowledgeDoc>('/knowledge/documents/upload', token, formData);
+export const deleteKnowledgeDoc = (token: string, docId: string) =>
+  api<void>('/knowledge/documents/' + docId, token, 'DELETE');
+export const queryKnowledge = (
+  token: string,
+  data: {
+    query: string;
+    top_k?: number;
+    mode?: 'hybrid' | 'bm25' | 'vector';
+    use_rerank?: boolean;
+    generate_answer?: boolean;
+    project_id?: string | null;
+  },
+) => post<KnowledgeQueryResponse>('/knowledge/query', token, data);
 
 export type StreamProgress = {
   stage: string;
@@ -325,6 +404,15 @@ export const label = (value: string) =>
     moments: '朋友圈短文',
     case_study: '装修案例',
     follow_up: '客户跟进',
+    org_shared: '组织共享',
+    project_scoped: '项目范围',
+    staff_internal: '仅企业内部',
+    customer_private: '客户私有',
+    kb: '知识库',
+    asset: '附件索引',
+    llm_grounded: 'LLM 原文引用回答',
+    extractive: '原文摘录回答',
+    no_match: '无匹配依据',
   })[value] || value;
 export const date = (value: string) =>
   new Date(

@@ -167,7 +167,7 @@ E2E_BASE_URL=http://localhost:4188 npm run test:visual
 
 后台基于官方 Ant Design Pro **v6.0.3** 模板，使用 Umi 路由/布局/访问控制/请求/模型，以及 ProTable、ProForm、ModalForm、DrawerForm。模板出处与裁剪范围见 `admin/UPSTREAM.md`，MIT 版权声明保留在 `admin/LICENSE.ant-design-pro`。没有启用模板的演示 API、模拟用户或分析追踪。
 
-后台 URL 可以直接访问及刷新：`/overview`、`/leads`、`/leads/:id`、`/projects`、`/projects/:id/overview`、`/projects/:id/materials`、`/projects/:id/tasks`、`/projects/:id/reports`、`/projects/:id/marketing`、`/marketing`、`/audit`。浏览器客户使用独立的 `/customer` 与 `/customer/projects/:id` 布局。每次初次访问根据真实 `/auth/me` 校验身份，本地存储中的角色不会授予权限。
+后台 URL 可以直接访问及刷新：`/overview`、`/leads`、`/leads/:id`、`/projects`、`/projects/:id/overview`、`/projects/:id/materials`、`/projects/:id/tasks`、`/projects/:id/reports`、`/projects/:id/marketing`、`/marketing`、`/knowledge`、`/audit`。浏览器客户使用独立的 `/customer` 与 `/customer/projects/:id` 布局。每次初次访问根据真实 `/auth/me` 校验身份，本地存储中的角色不会授予权限。
 
 浏览器回放保留上传、丢失响应后重试、人工审批、任务、客户变更确认、报告、三类草稿、复制、撤权和窄屏检查。路由专项覆盖未登录深链接、刷新、客户访问企业 URL、角色/令牌失效和未知路由。视觉脚本自动准备虚构资料，检查 1440 / 1024 / 390px 的五类页面、表单弹层与焦点；截图在被忽略的 `artifacts/migration/after/`，迁移前截图在 `before/`。运行 `cd admin && node scripts/compare-screenshots.mjs` 可生成本地对比页。
 

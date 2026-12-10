@@ -493,6 +493,70 @@ def create_knowledge_doc(body: s.KnowledgeDocCreate, user: CurrentUser = Depends
     return doc
 
 
+@app.post(PREFIX + "/knowledge/documents/upload", response_model=s.KnowledgeDocOut, status_code=201)
+async def upload_knowledge_doc(
+    file: UploadFile = File(...),
+    title: str | None = Form(None),
+    visibility: str = Form("org_shared"),
+    project_id: str | None = Form(None),
+    user: CurrentUser = Depends(require_staff),
+    db: Session = Depends(get_db),
+):
+    if visibility not in {"org_shared", "project_scoped", "staff_internal"}:
+        raise HTTPException(422, "不支持的可见范围")
+    if project_id:
+        owned(db, m.Project, project_id, user)
+    suffix = Path(file.filename or "").suffix.lower()
+    if suffix not in {".txt", ".md", ".pdf", ".docx"}:
+        raise HTTPException(415, "知识库文档仅支持 TXT、MD、PDF、DOCX")
+    data = await file.read(settings.max_upload_bytes + 1)
+    if not data:
+        raise HTTPException(400, "文件为空")
+    if len(data) > settings.max_upload_bytes:
+        raise HTTPException(413, "文件超过上传大小限制")
+    try:
+        segments, _, note = parse_document_segments(data, suffix)
+    except Exception as exc:
+        raise HTTPException(422, "文件损坏或无法解析，请确认文档格式正确") from exc
+    if not segments:
+        raise HTTPException(422, note or "未能从文档中提取有效文字，无法建立索引")
+    doc_title = (title or "").strip() or Path(file.filename or "知识库文档").stem
+    doc = index_document(
+        db,
+        organization_id=user.organization_id,
+        title=doc_title[:240],
+        segments=segments,
+        visibility=visibility,
+        source_type="kb",
+        project_id=project_id or None,
+        uploaded_by=user.id,
+    )
+    if doc is None:
+        raise HTTPException(422, "未能从文档生成切片")
+    audit(db, user, "upload_knowledge_doc", doc, {
+        "filename": (file.filename or "")[:120],
+        "chunks": doc.chunk_count,
+        "visibility": doc.visibility,
+    })
+    db.commit()
+    db.refresh(doc)
+    return doc
+
+
+@app.delete(PREFIX + "/knowledge/documents/{doc_id}", status_code=204)
+def delete_knowledge_doc(doc_id: str, user: CurrentUser = Depends(require_staff), db: Session = Depends(get_db)):
+    doc = db.get(m.KnowledgeDocument, doc_id)
+    if doc is None or doc.organization_id != user.organization_id:
+        raise HTTPException(404, "知识库文档不存在")
+    if doc.source_type != "kb":
+        raise HTTPException(409, "客户或项目附件索引随原资料管理，不能在此单独删除")
+    db.execute(delete(m.KnowledgeChunk).where(m.KnowledgeChunk.document_id == doc.id))
+    audit(db, user, "delete_knowledge_doc", doc, {"title": doc.title})
+    db.delete(doc)
+    db.commit()
+    return Response(status_code=204)
+
+
 @app.get(PREFIX + "/knowledge/documents", response_model=list[s.KnowledgeDocOut])
 def list_knowledge_docs(project_id: str | None = None, user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
     return permitted_documents(db, user, project_id=project_id)
