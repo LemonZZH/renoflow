@@ -1,6 +1,6 @@
 # API 与状态约定
 
-所有业务路径位于 `/api/v1`，使用 `Authorization: Bearer <token>`。完整请求、响应与校验字段见运行服务的 `/docs`、`/openapi.json`。`/healthz` 返回服务、AI Provider 与演示登录开关。
+所有业务路径位于 `/api/v1`，使用 `Authorization: Bearer <token>`。所有请求均支持透传合法 `X-Trace-Id`（缺省或非法时服务端自动生成 `tr-<12hex>`），并在响应头回传 `X-Trace-Id` 贯穿同步/SSE 分析、`AnalysisRun.meta_json` 与审计日志。完整请求、响应与校验字段见运行服务的 `/docs`、`/openapi.json`。`/healthz` 返回服务、AI Provider、数据库后端与演示登录开关。
 
 | 方法与路径 | 用途与权限 |
 | --- | --- |
@@ -41,7 +41,9 @@
 | PATCH `/client-updates/{id}` | 企业编辑并发布报告 |
 | POST `/projects/{id}/marketing-drafts` | 企业；客户本人授权 + 已审批事实；moments / case_study / follow_up |
 | GET `/marketing-drafts`、PATCH `/marketing-drafts/{id}` | 企业获取与编辑授权内草稿 |
-| GET `/audit-events` | 企业，最近 200 条不含正文的审计，返回操作人和对象信息 |
+| GET `/audit-events` | 企业，最近 200 条不含正文的审计，返回操作人、对象信息与 `trace_id` |
+| GET `/observability/summary` | 企业，按天窗口聚合本组织 AI 分析完成率、P50/P95 延迟、Token 与估算成本、错误分类分布及最近 Trace |
+| GET `/observability/traces/{trace_id}` | 企业，按 `trace_id` 检索本组织完整事件时间线与关联 AI 执行详情（分阶段耗时、工具轨迹、错误分类） |
 | DELETE `/me/data` | 客户删除本人需求、附件、关联项目及派生内容 |
 
 小程序的 wx.request 不支持 PATCH；仅为其使用的两类更新提供等价 POST 路由，两种方法调用同一处理器、使用相同权限检查。

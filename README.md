@@ -124,8 +124,8 @@ Docker 访问本机 Ollama 通常使用 `http://host.docker.internal:11434/v1`�
   - **双本地模型服务实测**：接入局域网 LM Studio（`qwen/qwen3.8-27b` + `text-embedding-nomic-embed-text-v1.5`）与本地 OpenAI 兼容网关完成同步分析、**SSE 流式输出**（`/api/v1/intakes/{id}/analyze/stream`）、指数退避重试、Token/估算成本记录及失败自动修复（`repaired=true`）实测；保留 18 条 Agent 评测基线（`18/18` 通过，见 [Agent 评测基线](docs/eval/README.md) 与 [2026-12-01 基线报告](docs/eval/agent-eval-20261201.md)）。
   - **Function Calling 与审批流衔接**：注册 4 个 JSON Schema 业务工具（只读：`query_project_history`、`lookup_renovation_standard`、`search_knowledge_base`；写提案：`propose_approval_action`），写提案仅写入带幂等去重的审批队列、经人工 `/approve` 后物化，已覆盖缺字段、错类型、重复执行、越权四类自动化失败测试，并在真实模型上完成 2 轮 5 次工具调用到审批落库验证。
   - **PostgreSQL + pgvector 与 RAG 全链路**：支持 `DATABASE_URL` 切换 PostgreSQL 16 + `pgvector`（含 Alembic 迁移、`deploy/docker-compose.pg.yml`、HNSW 与 GIN 索引及 `EXPLAIN (ANALYZE, BUFFERS)` 实测），实现文档解析切片（保留来源与页码）→ Embedding → BM25 + 向量 RRF 混合检索 → Rerank → 带 `[文档标题 p.页码]` 引用的回答与严格租户/角色权限过滤，16 条检索对比评测见 [RAG 评测报告](docs/eval/rag-eval-20261210.md)。
-  - **公开演示模式准备**：支持 `DEMO_MODE=true` 独立沙箱隔离、单 IP 频控与每日 AI 额度上限（见 `deploy/docker-compose.demo.yml` 与 [部署说明](deploy/README.md)）。
-- **尚未完成（边界）**：**尚未完成公网域名 HTTPS 与真实云端商业密钥生产部署验收、视觉模型（`AI_VISION=true`）实测、并发压测、外部独立 Rerank 服务实测、结构化全链路 Trace 面板（阶段 4）以及微信小程序真机/审核验收**；CI 工作流尚未在远端确认运行。
+  - **公开演示模式与全链路可观测性**：支持 `DEMO_MODE=true` 独立沙箱隔离、单 IP 频控与每日 AI 额度上限（见 `deploy/docker-compose.demo.yml` 与 [部署说明](deploy/README.md)）；实现全链路 `X-Trace-Id` 传播、分阶段耗时（`prepare/tool/llm/validate/repair/total`）、错误分类统计、`/api/v1/observability/{summary,traces/{id}}` 接口、后台 `/audit` 链路追踪面板，以及真实问题闭环记录（见 [工程故障复盘与可观测性说明](docs/POSTMORTEM.md)）。
+- **尚未完成（边界）**：**尚未完成公网域名 HTTPS 与真实云端商业密钥生产部署验收、视觉模型（`AI_VISION=true`）实测、并发压测、外部独立 Rerank 服务实测以及微信小程序真机/审核验收**；CI 工作流尚未在远端确认运行。
 
 ## 验证与贡献
 
@@ -143,6 +143,7 @@ Docker 访问本机 Ollama 通常使用 `http://host.docker.internal:11434/v1`�
 - [上游模板与许可证](admin/UPSTREAM.md)
 - [界面参考与项目导航](docs/DESIGN.md)
 - [实际验收记录](docs/VERIFICATION.md)
+- [工程故障复盘与可观测性说明](docs/POSTMORTEM.md)（6 起真实故障闭环 + 已验证指标口径）
 - [Agent 评测基线](docs/eval/README.md)（[2026-12-01 Agent 基线](docs/eval/agent-eval-20261201.md) / [2026-12-10 RAG 对比](docs/eval/rag-eval-20261210.md)）
 - [接口与状态约定](docs/API.md)；运行后的 `/docs`、`/openapi.json` 为完整接口文档
 - [隐私与部署限制](docs/PRIVACY.md)
