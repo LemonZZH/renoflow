@@ -13,7 +13,8 @@ from app.config import settings
 from app.db import SessionLocal
 from app.main import app
 from app.security import create_token
-from app.services.agent import get_provider, MockProvider, OpenAICompatibleProvider, extract_project_facts
+from app.services.agent import (get_provider, MockProvider, OpenAICompatibleProvider,
+                               calibrate_confidence, extract_project_facts)
 from app.services.passwords import hash_password
 
 P = "/api/v1"
@@ -450,3 +451,125 @@ def test_company_admin_manages_staff_accounts_and_audits(client):
 
     actions = {event["action"] for event in client.get(P + "/audit-events", headers=admin).json()}
     assert {"staff_created", "staff_password_changed", "staff_deactivated", "staff_activated"}.issubset(actions)
+
+
+def test_openai_reasoning_effort_max_tokens_and_truncation_guard(client, monkeypatch):
+    import httpx
+
+    captured = []
+
+    def fake_post(url, **kwargs):
+        captured.append(kwargs)
+        return httpx.Response(
+            200,
+            request=httpx.Request("POST", url),
+            json={"choices": [{"finish_reason": "stop", "message": {"content": json.dumps(extract_project_facts("92平米现代简约预算18万"))}}]},
+        )
+
+    monkeypatch.setattr("app.services.agent.httpx.post", fake_post)
+    monkeypatch.setattr(settings, "ai_max_tokens", 4096)
+    monkeypatch.setattr(settings, "ai_timeout", 180.0)
+    monkeypatch.setattr(settings, "ai_reasoning_effort", "   ")
+    provider = OpenAICompatibleProvider()
+    provider.analyze("92平米现代简约预算18万", [])
+    assert "reasoning_effort" not in captured[-1]["json"]
+    assert captured[-1]["json"]["max_tokens"] == 4096
+    assert captured[-1]["timeout"] == 180.0
+
+    monkeypatch.setattr(settings, "ai_reasoning_effort", "none")
+    provider.analyze("92平米现代简约预算18万", [])
+    assert captured[-1]["json"]["reasoning_effort"] == "none"
+
+    def truncated_post(url, **kwargs):
+        return httpx.Response(
+            200,
+            request=httpx.Request("POST", url),
+            json={"choices": [{"finish_reason": "length", "message": {"content": '{"summary": "half'}}]},
+        )
+
+    monkeypatch.setattr("app.services.agent.httpx.post", truncated_post)
+    monkeypatch.setattr(settings, "ai_provider", "openai")
+    with pytest.raises(ValueError, match="finish_reason=length"):
+        provider.analyze("长文本需求", [])
+
+    c = login(client)
+    intake = submit(client, c)
+    run = client.post(f'{P}/intakes/{intake["id"]}/analyze', headers=c).json()
+    assert run["status"] == "needs_review"
+    assert run["result_json"] == {}
+    assert run["error"]
+
+
+@pytest.mark.parametrize(
+    "text,lead_profile,requirements,decisions,changes,raw_conf,expected_max",
+    [
+        ("客户明天上午来店里聊聊，具体需求还没说。", {"status": "待面谈"}, [], [], [], 0.95, 0.3),
+        ("你好", {}, [], [], [], 0.9, 0.3),
+        ("老房子翻新，看着弄吧。", {"intent": "老房子翻新"}, ["对现有老房进行翻新改造"], [], [], 0.85, 0.3),
+        ("我发几张现场照片给你看看，你帮我分析下要怎么改。", {}, [], [], [], 0.8, 0.3),
+        ("房子120平米，风格和预算都还没定，先做个初步沟通。", {"area_size_sqm": "120"}, ["初步沟通"], [], [], 0.9, 0.55),
+        ("只做厨房局部改造，6平米，把原来的门板换成浅木色，台面先不动。预算这块我还没算。", {"area_size": "6 sqm"}, ["更换厨房门板"], [], [{"title": "更换门板", "description": "浅木色", "impact": "待核对"}], 0.9, 0.7),
+        ("客户一开始说面积85平米，后来又说是120平米，我也没弄清到底是哪个。预算说20万左右。", {"status": "待确认"}, ["确认面积"], [], [], 0.9, 0.5),
+        ("92平米三居室，现代简约风格，预算18万元。厨房增加收纳柜。", {"area_sqm": "92", "style": "现代简约", "budget_cny": "180000"}, ["厨房增加收纳柜"], ["水电不改"], [], 0.95, 0.95),
+    ],
+)
+def test_confidence_calibration_across_fact_completeness(
+    client, text, lead_profile, requirements, decisions, changes, raw_conf, expected_max
+):
+    payload = {
+        "summary": "测试摘要",
+        "lead_profile": lead_profile,
+        "requirements": requirements,
+        "decisions": decisions,
+        "tasks": [{"title": "跟进核对", "owner_role": "设计师", "due_date": None}],
+        "risks": [],
+        "questions": [],
+        "changes": changes,
+        "confidence": raw_conf,
+        "requires_human_review": True,
+    }
+
+    class InflatedProvider(MockProvider):
+        def analyze(self, _text, _images):
+            return payload
+
+    app.dependency_overrides[get_provider] = InflatedProvider
+    c = login(client)
+    intake = client.post(
+        P + "/intakes",
+        headers=c,
+        json={"customer_name": "测试客户", "text": text, "processing_consent": True},
+    ).json()
+    run = client.post(f'{P}/intakes/{intake["id"]}/analyze', headers=c).json()
+    assert run["status"] == "completed"
+    calibrated = run["result_json"]["confidence"]
+    assert calibrated <= expected_max
+    if expected_max == 0.95:
+        assert calibrated == 0.95
+    if "只做厨房局部改造" in text:
+        assert calibrated >= 0.5
+
+
+def test_mock_provider_and_vision_confidence_calibration():
+    assert extract_project_facts("客户明天上午来店里聊聊，具体需求还没说。")["confidence"] <= 0.3
+    assert extract_project_facts("你好")["confidence"] <= 0.3
+    assert extract_project_facts("房子120平米，风格和预算都还没定，先做个初步沟通。")["confidence"] <= 0.55
+    assert extract_project_facts("只做厨房局部改造，6平米，把原来的门板换成浅木色，台面先不动。预算这块我还没算。")["confidence"] >= 0.5
+    assert extract_project_facts("92平米三居室，现代简约风格，预算18万元。厨房增加收纳柜。")["confidence"] >= 0.7
+
+    from app.schemas import AnalysisResult
+    vision_result = AnalysisResult.model_validate({
+        "summary": "从户型图提取面积、风格与预算需求",
+        "lead_profile": {"area_sqm": "98", "style": "现代简约", "budget_cny": "220000"},
+        "requirements": ["厨房增设高柜"],
+        "decisions": [],
+        "tasks": [],
+        "risks": [],
+        "questions": [],
+        "changes": [],
+        "confidence": 0.9,
+        "requires_human_review": True,
+    })
+    assert calibrate_confidence(vision_result, "", image_count=1).confidence == 0.9
+    empty_vision = vision_result.model_copy(update={"lead_profile": {}, "requirements": []})
+    assert calibrate_confidence(empty_vision, "", image_count=1).confidence <= 0.3

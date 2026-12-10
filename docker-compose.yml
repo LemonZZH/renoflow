@@ -19,6 +19,7 @@ services:
       AI_VISION: ${AI_VISION:-false}
       AI_TIMEOUT: ${AI_TIMEOUT:-60}
       AI_MAX_TOKENS: ${AI_MAX_TOKENS:-5000}
+      AI_REASONING_EFFORT: ${AI_REASONING_EFFORT:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:4188,http://localhost:5174,http://localhost:5173}
       WECHAT_APP_ID: ${WECHAT_APP_ID:-}
       WECHAT_APP_SECRET: ${WECHAT_APP_SECRET:-}
