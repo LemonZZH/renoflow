@@ -31,13 +31,19 @@ export function safeRedirect(value: string | null, mode: Mode) {
   return value;
 }
 export async function verify(mode: Mode): Promise<InitialState> {
+  const navCollapsed = typeof window !== 'undefined' && window.innerWidth < 992;
   const token = savedSession(mode)?.access_token;
-  if (!token) return { mode };
+  if (!token) return { mode, navCollapsed };
   try {
-    return { mode, token, currentUser: await api<User>('/auth/me', token) };
+    return {
+      mode,
+      token,
+      navCollapsed,
+      currentUser: await api<User>('/auth/me', token),
+    };
   } catch {
     localStorage.removeItem('renoflow_' + mode);
-    return { mode };
+    return { mode, navCollapsed };
   }
 }
 export function changeMode(mode: Mode) {
