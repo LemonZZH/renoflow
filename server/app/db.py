@@ -52,6 +52,14 @@ def ensure_compat_schema() -> None:
                     connection.execute(text("ALTER TABLE users ADD COLUMN password_hash VARCHAR(240)"))
                 if "is_active" not in columns:
                     connection.execute(text("ALTER TABLE users ADD COLUMN is_active BOOLEAN NOT NULL DEFAULT 1"))
+                if "real_name" not in columns:
+                    connection.execute(text("ALTER TABLE users ADD COLUMN real_name VARCHAR(120)"))
+                if "job_title" not in columns:
+                    connection.execute(text("ALTER TABLE users ADD COLUMN job_title VARCHAR(120)"))
+                if "phone" not in columns:
+                    connection.execute(text("ALTER TABLE users ADD COLUMN phone VARCHAR(40)"))
+                if "email" not in columns:
+                    connection.execute(text("ALTER TABLE users ADD COLUMN email VARCHAR(160)"))
                 connection.execute(text("CREATE INDEX IF NOT EXISTS ix_users_login_name ON users (login_name)"))
             if "analysis_runs" in tables:
                 run_columns = {column["name"] for column in inspector.get_columns("analysis_runs")}

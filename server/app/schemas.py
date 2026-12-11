@@ -11,9 +11,12 @@ class ORMModel(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+StaffRole = Literal["company_admin", "project_manager", "designer", "staff"]
+
+
 class DemoLoginRequest(Input):
     name: str = Field(default="面试官体验", min_length=1, max_length=120)
-    role: Literal["company_admin", "customer"] = "company_admin"
+    role: Literal["company_admin", "project_manager", "designer", "staff", "customer"] = "company_admin"
     sandbox_id: str | None = Field(default=None, min_length=6, max_length=64)
 
 
@@ -29,6 +32,10 @@ class PasswordLoginRequest(Input):
 class UserOut(ORMModel):
     id: str
     name: str
+    real_name: str | None = None
+    job_title: str | None = None
+    phone: str | None = None
+    email: str | None = None
     role: str
     organization_id: str
 
@@ -36,7 +43,11 @@ class UserOut(ORMModel):
 class StaffOut(ORMModel):
     id: str
     name: str
-    role: Literal["company_admin", "staff"]
+    real_name: str | None = None
+    job_title: str | None = None
+    phone: str | None = None
+    email: str | None = None
+    role: StaffRole
     organization_id: str
     login_name: str | None
     is_active: bool
@@ -46,8 +57,12 @@ class StaffOut(ORMModel):
 class StaffCreate(Input):
     login: str = Field(min_length=1, max_length=120)
     name: str = Field(min_length=1, max_length=120)
+    real_name: str | None = Field(default=None, max_length=120)
+    job_title: str | None = Field(default=None, max_length=120)
+    phone: str | None = Field(default=None, max_length=40)
+    email: str | None = Field(default=None, max_length=160)
     password: str = Field(min_length=12, max_length=256)
-    role: Literal["company_admin", "staff"] = "staff"
+    role: StaffRole = "staff"
 
 
 class StaffPasswordUpdate(Input):

@@ -20,7 +20,6 @@ export default function Projects() {
   return (
     <PageContainer
       title="装修项目"
-      subTitle="一个项目空间，连接需求、资料和每一步行动。"
       extra={[
         <Link to="/leads" key="leads">
           <Button type="primary" icon={<ArrowRightOutlined aria-hidden="true" />} iconPlacement="end">

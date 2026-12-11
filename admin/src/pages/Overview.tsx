@@ -32,7 +32,6 @@ export default function Overview() {
   return (
     <PageContainer
       title="工作概览"
-      subTitle="把分散的沟通，整理成有序的下一步。"
       extra={[<IntakeModal key="intake" />]}
       className="overview-page"
     >
@@ -102,7 +101,6 @@ export default function Overview() {
               <ArrowUpOutlined aria-hidden="true" className="metric-arrow" />
             </div>
             <Statistic title={x.title} value={x.value} loading={w.loading} />
-            <div className="metric-note">{x.note}</div>
           </Link>
         ))}
       </div>
@@ -110,7 +108,6 @@ export default function Overview() {
         <ProCard variant="outlined" className="task-distribution">
           <SectionTitle
             title="项目任务进展"
-            sub="只统计已人工确认的任务，取消任务不计入完成比例。"
             extra={<Tag>当前工作区</Tag>}
           />
           <div className="distribution-body">
@@ -137,9 +134,6 @@ export default function Overview() {
                   <strong>{x.count}</strong>
                 </div>
               ))}
-              <div className="distribution-caption">
-                共 {active.length} 项有效任务 · 实际任务状态
-              </div>
             </div>
             <div className="completion-circle">
               <Progress
@@ -161,14 +155,13 @@ export default function Overview() {
           </div>
         </ProCard>
         <ProCard variant="outlined" className="attention-center">
-          <SectionTitle title="待办中心" sub="关注需要回应的事项" />
+          <SectionTitle title="待办中心" />
           <Link to="/leads" className="attention-row">
             <span className="attention-glyph">
               <TeamOutlined aria-hidden="true" />
             </span>
             <span>
               <strong>核对客户需求</strong>
-              <small>查看原始资料，确认 AI 整理结果</small>
             </span>
             <b>{fresh.length}</b>
             <ArrowRightOutlined aria-hidden="true" />
@@ -179,7 +172,6 @@ export default function Overview() {
             </span>
             <span>
               <strong>跟进项目变更</strong>
-              <small>费用和工期需双方最终确认</small>
             </span>
             <b>{waiting}</b>
             <ArrowRightOutlined aria-hidden="true" />
@@ -190,7 +182,6 @@ export default function Overview() {
             </span>
             <span>
               <strong>审核营销草稿</strong>
-              <small>发布前核查事实和敏感信息</small>
             </span>
             <b>{w.drafts.length}</b>
             <ArrowRightOutlined aria-hidden="true" />
@@ -200,7 +191,6 @@ export default function Overview() {
       <ProCard variant="outlined" className="recent-leads">
         <SectionTitle
           title="最近客户需求"
-          sub="每一次咨询，都值得认真回应。"
           extra={
             <Link to="/leads">
               全部线索 <ArrowRightOutlined aria-hidden="true" />

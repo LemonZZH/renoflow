@@ -4,9 +4,9 @@ import {
   HomeOutlined,
   LogoutOutlined,
   MenuOutlined,
-  SafetyCertificateOutlined,
   SwapOutlined,
   SyncOutlined,
+  UserSwitchOutlined,
 } from '@ant-design/icons';
 import {
   history,
@@ -19,7 +19,13 @@ import { Avatar, Button, Dropdown, Tag, Tooltip } from 'antd';
 import { useEffect, useState } from 'react';
 import settings from '../config/defaultSettings';
 import { ProjectShortcut } from './components/common';
-import { health, type Health } from './services/api';
+import {
+  type DemoSession,
+  health,
+  type Health,
+  label,
+  post,
+} from './services/api';
 import {
   changeMode,
   type InitialState,
@@ -82,6 +88,7 @@ function WorkspaceBrand() {
 }
 function SiderProjects() {
   const { projects } = useModel('workspace');
+  if (!projects.length) return null;
   return (
     <div className="sider-projects">
       <span className="nav-caption">
@@ -90,15 +97,17 @@ function SiderProjects() {
       {projects.slice(0, 4).map((p) => (
         <ProjectShortcut key={p.id} project={p} />
       ))}
-      {!projects.length && <p>将已核对的线索转为项目，开始协作。</p>}
-      <div className="sider-assist">
-        <SafetyCertificateOutlined aria-hidden="true" />
-        <strong>让重要决定，有据可依。</strong>
-        <p>AI 辅助整理 · 人工确认后生效</p>
-      </div>
     </div>
   );
 }
+
+const DEMO_ROLES = [
+  { role: 'company_admin', name: '工作室管理员', label: '企业管理员 · 工作室管理员' },
+  { role: 'project_manager', name: '筑匠工长', label: '项目经理 · 筑匠工长' },
+  { role: 'designer', name: '蓝图主案', label: '主案设计师 · 蓝图主案' },
+  { role: 'staff', name: '暖居顾问', label: '工程/客服顾问 · 暖居顾问' },
+] as const;
+
 function HeaderActions() {
   const { initialState } = useModel('@@initialState');
   const { refresh } = useModel('workspace');
@@ -106,7 +115,50 @@ function HeaderActions() {
   useEffect(() => {
     health().then(setHealthState).catch(() => setHealthState(undefined));
   }, []);
+
+  async function switchDemoRole(role: string, name: string) {
+    const sandboxId = localStorage.getItem('renoflow_sandbox_id') || undefined;
+    const session = await post<DemoSession>('/auth/demo-login', '', {
+      name,
+      role,
+      sandbox_id: sandboxId,
+    });
+    if (session.sandbox_id) {
+      localStorage.setItem('renoflow_sandbox_id', session.sandbox_id);
+    }
+    localStorage.setItem('renoflow_admin', JSON.stringify(session));
+    window.location.reload();
+  }
+
   const envLabel = healthState?.demo_mode ? '演示沙箱' : '生产工作台';
+  const currentRole = initialState?.currentUser?.role || 'staff';
+  const menuItems = [
+    ...(healthState?.demo_mode
+      ? [
+          {
+            key: 'role-switch',
+            type: 'group' as const,
+            label: '切换权限视角（体验 RBAC）',
+            children: DEMO_ROLES.map((item) => ({
+              key: 'switch-' + item.role,
+              icon: <UserSwitchOutlined aria-hidden="true" />,
+              label:
+                item.label + (currentRole === item.role ? '（当前）' : ''),
+              disabled: currentRole === item.role,
+              onClick: () => void switchDemoRole(item.role, item.name),
+            })),
+          },
+          { type: 'divider' as const },
+        ]
+      : []),
+    {
+      key: 'logout',
+      icon: <LogoutOutlined aria-hidden="true" />,
+      label: '退出登录',
+      onClick: () => logout('admin'),
+    },
+  ];
+
   return (
     <div className="header-actions-bar">
       {healthState?.model && (
@@ -127,8 +179,11 @@ function HeaderActions() {
       >
         {envLabel}
       </Tag>
+      <Tag variant="filled" color="purple" className="header-pill">
+        {label(currentRole)}
+      </Tag>
       <span className="header-divider" aria-hidden="true" />
-      <Tooltip title="刷新工作台数据">
+      <Tooltip title="刷新">
         <Button
           aria-label="刷新数据"
           type="text"
@@ -144,18 +199,7 @@ function HeaderActions() {
       >
         客户体验
       </Button>
-      <Dropdown
-        menu={{
-          items: [
-            {
-              key: 'logout',
-              icon: <LogoutOutlined aria-hidden="true" />,
-              label: '退出登录',
-              onClick: () => logout('admin'),
-            },
-          ],
-        }}
-      >
+      <Dropdown menu={{ items: menuItems }}>
         <Button type="text" className="user-menu">
           <Avatar
             size={26}
@@ -192,7 +236,6 @@ export const layout: RunTimeLayoutConfig = ({
       <Avatar shape="square">R</Avatar>
       <span>
         <strong>家装工作室</strong>
-        <small>项目协作与客户服务</small>
       </span>
     </div>
   ),
@@ -219,15 +262,11 @@ export const layout: RunTimeLayoutConfig = ({
     ) : (
       dom
     ),
-  headerContentRender: () => (
-    <span className="header-caption">
-      RenoFlow Studio <span>/</span> AI 协作与人工确认工作台
-    </span>
-  ),
+  headerContentRender: () => null,
   actionsRender: () => [<HeaderActions key="actions" />],
   footerRender: () => (
     <div className="app-footer">
-      RenoFlow AI Studio <span>结构化提取 · Function Calling 审批 · pgvector RAG · 全链路可观测</span>
+      <span>RenoFlow AI Studio</span>
     </div>
   ),
   unAccessible: (

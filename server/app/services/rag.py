@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from .. import models as m
 from ..config import settings
 from ..db import has_pgvector
-from ..security import CurrentUser
+from ..security import CurrentUser, can_view_profile, serialize_user_for_viewer
 from ..workflow import owned
 from .parsers import chunk_segments, parse_document_segments
 
@@ -631,7 +631,94 @@ _KB_CHAT_TOOLS: list[dict[str, Any]] = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "lookup_workspace_directory",
+            "description": "查询当前工作区内的角色与成员名录（企业管理员、项目经理、主案设计师、工程/客服顾问、客户），严格按当前提问者权限返回可见的模拟名、实名、岗位与联系方式。只要问题涉及审批人、负责人、管理员、项目经理、设计师、客服、客诉处理或具体成员，必须调用此工具并在回答中写出对应成员名字。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "role": {
+                        "type": "string",
+                        "enum": ["all", "company_admin", "project_manager", "designer", "staff", "customer"],
+                        "description": "可选：按角色筛选，默认 all",
+                    },
+                    "query": {
+                        "type": "string",
+                        "description": "可选：按姓名、别名或岗位关键词筛选",
+                    },
+                },
+                "required": [],
+                "additionalProperties": False,
+            },
+        },
+    },
 ]
+
+_ROLE_MENTION_HINTS: list[tuple[str, tuple[str, ...]]] = [
+    ("company_admin", ("企业管理员", "工作室管理员", "管理员", "总负责人", "终审")),
+    ("project_manager", ("项目经理", "工长", "施工经理", "现场经理")),
+    ("designer", ("主案设计师", "设计师", "首席空间设计师")),
+    ("staff", ("客服经理", "客服顾问", "工程顾问", "客服", "顾问")),
+]
+
+
+def _extract_mentioned_users(
+    db: Session,
+    viewer: CurrentUser,
+    query: str,
+    answer_text: str,
+    directory_hits: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Collect RBAC-serialized workspace users referenced by name or role in the conversation turn."""
+    rows = db.scalars(
+        select(m.User)
+        .where(m.User.organization_id == viewer.organization_id, m.User.is_active.is_(True))
+        .order_by(m.User.created_at, m.User.name)
+    ).all()
+
+    matched_by_id: dict[str, dict[str, Any]] = {}
+    for item in directory_hits:
+        uid = item.get("id")
+        if uid and uid not in matched_by_id:
+            matched_by_id[uid] = item
+
+    combined_answer = answer_text or ""
+    combined_all = f"{query}\n{combined_answer}"
+
+    mentioned_roles: set[str] = set()
+    for role_key, keywords in _ROLE_MENTION_HINTS:
+        if any(kw in combined_all for kw in keywords):
+            mentioned_roles.add(role_key)
+
+    for row in rows:
+        if not can_view_profile(viewer, row):
+            continue
+        serialized = serialize_user_for_viewer(viewer, row)
+        name_hit = bool(serialized["name"] and serialized["name"] in combined_all)
+        real_hit = bool(serialized.get("real_name") and serialized["real_name"] in combined_all)
+        role_hit = row.role in mentioned_roles
+        if name_hit or real_hit or role_hit:
+            if row.id not in matched_by_id:
+                matched_by_id[row.id] = serialized
+
+    # Prioritize users explicitly named in answer text, then staff roles over customers
+    def sort_key(item: dict[str, Any]) -> tuple[int, int, str]:
+        in_ans = 0 if (
+            item["name"] in combined_answer
+            or (item.get("real_name") and item["real_name"] in combined_answer)
+        ) else 1
+        role_rank = {
+            "company_admin": 0,
+            "project_manager": 1,
+            "designer": 2,
+            "staff": 3,
+            "customer": 4,
+        }.get(item.get("role", ""), 5)
+        return (in_ans, role_rank, item.get("name", ""))
+
+    return sorted(matched_by_id.values(), key=sort_key)[:8]
 
 
 def _citations_from_hits(hits: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -746,6 +833,7 @@ def run_knowledge_chat_stream(
     )
     collected_hits: dict[str, dict[str, Any]] = {}
     ordered_hits: list[dict[str, Any]] = []
+    directory_hits: list[dict[str, Any]] = []
     usage_totals = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0, "estimated_cost": 0.0, "model": settings.ai_model}
 
     def merge_hits(new_hits: list[dict[str, Any]]) -> None:
@@ -832,6 +920,84 @@ def run_knowledge_chat_stream(
             summary = f"返回 {len(scoped)} 篇可见文档" + (f"（筛选：{vis}）" if vis not in {"", "all"} else "")
             return compact, summary, {"total": len(scoped), "titles": [d["title"] for d in items[:6]]}
 
+        if name == "lookup_workspace_directory":
+            role_arg = str(args.get("role") or "all").strip()
+            q_arg = str(args.get("query") or "").strip().lower()
+            q_terms = [t for t in re.split(r"[\s,，、/]+", q_arg) if len(t) >= 2]
+            stmt = (
+                select(m.User)
+                .where(m.User.organization_id == user.organization_id, m.User.is_active.is_(True))
+                .order_by(m.User.created_at, m.User.name)
+            )
+            if role_arg not in {"", "all"}:
+                stmt = stmt.where(m.User.role == role_arg)
+            u_rows = db.scalars(stmt).all()
+            all_visible = [
+                serialize_user_for_viewer(user, row)
+                for row in u_rows
+                if can_view_profile(user, row)
+            ]
+            if q_terms:
+                matched_users = [
+                    u for u in all_visible
+                    if any(
+                        term in " ".join(
+                            p for p in [
+                                u["name"],
+                                u.get("real_name") or "",
+                                u.get("role_label") or "",
+                                u.get("job_title") or "",
+                            ] if p
+                        ).lower()
+                        for term in q_terms
+                    )
+                ]
+                # Fallback to all permitted members when LLM passes generic intent terms like "审批人"
+                if not matched_users:
+                    matched_users = all_visible
+            else:
+                matched_users = all_visible
+            directory_hits.extend(matched_users)
+            compact = {
+                "ok": True,
+                "viewer_role": user.role,
+                "count": len(matched_users),
+                "members": [
+                    {
+                        "name": u["name"],
+                        "real_name": u.get("real_name"),
+                        "role": u["role"],
+                        "role_label": u["role_label"],
+                        "job_title": u.get("job_title"),
+                        "phone": u.get("phone"),
+                        "email": u.get("email"),
+                    }
+                    for u in matched_users[:12]
+                ],
+            }
+            names_preview = "、".join(
+                f"{u['name']}（{u['real_name']}）" if u.get("real_name") else u["name"]
+                for u in matched_users[:4]
+            )
+            summary = (
+                f"按当前权限返回 {len(matched_users)} 位成员"
+                + (f"：{names_preview}" if names_preview else "")
+            )
+            preview = {
+                "role_filter": role_arg,
+                "count": len(matched_users),
+                "members": [
+                    {
+                        "name": u["name"],
+                        "real_name": u.get("real_name"),
+                        "role": u["role_label"],
+                        "phone": u.get("phone"),
+                    }
+                    for u in matched_users[:6]
+                ],
+            }
+            return compact, summary, preview
+
         return {"ok": False, "error": f"未知工具：{name}"}, f"拒绝调用未知工具 {name}", {"error": "unknown_tool"}
 
     answer_text = ""
@@ -843,10 +1009,11 @@ def run_knowledge_chat_stream(
             {
                 "role": "system",
                 "content": (
-                    "你是 RenoFlow 家装知识库 AI 助理。你拥有只读工具可查询当前用户权限范围内的家装知识库、标准工序规范与文档清单。"
+                    "你是 RenoFlow 家装知识库 AI 助理。你拥有只读工具可查询当前用户权限范围内的家装知识库、标准工序规范、文档清单与成员名录。"
                     "1. 回答任何家装规范、点位、报价、质保、审批或内部 SOP 问题前，优先调用 search_knowledge_base 检索原文；"
-                    "若同时涉及标准工序参考工期/验收节点，可补充调用 lookup_renovation_standard；若用户问有哪些文档，调用 list_workspace_knowledge_docs。"
-                    "2. 严格只根据工具返回的原文事实回答，严禁编造未出现的价格、工期或承诺。"
+                    "若同时涉及标准工序参考工期/验收节点，可补充调用 lookup_renovation_standard；若用户问有哪些文档，调用 list_workspace_knowledge_docs；"
+                    "只要问题或制度涉及任何角色或人员（如企业管理员、工作室管理员、项目经理、主案设计师、工程/客服顾问、审批人、负责人或具体用户），必须同时调用 lookup_workspace_directory 查询成员名录，并在回复中明确写出对应人员的名字（如有实名权限可写「展示名（实名）」或直接使用其名字），方便用户点击查看其联系方式、操作记录与权限。"
+                    "2. 严格只根据工具返回的原文与名录事实回答，严禁编造未出现的价格、工期、姓名或联系方式。"
                     "3. 每个关键结论后必须保留原文出处标记（原样使用 [文档标题 p.页码] 格式）。"
                     "4. 若资料不足以确定最终价格或现场尺寸，明确说明须人工现场核对。"
                 ),
@@ -989,7 +1156,13 @@ def run_knowledge_chat_stream(
             break
 
         # Guarantee grounded retrieval if model answered directly without searching KB or failed
-        if not ordered_hits and (llm_failed or not any(t["name"] == "list_workspace_knowledge_docs" for t in tool_calls_log)):
+        if not ordered_hits and (
+            llm_failed
+            or not any(
+                t["name"] in {"list_workspace_knowledge_docs", "lookup_workspace_directory"}
+                for t in tool_calls_log
+            )
+        ):
             ret_step_id = next_step_id()
             ret_running = record_step({
                 "id": ret_step_id,
@@ -1086,6 +1259,7 @@ def run_knowledge_chat_stream(
         yield ("step", syn_done)
 
     citations = _citations_from_hits(ordered_hits)
+    mentioned_users = _extract_mentioned_users(db, user, query, answer_text, directory_hits)
     total_ms = round((time.perf_counter() - total_started) * 1000)
     payload = {
         "query": query,
@@ -1101,6 +1275,7 @@ def run_knowledge_chat_stream(
         "answer_mode": answer_mode if (answer_text or ordered_hits) else "no_match",
         "steps": steps,
         "tool_calls": tool_calls_log,
+        "mentioned_users": mentioned_users,
         "usage": usage_totals if usage_totals["total_tokens"] > 0 else None,
         "trace_id": trace_id,
     }

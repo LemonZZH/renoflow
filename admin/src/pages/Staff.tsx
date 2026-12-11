@@ -1,5 +1,6 @@
 import {
   CheckCircleOutlined,
+  EyeOutlined,
   LockOutlined,
   PlusOutlined,
   StopOutlined,
@@ -16,7 +17,24 @@ import { useModel } from '@umijs/max';
 import { App, Button, Modal, Popconfirm, Space, Tag } from 'antd';
 import { useCallback, useEffect, useState } from 'react';
 import { Blank } from '@/components/common';
-import { ApiError, changeStaffPassword, createStaff, date, listStaff, setStaffStatus, type Staff } from '@/services/api';
+import UserProfileDrawer from '@/components/UserProfileDrawer';
+import {
+  ApiError,
+  changeStaffPassword,
+  createStaff,
+  date,
+  label,
+  listStaff,
+  setStaffStatus,
+  type Staff,
+} from '@/services/api';
+
+const ROLE_COLORS: Record<string, string> = {
+  company_admin: 'gold',
+  project_manager: 'blue',
+  designer: 'purple',
+  staff: 'cyan',
+};
 
 function errorText(error: unknown) {
   return error instanceof ApiError ? error.message : '请求未完成，请稍后重试。';
@@ -31,6 +49,7 @@ export default function StaffPage() {
   const [loading, setLoading] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [passwordStaff, setPasswordStaff] = useState<Staff>();
+  const [inspectUserId, setInspectUserId] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
     if (!token) return;
@@ -52,25 +71,45 @@ export default function StaffPage() {
   const activeCount = rows.filter((row) => row.is_active).length;
   const columns: ProColumns<Staff>[] = [
     {
-      title: '员工',
+      title: '模拟名 / 实名',
       dataIndex: 'name',
-      render: (_, row) => <strong>{row.name}</strong>,
+      render: (_, row) => (
+        <button
+          type="button"
+          className="staff-name-trigger"
+          onClick={() => setInspectUserId(row.id)}
+        >
+          <strong>{row.name}</strong>
+          <small>
+            {row.real_name || '未登记实名'}
+            {row.job_title ? ` · ${row.job_title}` : ''}
+          </small>
+        </button>
+      ),
+    },
+    {
+      title: '角色',
+      dataIndex: 'role',
+      render: (_, row) => (
+        <Tag color={ROLE_COLORS[row.role] || 'default'}>{label(row.role)}</Tag>
+      ),
+    },
+    {
+      title: '联系方式',
+      dataIndex: 'phone',
+      responsive: ['md'],
+      render: (_, row) => (
+        <div className="staff-contact-cell">
+          <span>{row.phone || '-'}</span>
+          {row.email && <small>{row.email}</small>}
+        </div>
+      ),
     },
     {
       title: '登录账号',
       dataIndex: 'login_name',
-      copyable: true,
-      render: (_, row) => row.login_name || '未设置（仅演示账号）',
-    },
-    {
-      title: '权限',
-      dataIndex: 'role',
-      responsive: ['md'],
-      render: (_, row) => (
-        <Tag color={row.role === 'company_admin' ? 'gold' : 'blue'}>
-          {row.role === 'company_admin' ? '企业管理员' : '员工'}
-        </Tag>
-      ),
+      responsive: ['lg'],
+      render: (_, row) => row.login_name || '沙箱账号',
     },
     {
       title: '状态',
@@ -89,7 +128,7 @@ export default function StaffPage() {
     {
       title: '创建时间',
       dataIndex: 'created_at',
-      responsive: ['lg'],
+      responsive: ['xl'],
       render: (_, row) => date(row.created_at),
     },
     {
@@ -98,7 +137,15 @@ export default function StaffPage() {
       render: (_, row) => {
         const self = row.id === currentUserId;
         return (
-          <Space size={8} wrap>
+          <Space size={4} wrap>
+            <Button
+              type="link"
+              size="small"
+              icon={<EyeOutlined aria-hidden="true" />}
+              onClick={() => setInspectUserId(row.id)}
+            >
+              档案
+            </Button>
             <Button
               type="link"
               size="small"
@@ -109,11 +156,6 @@ export default function StaffPage() {
             </Button>
             <Popconfirm
               title={row.is_active ? '停用这个账号？' : '重新启用这个账号？'}
-              description={
-                row.is_active
-                  ? '停用后无法登录企业工作台。'
-                  : '启用后可继续使用原密码登录。'
-              }
               okText={row.is_active ? '停用' : '启用'}
               cancelText="取消"
               disabled={self && row.is_active}
@@ -131,7 +173,6 @@ export default function StaffPage() {
                 type="link"
                 size="small"
                 disabled={self && row.is_active}
-                title={self && row.is_active ? '当前登录账号不能停用' : undefined}
               >
                 {row.is_active ? '停用' : '启用'}
               </Button>
@@ -144,8 +185,7 @@ export default function StaffPage() {
 
   return (
     <PageContainer
-      title="员工账号"
-      subTitle="管理企业工作台的登录账号、权限和可用状态。"
+      title="角色与成员"
       extra={[
         <Button
           key="create"
@@ -153,13 +193,13 @@ export default function StaffPage() {
           icon={<PlusOutlined aria-hidden="true" />}
           onClick={() => setCreateOpen(true)}
         >
-          创建员工账号
+          创建成员账号
         </Button>,
       ]}
     >
       <div className="list-summary-strip staff-summary">
         <span>
-          <b>{rows.length}</b> 个企业账号
+          <b>{rows.length}</b> 位企业成员
         </span>
         <span>
           <i className="status-dot" />
@@ -174,22 +214,29 @@ export default function StaffPage() {
         rowKey="id"
         className="staff-table"
         search={false}
-        headerTitle="账号列表"
+        headerTitle="成员列表"
         options={{ reload, density: true, setting: false }}
         loading={loading}
         dataSource={rows}
         pagination={{ defaultPageSize: 10 }}
         locale={{
-          emptyText: <Blank text="还没有企业员工账号，请先创建一个账号。" />,
+          emptyText: <Blank text="暂无企业成员账号" />,
         }}
         columns={columns}
       />
+
+      <UserProfileDrawer
+        token={token}
+        userId={inspectUserId}
+        onClose={() => setInspectUserId(null)}
+      />
+
       <Modal
-        title="创建员工账号"
+        title="创建成员账号"
         open={createOpen}
         footer={null}
         destroyOnClose
-        width={520}
+        width={540}
         onCancel={() => setCreateOpen(false)}
       >
         <ProForm
@@ -202,9 +249,13 @@ export default function StaffPage() {
                 login: values.login,
                 password: values.password,
                 name: values.name,
+                real_name: values.real_name,
+                job_title: values.job_title,
+                phone: values.phone,
+                email: values.email,
                 role: values.role,
               });
-              message.success('员工账号已创建');
+              message.success('成员账号已创建');
               setCreateOpen(false);
               await reload();
               return true;
@@ -216,9 +267,47 @@ export default function StaffPage() {
         >
           <ProFormText
             name="name"
-            label="员工姓名"
-            rules={[{ required: true, message: '请输入员工姓名' }]}
-            fieldProps={{ maxLength: 80, autoComplete: 'name' }}
+            label="模拟名（对外展示名）"
+            placeholder="例如：星辰总控 / 筑匠工长"
+            rules={[{ required: true, message: '请输入模拟名' }]}
+            fieldProps={{ maxLength: 80 }}
+          />
+          <ProFormText
+            name="real_name"
+            label="真实姓名"
+            placeholder="例如：周明远"
+            rules={[{ required: true, message: '请输入真实姓名' }]}
+            fieldProps={{ maxLength: 80 }}
+          />
+          <ProFormSelect
+            name="role"
+            label="角色权限"
+            initialValue="project_manager"
+            options={[
+              { label: '企业管理员', value: 'company_admin' },
+              { label: '项目经理', value: 'project_manager' },
+              { label: '主案设计师', value: 'designer' },
+              { label: '工程/客服顾问', value: 'staff' },
+            ]}
+            rules={[{ required: true }]}
+          />
+          <ProFormText
+            name="job_title"
+            label="岗位头衔"
+            placeholder="例如：高级工程项目经理"
+            fieldProps={{ maxLength: 80 }}
+          />
+          <ProFormText
+            name="phone"
+            label="联系电话"
+            placeholder="138-0013-8801"
+            fieldProps={{ maxLength: 40 }}
+          />
+          <ProFormText
+            name="email"
+            label="工作邮箱"
+            placeholder="name@renoflow.studio"
+            fieldProps={{ maxLength: 160 }}
           />
           <ProFormText
             name="login"
@@ -232,41 +321,15 @@ export default function StaffPage() {
             rules={[{ required: true, min: 12, message: '密码至少 12 位' }]}
             fieldProps={{ maxLength: 256, autoComplete: 'new-password' }}
           />
-          <ProFormText.Password
-            name="confirmPassword"
-            label="确认密码"
-            dependencies={['password']}
-            rules={[
-              { required: true, message: '请再次输入密码' },
-              ({ getFieldValue }) => ({
-                validator(_, value) {
-                  return !value || getFieldValue('password') === value
-                    ? Promise.resolve()
-                    : Promise.reject(new Error('两次输入的密码不一致'));
-                },
-              }),
-            ]}
-            fieldProps={{ maxLength: 256, autoComplete: 'new-password' }}
-          />
-          <ProFormSelect
-            name="role"
-            label="权限"
-            initialValue="staff"
-            options={[
-              { label: '员工', value: 'staff' },
-              { label: '企业管理员', value: 'company_admin' },
-            ]}
-            extra="企业管理员可以管理员工账号和查看操作记录。"
-            rules={[{ required: true }]}
-          />
         </ProForm>
       </Modal>
+
       <Modal
         title={'修改密码 · ' + (passwordStaff?.name || '')}
         open={!!passwordStaff}
         footer={null}
         destroyOnClose
-        width={520}
+        width={500}
         onCancel={() => setPasswordStaff(undefined)}
       >
         <ProForm
@@ -290,22 +353,6 @@ export default function StaffPage() {
             name="password"
             label="新密码"
             rules={[{ required: true, min: 12, message: '密码至少 12 位' }]}
-            fieldProps={{ maxLength: 256, autoComplete: 'new-password' }}
-          />
-          <ProFormText.Password
-            name="confirmPassword"
-            label="确认新密码"
-            dependencies={['password']}
-            rules={[
-              { required: true, message: '请再次输入新密码' },
-              ({ getFieldValue }) => ({
-                validator(_, value) {
-                  return !value || getFieldValue('password') === value
-                    ? Promise.resolve()
-                    : Promise.reject(new Error('两次输入的密码不一致'));
-                },
-              }),
-            ]}
             fieldProps={{ maxLength: 256, autoComplete: 'new-password' }}
           />
         </ProForm>

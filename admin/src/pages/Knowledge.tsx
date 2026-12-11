@@ -47,12 +47,12 @@ import {
 } from 'antd';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Blank, LoadError, Loading, useJob } from '@/components/common';
+import UserProfileDrawer from '@/components/UserProfileDrawer';
 import {
   createKnowledgeDoc,
   date,
   deleteKnowledgeDoc,
-  health,
-  type Health,
+  type DirectoryUser,
   type KnowledgeChatTurn,
   type KnowledgeDoc,
   type KnowledgeExecutionStep,
@@ -83,7 +83,11 @@ type ChatMessage = {
 
 const STARTER_PROMPTS: StarterPrompt[] = [
   {
-    tag: '多工具协作 · 知识库 + 标准工序',
+    tag: '角色与审批权责',
+    question: '单笔超过15000元的变更和P0漏水客诉分别由谁审批与处理？',
+  },
+  {
+    tag: '施工工艺 + 标准工序',
     question: '卫生间防水闭水试验要做多少小时，淋浴区刷多高？标准工期几天？',
   },
   {
@@ -91,12 +95,8 @@ const STARTER_PROMPTS: StarterPrompt[] = [
     question: '13套嵌入式洗碗机水电阶段要怎么预留尺寸和插座？',
   },
   {
-    tag: '文档清单工具',
-    question: '当前知识库里有哪些文档？分别是什么可见权限？',
-  },
-  {
-    tag: '内部红线 · 权限测试',
-    question: '整装项目综合毛利率红线是多少？单笔超过15000元的变更由谁终审？',
+    tag: '团队名录查询',
+    question: '工作室管理员、项目经理和主案设计师分别是谁？',
   },
 ];
 
@@ -116,6 +116,7 @@ const TOOL_LABELS: Record<string, string> = {
   search_knowledge_base: '检索知识库切片',
   lookup_renovation_standard: '查询标准工序与工期',
   list_workspace_knowledge_docs: '列出已授权文档清单',
+  lookup_workspace_directory: '查询角色与成员名录',
 };
 
 function formatClock(d: Date): string {
@@ -144,12 +145,78 @@ function upsertStep(
   return copy;
 }
 
-function renderInlineRichText(text: string): ReactNode[] {
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function renderUserMentionsOnly(
+  text: string,
+  userLookup: Map<string, DirectoryUser>,
+  nameRegex: RegExp | null,
+  onSelectUser: (userId: string) => void,
+  keyPrefix: string,
+): ReactNode[] {
+  if (!nameRegex) return [text];
+  const parts = text.split(nameRegex);
+  return parts.map((part, idx) => {
+    if (!part) return null;
+    const matched = userLookup.get(part);
+    if (matched) {
+      return (
+        <button
+          key={`${keyPrefix}-u-${idx}`}
+          type="button"
+          className="rag-inline-user"
+          onClick={() => onSelectUser(matched.id)}
+        >
+          <UserOutlined aria-hidden="true" />
+          <span>{part}</span>
+        </button>
+      );
+    }
+    return <span key={`${keyPrefix}-t-${idx}`}>{part}</span>;
+  });
+}
+
+function renderInlineRichText(
+  text: string,
+  mentionedUsers: DirectoryUser[],
+  onSelectUser: (userId: string) => void,
+): ReactNode[] {
+  const userLookup = new Map<string, DirectoryUser>();
+  const names: string[] = [];
+  for (const u of mentionedUsers) {
+    if (u.name && u.name.length >= 2) {
+      userLookup.set(u.name, u);
+      names.push(u.name);
+    }
+    if (u.real_name && u.real_name.length >= 2) {
+      userLookup.set(u.real_name, u);
+      names.push(u.real_name);
+    }
+  }
+  const uniqueNames = Array.from(new Set(names)).sort(
+    (a, b) => b.length - a.length,
+  );
+  const nameRegex = uniqueNames.length
+    ? new RegExp(`(${uniqueNames.map(escapeRegExp).join('|')})`, 'g')
+    : null;
   const tokenRegex = /(\*\*[^*]+\*\*|\[[^\]]+\sp\.\d+\])/g;
   const parts = text.split(tokenRegex);
   return parts.map((part, idx) => {
+    if (!part) return null;
     if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
-      return <strong key={`b-${idx}`}>{part.slice(2, -2)}</strong>;
+      return (
+        <strong key={`b-${idx}`}>
+          {renderUserMentionsOnly(
+            part.slice(2, -2),
+            userLookup,
+            nameRegex,
+            onSelectUser,
+            `b${idx}`,
+          )}
+        </strong>
+      );
     }
     if (/^\[[^\]]+\sp\.\d+\]$/.test(part)) {
       return (
@@ -158,11 +225,25 @@ function renderInlineRichText(text: string): ReactNode[] {
         </span>
       );
     }
-    return <span key={`t-${idx}`}>{part}</span>;
+    return (
+      <span key={`s-${idx}`}>
+        {renderUserMentionsOnly(
+          part,
+          userLookup,
+          nameRegex,
+          onSelectUser,
+          `s${idx}`,
+        )}
+      </span>
+    );
   });
 }
 
-function renderFormattedAnswer(text: string): ReactNode {
+function renderFormattedAnswer(
+  text: string,
+  mentionedUsers: DirectoryUser[],
+  onSelectUser: (userId: string) => void,
+): ReactNode {
   const lines = text.split('\n');
   return lines.map((line, idx) => {
     const trimmed = line.trim();
@@ -171,13 +252,19 @@ function renderFormattedAnswer(text: string): ReactNode {
       return (
         <div key={`li-${idx}`} className="rag-msg-bullet">
           <span className="rag-msg-dot" aria-hidden="true" />
-          <div>{renderInlineRichText(trimmed.slice(2))}</div>
+          <div>
+            {renderInlineRichText(
+              trimmed.slice(2),
+              mentionedUsers,
+              onSelectUser,
+            )}
+          </div>
         </div>
       );
     }
     return (
       <p key={`p-${idx}`} className="rag-msg-para">
-        {renderInlineRichText(line)}
+        {renderInlineRichText(line, mentionedUsers, onSelectUser)}
       </p>
     );
   });
@@ -212,8 +299,8 @@ export default function Knowledge() {
   const [docs, setDocs] = useState<KnowledgeDoc[]>([]);
   const [loadingDocs, setLoadingDocs] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const [healthState, setHealthState] = useState<Health | undefined>();
   const [version, setVersion] = useState(0);
+  const [inspectUserId, setInspectUserId] = useState<string | null>(null);
 
   const [visFilter, setVisFilter] = useState<string>('all');
   const [draft, setDraft] = useState<string>('');
@@ -241,12 +328,6 @@ export default function Knowledge() {
 
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
   const reload = () => setVersion((v) => v + 1);
-
-  useEffect(() => {
-    health()
-      .then(setHealthState)
-      .catch(() => setHealthState(undefined));
-  }, []);
 
   useEffect(() => {
     if (!token) return;
@@ -395,7 +476,6 @@ export default function Knowledge() {
   return (
     <PageContainer
       title="知识库与 RAG 对话"
-      subTitle="文档解析切片（保留来源与页码）→ Agent 工具调用 → BM25 + 向量 RRF 混合检索 → Rerank → 多轮带出处对话"
       extra={[
         <Button
           key="seed"
@@ -534,21 +614,6 @@ export default function Knowledge() {
     >
       {loadError && <LoadError error={loadError} reload={reload} />}
 
-      <div className="rag-status-strip">
-        <Space wrap size={8}>
-          <Tag icon={<DatabaseOutlined aria-hidden="true" />}>
-            检索引擎：{healthState?.db_backend || 'sqlite'}
-          </Tag>
-          <Tag>Embedding：{healthState?.embedding_provider || 'openai'}</Tag>
-          <Tag>
-            对话模型：{healthState?.model || healthState?.provider || 'openai'}
-          </Tag>
-          <Tag color="geekblue">
-            已索引 {docs.length} 篇文档 · {totalChunks} 个切片
-          </Tag>
-        </Space>
-      </div>
-
       <div className="rag-workspace">
         <div className="rag-main-column">
           <div className="rag-chat-shell">
@@ -676,11 +741,7 @@ export default function Knowledge() {
                   <div className="rag-welcome-icon" aria-hidden="true">
                     <RobotOutlined />
                   </div>
-                  <h3>向家装知识库直接提问</h3>
-                  <p>
-                    基于已索引的 {docs.length} 篇文档（{totalChunks}{' '}
-                    个切片）实时展示 Agent 工具调用过程、检索依据与原文页码出处，支持连续多轮追问。
-                  </p>
+                  <h3>向家装知识库提问</h3>
                   <div className="rag-starter-grid">
                     {STARTER_PROMPTS.map((item) => (
                       <button
@@ -917,8 +978,41 @@ export default function Knowledge() {
                         ) : !msg.pending ? (
                           <>
                             <div className="rag-msg-body">
-                              {renderFormattedAnswer(msg.content)}
+                              {renderFormattedAnswer(
+                                msg.content,
+                                res?.mentioned_users || [],
+                                setInspectUserId,
+                              )}
                             </div>
+
+                            {res &&
+                              res.mentioned_users &&
+                              res.mentioned_users.length > 0 && (
+                                <div className="rag-msg-users">
+                                  <span className="rag-cite-label">
+                                    相关成员
+                                  </span>
+                                  {res.mentioned_users.map((u) => (
+                                    <button
+                                      key={u.id}
+                                      type="button"
+                                      className="rag-user-chip"
+                                      onClick={() => setInspectUserId(u.id)}
+                                    >
+                                      <UserOutlined aria-hidden="true" />
+                                      <strong>{u.name}</strong>
+                                      {u.real_name && (
+                                        <span className="rag-user-chip-real">
+                                          {u.real_name}
+                                        </span>
+                                      )}
+                                      <span className="rag-user-chip-role">
+                                        {u.role_label}
+                                      </span>
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
 
                             {res && res.citations.length > 0 && (
                               <div className="rag-msg-citations">
@@ -1078,7 +1172,7 @@ export default function Knowledge() {
                 />
                 <div className="rag-composer-bar">
                   <span className="rag-composer-hint">
-                    Enter 发送 · Shift + Enter 换行 · 对话中实时展示工具调用与检索耗时
+                    已索引 {docs.length} 篇文档 · {totalChunks} 个切片
                   </span>
                   <Button
                     type="primary"
@@ -1219,6 +1313,11 @@ export default function Knowledge() {
           </ProCard>
         </div>
       </div>
+      <UserProfileDrawer
+        token={token}
+        userId={inspectUserId}
+        onClose={() => setInspectUserId(null)}
+      />
     </PageContainer>
   );
 }

@@ -20,8 +20,9 @@ from sqlalchemy.orm import Session
 from . import models as m, schemas as s
 from .config import settings
 from .db import Base, IS_POSTGRES, SessionLocal, engine, ensure_compat_schema, get_db, has_pgvector
-from .security import (CurrentUser, create_token, get_current_user, require_company_admin,
-                       require_staff)
+from .security import (CurrentUser, ROLE_LABELS, STAFF_ROLES, can_view_profile,
+                       create_token, get_current_user, require_company_admin,
+                       require_staff, serialize_user_for_viewer)
 from .services.agent import (CallMetrics, get_provider, parse_analysis_with_metrics,
                              stream_analysis, generate_marketing_copy,
                              generate_client_update, redact)
@@ -183,7 +184,7 @@ def bootstrap_staff(db: Session) -> None:
         return
     existing = db.scalar(select(m.User).where(
         m.User.organization_id == "default",
-        m.User.role.in_(["company_admin", "staff"]),
+        m.User.role.in_(STAFF_ROLES),
     ))
     if existing:
         return
@@ -193,6 +194,10 @@ def bootstrap_staff(db: Session) -> None:
     user = m.User(
         organization_id="default",
         name="RenoFlow 管理员",
+        real_name="周明远",
+        job_title="工作室总负责人",
+        phone="138-0013-8801",
+        email="zhou.my@renoflow.studio",
         role="company_admin",
         login_name=login_name,
         password_hash=hash_password(settings.bootstrap_admin_password),
@@ -209,7 +214,7 @@ def password_login(body: s.PasswordLoginRequest, db: Session = Depends(get_db)):
     user = db.scalar(select(m.User).where(
         m.User.organization_id == "default",
         m.User.login_name == login_name,
-        m.User.role.in_(["company_admin", "staff"]),
+        m.User.role.in_(STAFF_ROLES),
         m.User.is_active.is_(True),
     ))
     if user is None or not verify_password(body.password, user.password_hash):
@@ -251,8 +256,89 @@ async def wechat_login(body: s.WechatLoginRequest, db: Session = Depends(get_db)
 
 
 @app.get(PREFIX + "/auth/me", response_model=s.UserOut)
-def me(user: CurrentUser = Depends(get_current_user)):
-    return user
+def me(user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    row = db.get(m.User, user.id)
+    return row if row is not None else user
+
+
+@app.get(PREFIX + "/directory")
+def list_directory(
+    role: str | None = None,
+    q: str | None = None,
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    stmt = (
+        select(m.User)
+        .where(m.User.organization_id == user.organization_id, m.User.is_active.is_(True))
+        .order_by(m.User.created_at, m.User.name)
+    )
+    if role and role != "all":
+        stmt = stmt.where(m.User.role == role)
+    rows = db.scalars(stmt).all()
+    needle = (q or "").strip().lower()
+    items = []
+    for row in rows:
+        if not can_view_profile(user, row):
+            continue
+        serialized = serialize_user_for_viewer(user, row)
+        if needle:
+            haystack = " ".join(
+                part for part in [
+                    serialized["name"],
+                    serialized.get("real_name") or "",
+                    serialized.get("role_label") or "",
+                    serialized.get("job_title") or "",
+                ] if part
+            ).lower()
+            if needle not in haystack:
+                continue
+        items.append(serialized)
+    return items
+
+
+@app.get(PREFIX + "/users/{target_id}/profile")
+def get_user_profile(
+    target_id: str,
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    target = db.get(m.User, target_id)
+    if target is None or target.organization_id != user.organization_id:
+        raise HTTPException(404, "用户不存在")
+    if not can_view_profile(user, target):
+        raise HTTPException(403, "当前角色无权查看该用户档案")
+
+    profile = serialize_user_for_viewer(user, target)
+    if profile["access_scope"]["can_view_audit_logs"]:
+        events = db.scalars(
+            select(m.AuditEvent)
+            .where(
+                m.AuditEvent.organization_id == user.organization_id,
+                (m.AuditEvent.actor_user_id == target.id) | (m.AuditEvent.entity_id == target.id),
+            )
+            .order_by(m.AuditEvent.created_at.desc())
+            .limit(15)
+        ).all()
+        profile["recent_audits"] = [
+            {
+                "id": ev.id,
+                "action": ev.action,
+                "entity_type": ev.entity_type,
+                "entity_id": ev.entity_id,
+                "trace_id": (ev.detail_json or {}).get("trace_id"),
+                "created_at": ev.created_at.isoformat(),
+                "detail": ev.detail_json or {},
+            }
+            for ev in events
+        ]
+        profile["audit_restricted_reason"] = None
+    else:
+        profile["recent_audits"] = []
+        profile["audit_restricted_reason"] = (
+            f"当前身份（{ROLE_LABELS.get(user.role, user.role)}）无权查看该成员的操作记录"
+        )
+    return profile
 
 
 @app.get(PREFIX + "/staff", response_model=list[s.StaffOut])
@@ -261,7 +347,7 @@ def list_staff(user: CurrentUser = Depends(require_company_admin), db: Session =
         select(m.User)
         .where(
             m.User.organization_id == user.organization_id,
-            m.User.role.in_(["company_admin", "staff"]),
+            m.User.role.in_(STAFF_ROLES),
         )
         .order_by(m.User.created_at, m.User.name)
     ).all()
@@ -275,7 +361,7 @@ def create_staff(body: s.StaffCreate, user: CurrentUser = Depends(require_compan
         raise HTTPException(422, "账号不能为空")
     existing = db.scalar(select(m.User).where(
         m.User.organization_id == user.organization_id,
-        m.User.role.in_(["company_admin", "staff"]),
+        m.User.role.in_(STAFF_ROLES),
         func.lower(m.User.login_name) == login_name.lower(),
     ))
     if existing is not None:
@@ -287,6 +373,10 @@ def create_staff(body: s.StaffCreate, user: CurrentUser = Depends(require_compan
     staff = m.User(
         organization_id=user.organization_id,
         name=body.name,
+        real_name=body.real_name,
+        job_title=body.job_title,
+        phone=body.phone,
+        email=body.email,
         role=body.role,
         login_name=login_name,
         password_hash=password_hash,
@@ -308,7 +398,7 @@ def change_staff_password(staff_id: str, body: s.StaffPasswordUpdate,
                           user: CurrentUser = Depends(require_company_admin),
                           db: Session = Depends(get_db)):
     staff = db.get(m.User, staff_id)
-    if staff is None or staff.organization_id != user.organization_id or staff.role not in {"company_admin", "staff"}:
+    if staff is None or staff.organization_id != user.organization_id or staff.role not in STAFF_ROLES:
         raise HTTPException(404, "员工账号不存在")
     try:
         staff.password_hash = hash_password(body.password)
@@ -325,7 +415,7 @@ def update_staff_status(staff_id: str, body: s.StaffStatusUpdate,
                         user: CurrentUser = Depends(require_company_admin),
                         db: Session = Depends(get_db)):
     staff = db.get(m.User, staff_id)
-    if staff is None or staff.organization_id != user.organization_id or staff.role not in {"company_admin", "staff"}:
+    if staff is None or staff.organization_id != user.organization_id or staff.role not in STAFF_ROLES:
         raise HTTPException(404, "员工账号不存在")
     if staff.id == user.id and not body.active:
         raise HTTPException(409, "不能停用当前登录账号")

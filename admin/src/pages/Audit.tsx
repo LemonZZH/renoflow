@@ -198,7 +198,6 @@ export default function AuditPage() {
   return (
     <PageContainer
       title="操作记录"
-      subTitle="追踪 Agent 链路耗时、成本与降级分类，并记录人工确认与授权审计（不保存资料正文）。"
     >
       {w.error && <LoadError error={w.error} reload={w.refresh} />}
       <ProCard

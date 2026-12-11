@@ -20,7 +20,6 @@ export default function Marketing() {
   return (
     <PageContainer
       title="营销草稿"
-      subTitle="用真实、已确认的资料，讲好项目的故事。"
     >
       {w.error && <LoadError error={w.error} reload={w.refresh} />}
       <div className="marketing-filters">

@@ -1240,6 +1240,146 @@ def test_rag_pipeline_citations_hybrid_rerank_and_permission_isolation(client, m
     assert not any("0.08mg/m3" in h["content"] for h in q_up_after.json()["hits"])
 
 
+def test_multi_role_directory_and_profile_rbac(client):
+    from app.security import create_token
+
+    with SessionLocal() as db:
+        admin_u = m.User(
+            organization_id="default",
+            name="星辰总控",
+            real_name="周明远",
+            job_title="工作室总负责人",
+            phone="138-0013-8801",
+            email="zhou.my@renoflow.studio",
+            role="company_admin",
+        )
+        pm_u = m.User(
+            organization_id="default",
+            name="筑匠工长",
+            real_name="陈志强",
+            job_title="高级工程项目经理",
+            phone="139-2210-6602",
+            email="chen.zq@renoflow.studio",
+            role="project_manager",
+        )
+        des_u = m.User(
+            organization_id="default",
+            name="蓝图主案",
+            real_name="林知微",
+            job_title="首席空间设计师",
+            phone="137-8820-4403",
+            email="lin.zw@renoflow.studio",
+            role="designer",
+        )
+        staff_u = m.User(
+            organization_id="default",
+            name="暖居顾问",
+            real_name="苏婉晴",
+            job_title="客户成功顾问",
+            phone="136-5510-2204",
+            email="su.wq@renoflow.studio",
+            role="staff",
+        )
+        cust1_u = m.User(
+            organization_id="default",
+            name="南山业主林女士",
+            real_name="林晓琳",
+            job_title="业主",
+            phone="135-1100-9901",
+            email="lin.xl@example.com",
+            role="customer",
+        )
+        cust2_u = m.User(
+            organization_id="default",
+            name="福田业主张先生",
+            real_name="张伟峰",
+            job_title="业主",
+            phone="135-1100-9902",
+            email="zhang.wf@example.com",
+            role="customer",
+        )
+        db.add_all([admin_u, pm_u, des_u, staff_u, cust1_u, cust2_u])
+        db.flush()
+        db.add(m.AuditEvent(
+            organization_id="default",
+            actor_user_id=pm_u.id,
+            action="update_task",
+            entity_type="tasks",
+            entity_id="task-rbac-1",
+            detail_json={"status": "done", "trace_id": "tr-pm-audit-1"},
+        ))
+        db.commit()
+        admin_h = {"Authorization": "Bearer " + create_token(admin_u)}
+        pm_h = {"Authorization": "Bearer " + create_token(pm_u)}
+        des_h = {"Authorization": "Bearer " + create_token(des_u)}
+        staff_h = {"Authorization": "Bearer " + create_token(staff_u)}
+        cust1_h = {"Authorization": "Bearer " + create_token(cust1_u)}
+        ids = {
+            "admin": admin_u.id,
+            "pm": pm_u.id,
+            "des": des_u.id,
+            "staff": staff_u.id,
+            "cust1": cust1_u.id,
+            "cust2": cust2_u.id,
+        }
+
+    # 1. Admin sees full real_name, full contact, and audit logs of PM
+    r_admin = client.get(f"{P}/users/{ids['pm']}/profile", headers=admin_h)
+    assert r_admin.status_code == 200
+    d_admin = r_admin.json()
+    assert d_admin["real_name"] == "陈志强"
+    assert d_admin["phone"] == "139-2210-6602"
+    assert d_admin["access_scope"]["can_view_audit_logs"] is True
+    assert any(a["trace_id"] == "tr-pm-audit-1" for a in d_admin["recent_audits"])
+
+    # 2. PM sees designer real_name + full contact + audits, but CANNOT view admin audits or manage /staff
+    r_pm_des = client.get(f"{P}/users/{ids['des']}/profile", headers=pm_h)
+    assert r_pm_des.status_code == 200
+    assert r_pm_des.json()["real_name"] == "林知微"
+    assert r_pm_des.json()["phone"] == "137-8820-4403"
+    assert r_pm_des.json()["access_scope"]["can_view_audit_logs"] is True
+    r_pm_admin = client.get(f"{P}/users/{ids['admin']}/profile", headers=pm_h)
+    assert r_pm_admin.status_code == 200
+    assert r_pm_admin.json()["access_scope"]["can_view_audit_logs"] is False
+    assert r_pm_admin.json()["recent_audits"] == []
+    assert client.get(f"{P}/staff", headers=pm_h).status_code == 403
+
+    # 3. Designer sees real_name, ONLY masked phone/email, NO other-user audit logs
+    r_des = client.get(f"{P}/users/{ids['pm']}/profile", headers=des_h)
+    assert r_des.status_code == 200
+    assert r_des.json()["real_name"] == "陈志强"
+    assert r_des.json()["phone"] == "139****6602"
+    assert r_des.json()["email"] == "ch***@renoflow.studio"
+    assert r_des.json()["access_scope"]["can_view_audit_logs"] is False
+    assert r_des.json()["recent_audits"] == []
+
+    # 4. Staff cannot see others' real_name, gets masked contact, NO others' audits
+    r_staff = client.get(f"{P}/users/{ids['pm']}/profile", headers=staff_h)
+    assert r_staff.status_code == 200
+    assert r_staff.json()["real_name"] is None
+    assert r_staff.json()["phone"] == "139****6602"
+    assert r_staff.json()["recent_audits"] == []
+
+    # 5. Customer NEVER sees staff real_name or contact or audits, and gets 403 on other customer
+    r_cust_pm = client.get(f"{P}/users/{ids['pm']}/profile", headers=cust1_h)
+    assert r_cust_pm.status_code == 200
+    assert r_cust_pm.json()["real_name"] is None
+    assert r_cust_pm.json()["phone"] is None
+    assert r_cust_pm.json()["email"] is None
+    assert r_cust_pm.json()["access_scope"]["contact_access"] == "hidden"
+    assert r_cust_pm.json()["recent_audits"] == []
+    assert client.get(f"{P}/users/{ids['cust2']}/profile", headers=cust1_h).status_code == 403
+
+    # 6. Directory listing & RAG mentioned_users obey viewer RBAC
+    cust_dir = client.get(f"{P}/directory", headers=cust1_h).json()
+    assert all(u["id"] != ids["cust2"] for u in cust_dir)
+    assert all(u["real_name"] is None for u in cust_dir if u["id"] != ids["cust1"])
+    q_role = client.post(f"{P}/knowledge/query", headers=admin_h, json={"query": "项目经理和管理员怎么分工？"})
+    assert q_role.status_code == 200
+    m_users = q_role.json().get("mentioned_users", [])
+    assert any(u["name"] == "筑匠工长" and u["real_name"] == "陈志强" for u in m_users)
+
+
 def test_trace_id_propagation_stage_timings_and_sse(client):
     c = login(client)
     staff = login(client, "company_admin", "观测管理员")

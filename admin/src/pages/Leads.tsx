@@ -92,7 +92,6 @@ export default function Leads() {
   return (
     <PageContainer
       title="客户线索"
-      subTitle="从原始需求到人工确认，让每个想法都有着落。"
       extra={[<IntakeModal key="intake" />]}
     >
       {w.error && <LoadError error={w.error} reload={w.refresh} />}
