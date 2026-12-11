@@ -282,5 +282,6 @@ class KnowledgeQueryRequest(Input):
     mode: Literal["hybrid", "bm25", "vector"] = "hybrid"
     use_rerank: bool = True
     generate_answer: bool = True
+    use_tools: bool = False
     project_id: str | None = None
     history: list[KnowledgeChatTurn] = Field(default_factory=list, max_length=12)

@@ -576,3 +576,532 @@ def answer_with_citations(
     bullets = [f"- {hit['content'][:160].strip()} {hit['citation']}" for hit in hits[:3]]
     answer = "依据已检索到的资料要点如下（具体报价与工期仍须工作人员现场核对）：\n" + "\n".join(bullets)
     return {"answer": answer, "citations": citations, "answer_mode": "extractive"}
+
+
+_MODE_LABELS = {"hybrid": "混合 RRF", "bm25": "BM25 词法", "vector": "向量语义"}
+
+_KB_CHAT_TOOLS: list[dict[str, Any]] = [
+    {
+        "type": "function",
+        "function": {
+            "name": "search_knowledge_base",
+            "description": "在当前用户权限可见的家装知识库与项目附件中执行混合检索（BM25 + 向量 RRF + Rerank），返回带原文页码出处 [文档标题 p.页码] 的切片。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {"type": "string", "description": "要检索的家装工艺、点位、报价、质保或内部规范问题/关键词"},
+                    "top_k": {"type": "integer", "minimum": 1, "maximum": 8, "description": "返回切片数量（1-8）"},
+                },
+                "required": ["query"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "lookup_renovation_standard",
+            "description": "查询家装标准工序的参考工期、前置依赖、常见风险和验收节点（如 拆改、水电、防水、瓦工、木工、油漆、定制柜、岩板台面、门窗）。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "topic": {"type": "string", "description": "工序或主材关键词，例如 水电、防水、岩板、定制柜、木门"},
+                },
+                "required": ["topic"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "list_workspace_knowledge_docs",
+            "description": "列出当前用户权限范围内可访问的知识库文档清单、可见级别和切片数量。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "visibility": {
+                        "type": "string",
+                        "enum": ["all", "org_shared", "project_scoped", "staff_internal", "customer_private"],
+                        "description": "可选：按可见范围筛选，默认 all",
+                    },
+                },
+                "required": [],
+                "additionalProperties": False,
+            },
+        },
+    },
+]
+
+
+def _citations_from_hits(hits: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    citations: list[dict[str, Any]] = []
+    seen: set[tuple[str, int]] = set()
+    for hit in hits:
+        key = (hit["document_id"], hit["page_number"])
+        if key not in seen:
+            seen.add(key)
+            citations.append({
+                "document_id": hit["document_id"],
+                "title": hit["document_title"],
+                "page_number": hit["page_number"],
+                "section": hit.get("section"),
+                "citation": hit["citation"],
+                "snippet": hit["content"][:180],
+            })
+    return citations
+
+
+def _lookup_standard_topics(topic: str) -> list[dict[str, Any]]:
+    from .tools import RENOVATION_STANDARDS
+
+    needle = topic.strip().lower()
+    matched = [
+        item for item in RENOVATION_STANDARDS
+        if needle in item["trade"].lower()
+        or any(kw.lower() in needle or needle in kw.lower() for kw in item["keywords"])
+    ]
+    return [
+        {
+            "trade": item["trade"],
+            "typical_days": item["typical_days"],
+            "dependencies": item["dependencies"],
+            "key_risks": item["key_risks"],
+            "checkpoint": item["checkpoint"],
+        }
+        for item in matched[:3]
+    ]
+
+
+def _parse_tool_arguments(raw_args: Any) -> dict[str, Any]:
+    if isinstance(raw_args, dict):
+        return raw_args
+    if isinstance(raw_args, str) and raw_args.strip():
+        try:
+            parsed = json.loads(raw_args)
+            if isinstance(parsed, dict):
+                return parsed
+        except json.JSONDecodeError:
+            return {}
+    return {}
+
+
+def run_knowledge_chat_stream(
+    db: Session,
+    user: CurrentUser,
+    provider,
+    *,
+    query: str,
+    top_k: int = 5,
+    mode: str = "hybrid",
+    use_rerank: bool = True,
+    generate_answer: bool = True,
+    use_tools: bool = True,
+    project_id: str | None = None,
+    history: list[dict[str, str]] | None = None,
+    trace_id: str = "",
+):
+    """Execute Knowledge Base RAG (with optional real Function Calling tools) and yield live step events."""
+    total_started = time.perf_counter()
+    steps: list[dict[str, Any]] = []
+    tool_calls_log: list[dict[str, Any]] = []
+    step_seq = 0
+
+    def next_step_id() -> str:
+        nonlocal step_seq
+        step_seq += 1
+        return f"step-{step_seq}"
+
+    def record_step(step: dict[str, Any]) -> dict[str, Any]:
+        for idx, existing in enumerate(steps):
+            if existing["id"] == step["id"]:
+                steps[idx] = step
+                return step
+        steps.append(step)
+        return step
+
+    # Step 1: Permission & context preparation
+    prep_started = time.perf_counter()
+    docs = permitted_documents(db, user, project_id=project_id)
+    retrieval_query = build_retrieval_query(query, history)
+    rewritten = retrieval_query != query.strip()
+    prep_step = record_step({
+        "id": next_step_id(),
+        "kind": "prepare",
+        "title": "权限校验与上下文理解" if rewritten else "权限范围检查",
+        "status": "done",
+        "detail": (
+            f"当前权限可见 {len(docs)} 篇文档"
+            + (f" · 已结合上文补全检索词：{retrieval_query}" if rewritten else "")
+        ),
+        "latency_ms": round((time.perf_counter() - prep_started) * 1000),
+    })
+    yield ("step", prep_step)
+
+    backend = "pgvector" if has_pgvector() else "sqlite"
+    embed_model = (
+        settings.ai_embedding_model
+        if settings.ai_embedding_provider == "openai"
+        else f"hash-{settings.ai_embedding_dim}"
+    )
+    collected_hits: dict[str, dict[str, Any]] = {}
+    ordered_hits: list[dict[str, Any]] = []
+    usage_totals = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0, "estimated_cost": 0.0, "model": settings.ai_model}
+
+    def merge_hits(new_hits: list[dict[str, Any]]) -> None:
+        for h in new_hits:
+            cid = h["chunk_id"]
+            if cid not in collected_hits or h["rerank_score"] > collected_hits[cid]["rerank_score"]:
+                collected_hits[cid] = h
+        ordered_hits[:] = sorted(
+            collected_hits.values(),
+            key=lambda x: (x["rerank_score"], x["rrf_score"]),
+            reverse=True,
+        )[: max(top_k, 4)]
+
+    def execute_chat_tool(name: str, args: dict[str, Any]) -> tuple[dict[str, Any], str, dict[str, Any]]:
+        nonlocal backend, embed_model
+        if name == "search_knowledge_base":
+            q_arg = str(args.get("query") or retrieval_query).strip()[:240]
+            k_arg = max(1, min(8, int(args.get("top_k") or top_k)))
+            ret = retrieve_chunks(
+                db,
+                user,
+                q_arg,
+                top_k=k_arg,
+                mode=mode,
+                use_rerank=use_rerank,
+                project_id=project_id,
+            )
+            backend = ret["backend"]
+            embed_model = ret["embedding_model"]
+            merge_hits(ret["hits"])
+            compact = {
+                "ok": True,
+                "mode": ret["mode"],
+                "reranked": ret["reranked"],
+                "hits_count": len(ret["hits"]),
+                "hits": [
+                    {
+                        "citation": h["citation"],
+                        "section": h.get("section"),
+                        "visibility": h["visibility"],
+                        "rerank_score": h["rerank_score"],
+                        "content": h["content"][:500],
+                    }
+                    for h in ret["hits"]
+                ],
+            }
+            top_cites = "、".join(h["citation"] for h in ret["hits"][:2])
+            summary = (
+                f"命中 {len(ret['hits'])} 条切片（{_MODE_LABELS.get(mode, mode)}"
+                f"{' + Rerank' if use_rerank else ''}）"
+                + (f" · {top_cites}" if top_cites else "")
+            )
+            preview = {
+                "query": q_arg,
+                "hits_count": len(ret["hits"]),
+                "top_citations": [h["citation"] for h in ret["hits"][:3]],
+            }
+            return compact, summary, preview
+
+        if name == "lookup_renovation_standard":
+            topic = str(args.get("topic") or "").strip()[:80]
+            matched = _lookup_standard_topics(topic) if topic else []
+            compact = {"ok": True, "topic": topic, "matched_count": len(matched), "standards": matched}
+            if matched:
+                trades = "、".join(f"{s['trade']}（{s['typical_days']}）" for s in matched[:2])
+                summary = f"命中 {len(matched)} 项标准工序：{trades}"
+            else:
+                summary = f"未匹配到「{topic}」对应的内置标准工序"
+            return compact, summary, {"topic": topic, "standards": matched}
+
+        if name == "list_workspace_knowledge_docs":
+            vis = str(args.get("visibility") or "all").strip()
+            scoped = docs if vis in {"", "all"} else [d for d in docs if d.visibility == vis]
+            items = [
+                {
+                    "title": d.title,
+                    "visibility": d.visibility,
+                    "source_type": d.source_type,
+                    "chunk_count": d.chunk_count,
+                }
+                for d in scoped[:20]
+            ]
+            compact = {"ok": True, "total": len(scoped), "documents": items}
+            summary = f"返回 {len(scoped)} 篇可见文档" + (f"（筛选：{vis}）" if vis not in {"", "all"} else "")
+            return compact, summary, {"total": len(scoped), "titles": [d["title"] for d in items[:6]]}
+
+        return {"ok": False, "error": f"未知工具：{name}"}, f"拒绝调用未知工具 {name}", {"error": "unknown_tool"}
+
+    answer_text = ""
+    answer_mode = "extractive"
+    can_use_llm_tools = bool(generate_answer and use_tools and hasattr(provider, "_request_message"))
+
+    if can_use_llm_tools:
+        messages: list[dict[str, Any]] = [
+            {
+                "role": "system",
+                "content": (
+                    "你是 RenoFlow 家装知识库 AI 助理。你拥有只读工具可查询当前用户权限范围内的家装知识库、标准工序规范与文档清单。"
+                    "1. 回答任何家装规范、点位、报价、质保、审批或内部 SOP 问题前，优先调用 search_knowledge_base 检索原文；"
+                    "若同时涉及标准工序参考工期/验收节点，可补充调用 lookup_renovation_standard；若用户问有哪些文档，调用 list_workspace_knowledge_docs。"
+                    "2. 严格只根据工具返回的原文事实回答，严禁编造未出现的价格、工期或承诺。"
+                    "3. 每个关键结论后必须保留原文出处标记（原样使用 [文档标题 p.页码] 格式）。"
+                    "4. 若资料不足以确定最终价格或现场尺寸，明确说明须人工现场核对。"
+                ),
+            },
+        ]
+        if history:
+            for turn in history[-6:]:
+                role = turn.get("role")
+                content = str(turn.get("content", "")).strip()
+                if role in {"user", "assistant"} and content:
+                    messages.append({"role": role, "content": content[:600]})
+        messages.append({"role": "user", "content": query})
+
+        llm_failed = False
+        for round_idx in range(3):
+            is_last_round = round_idx == 2
+            think_step_id = next_step_id()
+            running_step = record_step({
+                "id": think_step_id,
+                "kind": "llm",
+                "title": "规划检索与工具调用" if round_idx == 0 else "综合工具结果生成引用回答",
+                "status": "running",
+                "detail": f"模型 {settings.ai_model} 处理中…",
+                "latency_ms": 0,
+            })
+            yield ("step", running_step)
+
+            round_started = time.perf_counter()
+            try:
+                msg, metrics = provider._request_message(
+                    messages,
+                    operation="rag_agent_chat",
+                    tools=None if is_last_round else _KB_CHAT_TOOLS,
+                    tool_choice=None if is_last_round else "auto",
+                )
+            except Exception as exc:
+                err_step = record_step({
+                    **running_step,
+                    "status": "error",
+                    "detail": f"模型调用异常（已回退）：{type(exc).__name__}",
+                    "latency_ms": round((time.perf_counter() - round_started) * 1000),
+                })
+                yield ("step", err_step)
+                llm_failed = True
+                break
+
+            usage_totals["prompt_tokens"] += int(getattr(metrics, "prompt_tokens", 0) or 0)
+            usage_totals["completion_tokens"] += int(getattr(metrics, "completion_tokens", 0) or 0)
+            usage_totals["total_tokens"] += int(getattr(metrics, "total_tokens", 0) or 0)
+            usage_totals["estimated_cost"] = round(
+                usage_totals["estimated_cost"] + float(getattr(metrics, "estimated_cost", 0.0) or 0.0), 6
+            )
+            round_ms = round((time.perf_counter() - round_started) * 1000)
+            raw_tool_calls = msg.get("tool_calls") or []
+
+            if raw_tool_calls and not is_last_round:
+                tool_names = [
+                    str((tc.get("function") or {}).get("name") or "unknown")
+                    for tc in raw_tool_calls
+                ]
+                done_plan = record_step({
+                    **running_step,
+                    "status": "done",
+                    "detail": f"决定调用 {len(tool_names)} 个工具：{'、'.join(tool_names)}",
+                    "latency_ms": round_ms,
+                })
+                yield ("step", done_plan)
+
+                messages.append({
+                    "role": "assistant",
+                    "content": msg.get("content") or "",
+                    "tool_calls": raw_tool_calls,
+                })
+
+                for tc in raw_tool_calls[:4]:
+                    fn = tc.get("function") or {}
+                    t_name = str(fn.get("name") or "")
+                    t_args = _parse_tool_arguments(fn.get("arguments"))
+                    t_step_id = next_step_id()
+                    t_running = record_step({
+                        "id": t_step_id,
+                        "kind": "tool_call",
+                        "title": f"调用工具 {t_name}",
+                        "status": "running",
+                        "tool_name": t_name,
+                        "tool_mode": "read",
+                        "arguments": t_args,
+                        "detail": "执行只读查询中…",
+                        "latency_ms": 0,
+                    })
+                    yield ("step", t_running)
+
+                    t_started = time.perf_counter()
+                    t_result, t_summary, t_preview = execute_chat_tool(t_name, t_args)
+                    t_ms = round((time.perf_counter() - t_started) * 1000)
+                    t_ok = bool(t_result.get("ok", True))
+
+                    tool_calls_log.append({
+                        "name": t_name,
+                        "mode": "read",
+                        "arguments": t_args,
+                        "ok": t_ok,
+                        "latency_ms": t_ms,
+                        "summary": t_summary,
+                        "result": t_preview,
+                    })
+                    t_done = record_step({
+                        **t_running,
+                        "status": "done" if t_ok else "error",
+                        "detail": t_summary,
+                        "result_summary": t_summary,
+                        "result_preview": t_preview,
+                        "latency_ms": t_ms,
+                    })
+                    yield ("step", t_done)
+
+                    messages.append({
+                        "role": "tool",
+                        "tool_call_id": str(tc.get("id") or f"call_{t_step_id}"),
+                        "name": t_name,
+                        "content": json.dumps(t_result, ensure_ascii=False),
+                    })
+                continue
+
+            # Final assistant answer text
+            answer_text = str(msg.get("content") or "").strip()
+            answer_mode = "llm_agent" if tool_calls_log else "llm_grounded"
+            done_llm = record_step({
+                **running_step,
+                "title": "生成带出处回答",
+                "status": "done",
+                "detail": (
+                    f"{settings.ai_model} · {usage_totals['total_tokens']} tokens"
+                    if usage_totals["total_tokens"]
+                    else f"{settings.ai_model} 已完成回答"
+                ),
+                "latency_ms": round_ms,
+            })
+            yield ("step", done_llm)
+            break
+
+        # Guarantee grounded retrieval if model answered directly without searching KB or failed
+        if not ordered_hits and (llm_failed or not any(t["name"] == "list_workspace_knowledge_docs" for t in tool_calls_log)):
+            ret_step_id = next_step_id()
+            ret_running = record_step({
+                "id": ret_step_id,
+                "kind": "retrieval",
+                "title": f"执行知识库检索（{_MODE_LABELS.get(mode, mode)}{' + Rerank' if use_rerank else ''}）",
+                "status": "running",
+                "detail": f"检索词：{retrieval_query}",
+                "latency_ms": 0,
+            })
+            yield ("step", ret_running)
+            ret = retrieve_chunks(
+                db, user, retrieval_query,
+                top_k=top_k, mode=mode, use_rerank=use_rerank, project_id=project_id,
+            )
+            backend = ret["backend"]
+            embed_model = ret["embedding_model"]
+            merge_hits(ret["hits"])
+            ret_done = record_step({
+                **ret_running,
+                "status": "done",
+                "detail": f"命中 {len(ret['hits'])} 条切片（{ret['backend']} · {ret['embedding_model']}）",
+                "latency_ms": ret["latency_ms"],
+            })
+            yield ("step", ret_done)
+            if not answer_text or llm_failed:
+                ans = answer_with_citations(provider, query, ordered_hits, generate_answer=not llm_failed, history=history)
+                answer_text = ans["answer"]
+                answer_mode = ans["answer_mode"]
+
+        if ordered_hits and answer_text and not any(h["citation"] in answer_text for h in ordered_hits[:4]):
+            answer_text = answer_text.strip() + " " + ordered_hits[0]["citation"]
+    else:
+        # Direct retrieval + optional LLM synthesis (fast mode / non-tool provider / tests)
+        ret_step_id = next_step_id()
+        ret_running = record_step({
+            "id": ret_step_id,
+            "kind": "retrieval",
+            "title": f"知识库检索（{_MODE_LABELS.get(mode, mode)}{' + Rerank' if use_rerank else ''}）",
+            "status": "running",
+            "detail": f"检索词：{retrieval_query}",
+            "latency_ms": 0,
+        })
+        yield ("step", ret_running)
+
+        ret = retrieve_chunks(
+            db, user, retrieval_query,
+            top_k=top_k, mode=mode, use_rerank=use_rerank, project_id=project_id,
+        )
+        backend = ret["backend"]
+        embed_model = ret["embedding_model"]
+        merge_hits(ret["hits"])
+        ret_done = record_step({
+            **ret_running,
+            "status": "done",
+            "detail": f"命中 {len(ret['hits'])} 条切片（{ret['backend']} · {ret['embedding_model']}）",
+            "latency_ms": ret["latency_ms"],
+        })
+        yield ("step", ret_done)
+
+        syn_step_id = next_step_id()
+        syn_started = time.perf_counter()
+        syn_running = record_step({
+            "id": syn_step_id,
+            "kind": "llm",
+            "title": "生成带出处回答" if generate_answer else "汇总命中原文要点",
+            "status": "running",
+            "detail": "组织引用内容中…",
+            "latency_ms": 0,
+        })
+        yield ("step", syn_running)
+
+        ans = answer_with_citations(
+            provider, query, ordered_hits,
+            generate_answer=generate_answer, history=history,
+        )
+        answer_text = ans["answer"]
+        answer_mode = ans["answer_mode"]
+        if getattr(provider, "last_metrics", None) is not None:
+            lm = provider.last_metrics
+            usage_totals["prompt_tokens"] = int(getattr(lm, "prompt_tokens", 0) or 0)
+            usage_totals["completion_tokens"] = int(getattr(lm, "completion_tokens", 0) or 0)
+            usage_totals["total_tokens"] = int(getattr(lm, "total_tokens", 0) or 0)
+            usage_totals["estimated_cost"] = float(getattr(lm, "estimated_cost", 0.0) or 0.0)
+        syn_done = record_step({
+            **syn_running,
+            "status": "done",
+            "detail": (
+                f"{settings.ai_model} · {usage_totals['total_tokens']} tokens"
+                if usage_totals["total_tokens"]
+                else ("原文摘录模式" if answer_mode == "extractive" else "已完成回答")
+            ),
+            "latency_ms": round((time.perf_counter() - syn_started) * 1000),
+        })
+        yield ("step", syn_done)
+
+    citations = _citations_from_hits(ordered_hits)
+    total_ms = round((time.perf_counter() - total_started) * 1000)
+    payload = {
+        "query": query,
+        "retrieval_query": retrieval_query,
+        "mode": mode,
+        "reranked": use_rerank,
+        "backend": backend,
+        "embedding_model": embed_model,
+        "latency_ms": total_ms,
+        "hits": ordered_hits,
+        "answer": answer_text or "在当前权限可见的家装知识库与资料中未检索到直接依据，请补充文档或由工作人员核对。",
+        "citations": citations,
+        "answer_mode": answer_mode if (answer_text or ordered_hits) else "no_match",
+        "steps": steps,
+        "tool_calls": tool_calls_log,
+        "usage": usage_totals if usage_totals["total_tokens"] > 0 else None,
+        "trace_id": trace_id,
+    }
+    yield ("result", payload)

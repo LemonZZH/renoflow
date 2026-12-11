@@ -1,17 +1,23 @@
 import {
   BookOutlined,
+  CheckCircleFilled,
   ClearOutlined,
+  CloseCircleFilled,
   DatabaseOutlined,
   DeleteOutlined,
   DownOutlined,
   FileTextOutlined,
   InboxOutlined,
+  LoadingOutlined,
   MessageOutlined,
   PlusOutlined,
   ReloadOutlined,
   RobotOutlined,
+  SafetyCertificateOutlined,
+  SearchOutlined,
   SendOutlined,
   SettingOutlined,
+  ToolOutlined,
   UploadOutlined,
   UpOutlined,
   UserOutlined,
@@ -49,10 +55,11 @@ import {
   type Health,
   type KnowledgeChatTurn,
   type KnowledgeDoc,
+  type KnowledgeExecutionStep,
   type KnowledgeQueryResponse,
   label,
   listKnowledgeDocs,
-  queryKnowledge,
+  queryKnowledgeStream,
   seedKnowledge,
   uploadKnowledgeDoc,
 } from '@/services/api';
@@ -70,21 +77,22 @@ type ChatMessage = {
   pending?: boolean;
   error?: string;
   sourceQuery?: string;
+  steps?: KnowledgeExecutionStep[];
   response?: KnowledgeQueryResponse;
 };
 
 const STARTER_PROMPTS: StarterPrompt[] = [
   {
-    tag: '施工工艺与验收',
-    question: '卫生间防水闭水试验要做多少小时，淋浴区刷多高？',
+    tag: '多工具协作 · 知识库 + 标准工序',
+    question: '卫生间防水闭水试验要做多少小时，淋浴区刷多高？标准工期几天？',
   },
   {
     tag: '机电点位预留',
     question: '13套嵌入式洗碗机水电阶段要怎么预留尺寸和插座？',
   },
   {
-    tag: '环保与质保',
-    question: '隐蔽工程和表面装修分别质保几年？报修多久响应？',
+    tag: '文档清单工具',
+    question: '当前知识库里有哪些文档？分别是什么可见权限？',
   },
   {
     tag: '内部红线 · 权限测试',
@@ -104,12 +112,36 @@ const MODE_LABELS: Record<'hybrid' | 'bm25' | 'vector', string> = {
   vector: '向量语义',
 };
 
+const TOOL_LABELS: Record<string, string> = {
+  search_knowledge_base: '检索知识库切片',
+  lookup_renovation_standard: '查询标准工序与工期',
+  list_workspace_knowledge_docs: '列出已授权文档清单',
+};
+
 function formatClock(d: Date): string {
   return d.toLocaleTimeString('zh-CN', {
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,
   });
+}
+
+function summarizeArgs(args?: Record<string, unknown>): string {
+  if (!args || !Object.keys(args).length) return '无参数';
+  return Object.entries(args)
+    .map(([k, v]) => `${k}=${typeof v === 'string' ? `"${v}"` : JSON.stringify(v)}`)
+    .join(' · ');
+}
+
+function upsertStep(
+  list: KnowledgeExecutionStep[],
+  next: KnowledgeExecutionStep,
+): KnowledgeExecutionStep[] {
+  const idx = list.findIndex((item) => item.id === next.id);
+  if (idx === -1) return [...list, next];
+  const copy = [...list];
+  copy[idx] = next;
+  return copy;
 }
 
 function renderInlineRichText(text: string): ReactNode[] {
@@ -151,6 +183,25 @@ function renderFormattedAnswer(text: string): ReactNode {
   });
 }
 
+function renderStepIcon(step: KnowledgeExecutionStep): ReactNode {
+  if (step.status === 'running') {
+    return <LoadingOutlined className="rag-step-ico is-running" spin />;
+  }
+  if (step.status === 'error') {
+    return <CloseCircleFilled className="rag-step-ico is-error" />;
+  }
+  if (step.kind === 'tool_call') {
+    return <ToolOutlined className="rag-step-ico is-tool" />;
+  }
+  if (step.kind === 'retrieval') {
+    return <SearchOutlined className="rag-step-ico is-done" />;
+  }
+  if (step.kind === 'prepare') {
+    return <SafetyCertificateOutlined className="rag-step-ico is-done" />;
+  }
+  return <CheckCircleFilled className="rag-step-ico is-done" />;
+}
+
 export default function Knowledge() {
   const { initialState } = useModel('@@initialState');
   const workspace = useModel('workspace');
@@ -169,6 +220,7 @@ export default function Knowledge() {
   const [mode, setMode] = useState<'hybrid' | 'bm25' | 'vector'>('hybrid');
   const [useRerank, setUseRerank] = useState<boolean>(true);
   const [generateAnswer, setGenerateAnswer] = useState<boolean>(true);
+  const [useTools, setUseTools] = useState<boolean>(true);
   const [projectScope, setProjectScope] = useState<string | undefined>(
     undefined,
   );
@@ -176,6 +228,12 @@ export default function Knowledge() {
   const [showSettings, setShowSettings] = useState<boolean>(false);
   const [sending, setSending] = useState<boolean>(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [collapsedTrace, setCollapsedTrace] = useState<Record<string, boolean>>(
+    {},
+  );
+  const [expandedTools, setExpandedTools] = useState<Record<string, boolean>>(
+    {},
+  );
   const [expandedEvidence, setExpandedEvidence] = useState<
     Record<string, boolean>
   >({});
@@ -212,7 +270,7 @@ export default function Knowledge() {
 
   useEffect(() => {
     scrollEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [messages.length, sending]);
+  }, [messages, sending]);
 
   async function sendQuestion(customQuestion?: string) {
     const q = (customQuestion ?? draft).trim();
@@ -245,20 +303,34 @@ export default function Knowledge() {
         createdAt: now,
         pending: true,
         sourceQuery: q,
+        steps: [],
       },
     ]);
     setSending(true);
 
     try {
-      const res = await queryKnowledge(token, {
-        query: q,
-        top_k: topK,
-        mode,
-        use_rerank: useRerank,
-        generate_answer: generateAnswer,
-        project_id: projectScope || null,
-        history,
-      });
+      const res = await queryKnowledgeStream(
+        token,
+        {
+          query: q,
+          top_k: topK,
+          mode,
+          use_rerank: useRerank,
+          generate_answer: generateAnswer,
+          use_tools: useTools,
+          project_id: projectScope || null,
+          history,
+        },
+        (liveStep) => {
+          setMessages((prev) =>
+            prev.map((item) =>
+              item.id === assistantMsgId
+                ? { ...item, steps: upsertStep(item.steps || [], liveStep) }
+                : item,
+            ),
+          );
+        },
+      );
       setMessages((prev) =>
         prev.map((item) =>
           item.id === assistantMsgId
@@ -267,6 +339,7 @@ export default function Knowledge() {
                 pending: false,
                 content: res.answer,
                 createdAt: formatClock(new Date()),
+                steps: res.steps || item.steps || [],
                 response: res,
               }
             : item,
@@ -291,12 +364,22 @@ export default function Knowledge() {
     }
   }
 
+  function toggleTrace(msgId: string) {
+    setCollapsedTrace((prev) => ({ ...prev, [msgId]: !prev[msgId] }));
+  }
+
+  function toggleToolDetail(toolKey: string) {
+    setExpandedTools((prev) => ({ ...prev, [toolKey]: !prev[toolKey] }));
+  }
+
   function toggleEvidence(msgId: string) {
     setExpandedEvidence((prev) => ({ ...prev, [msgId]: !prev[msgId] }));
   }
 
   function clearConversation() {
     setMessages([]);
+    setCollapsedTrace({});
+    setExpandedTools({});
     setExpandedEvidence({});
   }
 
@@ -312,7 +395,7 @@ export default function Knowledge() {
   return (
     <PageContainer
       title="知识库与 RAG 对话"
-      subTitle="文档解析切片（保留来源与页码）→ Embedding → BM25 + 向量 RRF 混合检索 → Rerank → 多轮带出处对话"
+      subTitle="文档解析切片（保留来源与页码）→ Agent 工具调用 → BM25 + 向量 RRF 混合检索 → Rerank → 多轮带出处对话"
       extra={[
         <Button
           key="seed"
@@ -477,6 +560,7 @@ export default function Knowledge() {
                 <div>
                   <strong>知识库对话助手</strong>
                   <small>
+                    {useTools ? 'Agent 工具调用开启' : '直接检索模式'} ·{' '}
                     {MODE_LABELS[mode]} · {useRerank ? 'Rerank 开启' : '无重排'}{' '}
                     · Top {topK}
                     {projectScope ? ' · 限定项目' : ''}
@@ -519,6 +603,17 @@ export default function Knowledge() {
                     { label: '向量语义', value: 'vector' },
                   ]}
                 />
+                <Tooltip title="由模型自主调用 search_knowledge_base / lookup_renovation_standard / list_workspace_knowledge_docs 只读工具，并在对话中实时展示执行轨迹">
+                  <label className="rag-control-item">
+                    <Switch
+                      aria-label="启用 Agent 工具调用"
+                      checked={useTools}
+                      onChange={setUseTools}
+                      size="small"
+                    />
+                    <span>Agent 工具调用</span>
+                  </label>
+                </Tooltip>
                 <label className="rag-control-item">
                   <Switch
                     aria-label="启用 Rerank 重排"
@@ -584,7 +679,7 @@ export default function Knowledge() {
                   <h3>向家装知识库直接提问</h3>
                   <p>
                     基于已索引的 {docs.length} 篇文档（{totalChunks}{' '}
-                    个切片）实时检索并附带原文页码出处，支持连续多轮追问与权限隔离验证。
+                    个切片）实时展示 Agent 工具调用过程、检索依据与原文页码出处，支持连续多轮追问。
                   </p>
                   <div className="rag-starter-grid">
                     {STARTER_PROMPTS.map((item) => (
@@ -604,7 +699,13 @@ export default function Knowledge() {
               ) : (
                 messages.map((msg) => {
                   const res = msg.response;
+                  const steps = msg.steps || res?.steps || [];
+                  const toolCount = steps.filter(
+                    (s) => s.kind === 'tool_call',
+                  ).length;
+                  const traceHidden = !!collapsedTrace[msg.id];
                   const isOpen = !!expandedEvidence[msg.id];
+
                   if (msg.role === 'user') {
                     return (
                       <div key={msg.id} className="rag-msg-row rag-msg-user">
@@ -625,17 +726,171 @@ export default function Knowledge() {
                         <RobotOutlined />
                       </span>
                       <div className="rag-msg-bubble-ai">
-                        {msg.pending ? (
+                        {steps.length > 0 && (
+                          <div className="rag-trace-panel">
+                            <button
+                              type="button"
+                              className="rag-trace-head"
+                              onClick={() => toggleTrace(msg.id)}
+                            >
+                              <span className="rag-trace-head-left">
+                                {msg.pending ? (
+                                  <LoadingOutlined
+                                    className="rag-step-ico is-running"
+                                    spin
+                                  />
+                                ) : (
+                                  <ToolOutlined className="rag-step-ico is-tool" />
+                                )}
+                                <strong>
+                                  {msg.pending
+                                    ? 'Agent 正在执行检索与工具调用'
+                                    : '执行轨迹与工具调用'}
+                                </strong>
+                                <span className="rag-trace-counts">
+                                  {steps.length} 步
+                                  {toolCount > 0
+                                    ? ` · ${toolCount} 次工具调用`
+                                    : ''}
+                                </span>
+                              </span>
+                              <span className="rag-trace-chevron">
+                                {traceHidden ? (
+                                  <DownOutlined aria-hidden="true" />
+                                ) : (
+                                  <UpOutlined aria-hidden="true" />
+                                )}
+                              </span>
+                            </button>
+
+                            {!traceHidden && (
+                              <div className="rag-trace-list">
+                                {steps.map((step) => {
+                                  const toolKey = `${msg.id}:${step.id}`;
+                                  const toolOpen = !!expandedTools[toolKey];
+                                  if (step.kind === 'tool_call') {
+                                    return (
+                                      <div
+                                        key={step.id}
+                                        className={`rag-tool-card is-${step.status}`}
+                                      >
+                                        <button
+                                          type="button"
+                                          className="rag-tool-card-head"
+                                          onClick={() =>
+                                            toggleToolDetail(toolKey)
+                                          }
+                                        >
+                                          <span className="rag-tool-card-main">
+                                            {renderStepIcon(step)}
+                                            <code className="rag-tool-name">
+                                              {step.tool_name}
+                                            </code>
+                                            <span className="rag-tool-alias">
+                                              {TOOL_LABELS[
+                                                step.tool_name || ''
+                                              ] || step.title}
+                                            </span>
+                                            <span className="rag-tool-mode-pill">
+                                              {step.tool_mode ===
+                                              'write_proposal'
+                                                ? '待审批写入'
+                                                : '只读'}
+                                            </span>
+                                          </span>
+                                          <span className="rag-tool-card-right">
+                                            {step.status !== 'running' && (
+                                              <span className="rag-step-ms">
+                                                {step.latency_ms} ms
+                                              </span>
+                                            )}
+                                            {toolOpen ? (
+                                              <UpOutlined aria-hidden="true" />
+                                            ) : (
+                                              <DownOutlined aria-hidden="true" />
+                                            )}
+                                          </span>
+                                        </button>
+
+                                        <div className="rag-tool-card-sub">
+                                          <span className="rag-tool-args-inline">
+                                            参数：{summarizeArgs(step.arguments)}
+                                          </span>
+                                          <span className="rag-tool-summary-inline">
+                                            {step.result_summary || step.detail}
+                                          </span>
+                                        </div>
+
+                                        {toolOpen && (
+                                          <div className="rag-tool-io">
+                                            <div>
+                                              <span className="rag-tool-io-label">
+                                                输入参数 (Arguments)
+                                              </span>
+                                              <pre>
+                                                {JSON.stringify(
+                                                  step.arguments || {},
+                                                  null,
+                                                  2,
+                                                )}
+                                              </pre>
+                                            </div>
+                                            {step.result_preview && (
+                                              <div>
+                                                <span className="rag-tool-io-label">
+                                                  返回摘要 (Result)
+                                                </span>
+                                                <pre>
+                                                  {JSON.stringify(
+                                                    step.result_preview,
+                                                    null,
+                                                    2,
+                                                  )}
+                                                </pre>
+                                              </div>
+                                            )}
+                                          </div>
+                                        )}
+                                      </div>
+                                    );
+                                  }
+
+                                  return (
+                                    <div
+                                      key={step.id}
+                                      className={`rag-trace-step is-${step.status}`}
+                                    >
+                                      {renderStepIcon(step)}
+                                      <span className="rag-step-title">
+                                        {step.title}
+                                      </span>
+                                      <span className="rag-step-detail">
+                                        {step.detail}
+                                      </span>
+                                      {step.status !== 'running' && (
+                                        <span className="rag-step-ms">
+                                          {step.latency_ms} ms
+                                        </span>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {msg.pending && steps.length === 0 ? (
                           <div className="rag-typing">
-                            <span className="rag-typing-dots" aria-hidden="true">
+                            <span
+                              className="rag-typing-dots"
+                              aria-hidden="true"
+                            >
                               <i />
                               <i />
                               <i />
                             </span>
-                            <span>
-                              正在通过 {MODE_LABELS[mode]}
-                              {useRerank ? ' + Rerank' : ''} 检索知识库并生成引用回答…
-                            </span>
+                            <span>正在连接知识库 Agent 并规划检索步骤…</span>
                           </div>
                         ) : msg.error ? (
                           <div className="rag-msg-error">
@@ -659,7 +914,7 @@ export default function Knowledge() {
                               }
                             />
                           </div>
-                        ) : (
+                        ) : !msg.pending ? (
                           <>
                             <div className="rag-msg-body">
                               {renderFormattedAnswer(msg.content)}
@@ -700,10 +955,22 @@ export default function Knowledge() {
                                   </span>
                                 </button>
                                 <div className="rag-msg-meta-pills">
-                                  <span>{MODE_LABELS[res.mode] || res.mode}</span>
+                                  <span>
+                                    {MODE_LABELS[res.mode] || res.mode}
+                                  </span>
                                   {res.reranked && <span>Rerank</span>}
                                   <span>{res.latency_ms} ms</span>
+                                  {res.usage?.total_tokens ? (
+                                    <span>
+                                      {res.usage.total_tokens} tokens
+                                    </span>
+                                  ) : null}
                                   <span>{label(res.answer_mode)}</span>
+                                  {res.trace_id && (
+                                    <span className="rag-trace-id-pill">
+                                      {res.trace_id}
+                                    </span>
+                                  )}
                                   <span>{msg.createdAt}</span>
                                 </div>
                               </div>
@@ -779,7 +1046,7 @@ export default function Knowledge() {
                               </div>
                             )}
                           </>
-                        )}
+                        ) : null}
                       </div>
                     </div>
                   );
@@ -794,7 +1061,7 @@ export default function Knowledge() {
                   aria-label="向知识库提问"
                   variant="borderless"
                   autoSize={{ minRows: 1, maxRows: 4 }}
-                  placeholder="输入家装工艺、机电点位、报价口径或质保问题… 支持连续追问"
+                  placeholder="输入家装工艺、机电点位、报价口径或质保问题… 支持连续追问与工具调用"
                   value={draft}
                   disabled={sending}
                   onChange={(e) => setDraft(e.target.value)}
@@ -811,7 +1078,7 @@ export default function Knowledge() {
                 />
                 <div className="rag-composer-bar">
                   <span className="rag-composer-hint">
-                    Enter 发送 · Shift + Enter 换行 · 已自动携带最近对话上下文
+                    Enter 发送 · Shift + Enter 换行 · 对话中实时展示工具调用与检索耗时
                   </span>
                   <Button
                     type="primary"

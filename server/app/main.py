@@ -31,7 +31,8 @@ from .services.parsers import parse_document_segments
 from .services.passwords import hash_password, verify_password
 from .services.rag import (answer_with_citations, build_retrieval_query,
                            delete_documents_for_assets, index_document,
-                           permitted_documents, retrieve_chunks, seed_builtin_kb)
+                           permitted_documents, retrieve_chunks,
+                           run_knowledge_chat_stream, seed_builtin_kb)
 from .services.wechat import exchange_code, WechatLoginError
 from .tracing import classify_error, get_trace_id, reset_trace_id, resolve_trace_id, set_trace_id
 from .workflow import approved_facts, audit, materialize, owned
@@ -608,35 +609,104 @@ def query_knowledge(
     provider=Depends(get_provider),
 ):
     history_dicts = [turn.model_dump() for turn in body.history]
-    retrieval_query = build_retrieval_query(body.query, history_dicts)
-    retrieval = retrieve_chunks(
+    trace_id = get_trace_id()
+    result: dict | None = None
+    for event_type, payload in run_knowledge_chat_stream(
         db,
         user,
-        retrieval_query,
+        provider,
+        query=body.query,
         top_k=body.top_k,
         mode=body.mode,
         use_rerank=body.use_rerank,
-        project_id=body.project_id,
-    )
-    ans = answer_with_citations(
-        provider,
-        body.query,
-        retrieval["hits"],
         generate_answer=body.generate_answer,
+        use_tools=body.use_tools,
+        project_id=body.project_id,
         history=history_dicts,
-    )
+        trace_id=trace_id,
+    ):
+        if event_type == "result":
+            result = payload
+    assert result is not None
     actor_entity = db.get(m.User, user.id)
     if actor_entity is not None:
         audit(db, user, "rag_query", actor_entity, {
             "mode": body.mode,
             "reranked": body.use_rerank,
-            "backend": retrieval["backend"],
-            "hits": len(retrieval["hits"]),
-            "latency_ms": retrieval["latency_ms"],
+            "backend": result["backend"],
+            "hits": len(result["hits"]),
+            "tool_calls": [t["name"] for t in result.get("tool_calls", [])],
+            "latency_ms": result["latency_ms"],
             "history_turns": len(history_dicts),
         })
         db.commit()
-    return {**retrieval, "query": body.query, "retrieval_query": retrieval_query, **ans}
+    return result
+
+
+@app.post(PREFIX + "/knowledge/query/stream")
+def query_knowledge_stream(
+    body: s.KnowledgeQueryRequest,
+    user: CurrentUser = Depends(get_current_user),
+    provider=Depends(get_provider),
+):
+    history_dicts = [turn.model_dump() for turn in body.history]
+    stream_trace_id = get_trace_id()
+
+    def event_stream():
+        set_trace_id(stream_trace_id)
+        try:
+            with SessionLocal() as stream_db:
+                final_result: dict | None = None
+                for event_type, payload in run_knowledge_chat_stream(
+                    stream_db,
+                    user,
+                    provider,
+                    query=body.query,
+                    top_k=body.top_k,
+                    mode=body.mode,
+                    use_rerank=body.use_rerank,
+                    generate_answer=body.generate_answer,
+                    use_tools=body.use_tools,
+                    project_id=body.project_id,
+                    history=history_dicts,
+                    trace_id=stream_trace_id,
+                ):
+                    if event_type == "step":
+                        yield _sse_frame("step", payload)
+                    elif event_type == "result":
+                        final_result = payload
+                if final_result is not None:
+                    actor_entity = stream_db.get(m.User, user.id)
+                    if actor_entity is not None:
+                        audit(stream_db, user, "rag_query", actor_entity, {
+                            "mode": body.mode,
+                            "reranked": body.use_rerank,
+                            "backend": final_result["backend"],
+                            "hits": len(final_result["hits"]),
+                            "tool_calls": [t["name"] for t in final_result.get("tool_calls", [])],
+                            "latency_ms": final_result["latency_ms"],
+                            "history_turns": len(history_dicts),
+                            "streamed": True,
+                        })
+                        stream_db.commit()
+                    yield _sse_frame("result", final_result)
+                yield _sse_frame("done", {"trace_id": stream_trace_id})
+        except HTTPException as exc:
+            yield _sse_frame("error", {"detail": exc.detail, "trace_id": stream_trace_id})
+        except Exception as exc:
+            yield _sse_frame("error", {"detail": f"知识库对话检索失败：{exc}", "trace_id": stream_trace_id})
+        finally:
+            set_trace_id("")
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+            "X-Trace-Id": stream_trace_id,
+        },
+    )
 
 
 def run_analysis(intake, user, db, provider):

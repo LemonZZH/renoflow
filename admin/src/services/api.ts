@@ -249,6 +249,35 @@ export type KnowledgeChatTurn = {
   role: 'user' | 'assistant';
   content: string;
 };
+export type KnowledgeExecutionStep = {
+  id: string;
+  kind: 'prepare' | 'tool_call' | 'retrieval' | 'llm' | string;
+  title: string;
+  status: 'running' | 'done' | 'error' | string;
+  detail: string;
+  latency_ms: number;
+  tool_name?: string;
+  tool_mode?: 'read' | 'write_proposal' | string;
+  arguments?: Record<string, unknown>;
+  result_summary?: string;
+  result_preview?: Record<string, unknown>;
+};
+export type KnowledgeToolCall = {
+  name: string;
+  mode: string;
+  arguments: Record<string, unknown>;
+  ok: boolean;
+  latency_ms: number;
+  summary: string;
+  result: Record<string, unknown>;
+};
+export type KnowledgeUsage = {
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+  estimated_cost: number;
+  model: string;
+};
 export type KnowledgeQueryResponse = {
   query: string;
   retrieval_query?: string;
@@ -260,7 +289,11 @@ export type KnowledgeQueryResponse = {
   hits: KnowledgeHit[];
   answer: string;
   citations: KnowledgeCitation[];
-  answer_mode: 'llm_grounded' | 'extractive' | 'no_match' | string;
+  answer_mode: 'llm_agent' | 'llm_grounded' | 'extractive' | 'no_match' | string;
+  steps?: KnowledgeExecutionStep[];
+  tool_calls?: KnowledgeToolCall[];
+  usage?: KnowledgeUsage | null;
+  trace_id?: string;
 };
 
 export class ApiError extends Error {
@@ -350,18 +383,89 @@ export const uploadKnowledgeDoc = (token: string, formData: FormData) =>
   post<KnowledgeDoc>('/knowledge/documents/upload', token, formData);
 export const deleteKnowledgeDoc = (token: string, docId: string) =>
   api<void>('/knowledge/documents/' + docId, token, 'DELETE');
-export const queryKnowledge = (
+export type KnowledgeQueryInput = {
+  query: string;
+  top_k?: number;
+  mode?: 'hybrid' | 'bm25' | 'vector';
+  use_rerank?: boolean;
+  generate_answer?: boolean;
+  use_tools?: boolean;
+  project_id?: string | null;
+  history?: KnowledgeChatTurn[];
+};
+export const queryKnowledge = (token: string, data: KnowledgeQueryInput) =>
+  post<KnowledgeQueryResponse>('/knowledge/query', token, data);
+
+export async function queryKnowledgeStream(
   token: string,
-  data: {
-    query: string;
-    top_k?: number;
-    mode?: 'hybrid' | 'bm25' | 'vector';
-    use_rerank?: boolean;
-    generate_answer?: boolean;
-    project_id?: string | null;
-    history?: KnowledgeChatTurn[];
-  },
-) => post<KnowledgeQueryResponse>('/knowledge/query', token, data);
+  data: KnowledgeQueryInput,
+  onStep?: (step: KnowledgeExecutionStep) => void,
+): Promise<KnowledgeQueryResponse> {
+  const res = await fetch('/api/v1/knowledge/query/stream', {
+    method: 'POST',
+    headers: {
+      Authorization: 'Bearer ' + token,
+      Accept: 'text/event-stream',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(
+      typeof body.detail === 'string' ? body.detail : '知识库对话请求失败',
+    );
+  }
+  if (!res.body) return queryKnowledge(token, data);
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let finalResult: KnowledgeQueryResponse | null = null;
+  let streamError = '';
+
+  const handleFrame = (frame: string) => {
+    let eventName = 'message';
+    const dataLines: string[] = [];
+    for (const line of frame.split(/\r?\n/)) {
+      if (line.startsWith('event:')) eventName = line.slice(6).trim();
+      else if (line.startsWith('data:')) dataLines.push(line.slice(5).trim());
+    }
+    if (!dataLines.length) return;
+    let payload: Record<string, unknown> = {};
+    try {
+      payload = JSON.parse(dataLines.join('\n')) as Record<string, unknown>;
+    } catch {
+      return;
+    }
+    if (eventName === 'step') {
+      onStep?.(payload as unknown as KnowledgeExecutionStep);
+    } else if (eventName === 'result') {
+      finalResult = payload as unknown as KnowledgeQueryResponse;
+    } else if (eventName === 'error') {
+      streamError =
+        typeof payload.detail === 'string'
+          ? payload.detail
+          : '知识库流式检索失败';
+    }
+  };
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let split = buffer.indexOf('\n\n');
+    while (split !== -1) {
+      handleFrame(buffer.slice(0, split));
+      buffer = buffer.slice(split + 2);
+      split = buffer.indexOf('\n\n');
+    }
+  }
+  if (buffer.trim()) handleFrame(buffer);
+  if (streamError) throw new Error(streamError);
+  if (finalResult) return finalResult;
+  throw new Error('知识库流式检索未返回结果');
+}
 export const getObservabilitySummary = (token: string, days = 7) =>
   api<ObservabilitySummary>('/observability/summary?days=' + days, token);
 export const getTraceDetail = (token: string, traceId: string) =>
@@ -482,6 +586,7 @@ export const label = (value: string) =>
     customer_private: '客户私有',
     kb: '知识库',
     asset: '附件索引',
+    llm_agent: 'Agent 工具协作回答',
     llm_grounded: 'LLM 原文引用回答',
     extractive: '原文摘录回答',
     no_match: '无匹配依据',

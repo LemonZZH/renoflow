@@ -1166,6 +1166,75 @@ def test_rag_pipeline_citations_hybrid_rerank_and_permission_isolation(client, m
     assert fu_data["query"] == "那要通风几天？"
     assert "甲醛限值" in fu_data["retrieval_query"]
     assert any("7 天" in h["content"] for h in fu_data["hits"])
+    assert fu_data["steps"] and fu_data["steps"][0]["kind"] == "prepare"
+
+    # SSE stream endpoint emits live step + tool_call + result frames with real Function Calling provider
+    class ToolChatProvider:
+        def __init__(self):
+            self.calls = 0
+
+        def _request_message(self, messages, **kwargs):
+            from app.services.agent import CallMetrics
+            self.calls += 1
+            if self.calls == 1:
+                return {
+                    "role": "assistant",
+                    "content": "",
+                    "tool_calls": [
+                        {
+                            "id": "call_kb_1",
+                            "type": "function",
+                            "function": {
+                                "name": "search_knowledge_base",
+                                "arguments": '{"query": "防水闭水试验", "top_k": 2}',
+                            },
+                        },
+                        {
+                            "id": "call_std_1",
+                            "type": "function",
+                            "function": {
+                                "name": "lookup_renovation_standard",
+                                "arguments": '{"topic": "防水"}',
+                            },
+                        },
+                    ],
+                }, CallMetrics(provider="openai", model="tool-test", prompt_tokens=120, completion_tokens=30, total_tokens=150)
+            return {
+                "role": "assistant",
+                "content": "闭水试验需满 48 小时 [01-施工工艺与验收规范 p.3]，标准周期约 3–4 天。",
+            }, CallMetrics(provider="openai", model="tool-test", prompt_tokens=240, completion_tokens=60, total_tokens=300)
+
+    from app.main import app as fastapi_app
+    from app.services.agent import get_provider as dep_get_provider
+    tool_provider = ToolChatProvider()
+    fastapi_app.dependency_overrides[dep_get_provider] = lambda: tool_provider
+    try:
+        r_stream = client.post(
+            P + "/knowledge/query/stream",
+            headers={**staff, "X-Trace-Id": "tr-kb-tool-stream"},
+            json={"query": "防水闭水做多久？标准工期几天？", "mode": "hybrid", "use_tools": True},
+        )
+        assert r_stream.status_code == 200, r_stream.text
+        assert r_stream.headers["X-Trace-Id"] == "tr-kb-tool-stream"
+        body_text = r_stream.text
+        assert "event: step" in body_text and "event: result" in body_text and "event: done" in body_text
+        # Parse final result frame
+        result_lines = [
+            line[len("data: "):]
+            for block in body_text.split("\n\n")
+            if block.startswith("event: result")
+            for line in block.splitlines()
+            if line.startswith("data: ")
+        ]
+        assert result_lines
+        s_data = json.loads(result_lines[0])
+        assert [t["name"] for t in s_data["tool_calls"]] == ["search_knowledge_base", "lookup_renovation_standard"]
+        assert any(st["kind"] == "tool_call" and st["tool_name"] == "search_knowledge_base" for st in s_data["steps"])
+        assert s_data["usage"]["total_tokens"] == 450
+        assert s_data["trace_id"] == "tr-kb-tool-stream"
+    finally:
+        fastapi_app.dependency_overrides.pop(dep_get_provider, None)
+
     assert client.delete(f"{P}/knowledge/documents/{doc_id}", headers=staff).status_code == 204
     q_up_after = client.post(P + "/knowledge/query", headers=staff, json={"query": "0.08mg/m3", "mode": "bm25"})
     assert not any("0.08mg/m3" in h["content"] for h in q_up_after.json()["hits"])
