@@ -46,27 +46,35 @@ export default function Marketing() {
       </div>
       <div className="document-workspace">
         <ProCard variant="outlined" title="内容库" className="document-index">
-          {filtered.map((d) => (
-            <Button
-              type="text"
-              key={d.id}
-              className={
-                'document-index-item' + (current?.id === d.id ? ' active' : '')
-              }
-              aria-current={current?.id === d.id ? 'true' : undefined}
-              onClick={() => setSelected(d.id)}
-            >
-              <HighlightOutlined aria-hidden="true" />
-              <span className="document-index-copy">
-                <strong>{d.title}</strong>
-                <small>
-                  {w.projects.find((p) => p.id === d.project_id)?.name ||
-                    '装修项目'}{' '}
-                  · {label(d.draft_type)}
-                </small>
-              </span>
-            </Button>
-          ))}
+          {filtered.length ? (
+            filtered.map((d) => (
+              <Button
+                type="text"
+                key={d.id}
+                className={
+                  'document-index-item' +
+                  (current?.id === d.id ? ' active' : '')
+                }
+                aria-current={current?.id === d.id ? 'true' : undefined}
+                onClick={() => setSelected(d.id)}
+              >
+                <HighlightOutlined aria-hidden="true" />
+                <span className="document-index-copy">
+                  <strong>{d.title}</strong>
+                  <small>
+                    {w.projects.find((p) => p.id === d.project_id)?.name ||
+                      '装修项目'}{' '}
+                    · {label(d.draft_type)}
+                  </small>
+                </span>
+              </Button>
+            ))
+          ) : (
+            <div className="document-index-empty">
+              暂无符合条件的草稿
+              <small>在项目中生成并授权后会出现在这里</small>
+            </div>
+          )}
         </ProCard>
         <ProCard variant="outlined" className="document-content">
           {current ? (

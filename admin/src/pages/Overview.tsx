@@ -69,6 +69,7 @@ export default function Overview() {
             note: `${fresh.length} 条等待整理与核对`,
             icon: <TeamOutlined aria-hidden="true" />,
             href: '/leads',
+            tone: 'tone-blue',
           },
           {
             title: '装修项目',
@@ -76,6 +77,7 @@ export default function Overview() {
             note: '需求、资料和行动集中跟进',
             icon: <ProjectOutlined aria-hidden="true" />,
             href: '/projects',
+            tone: 'tone-indigo',
           },
           {
             title: '待客户确认',
@@ -83,6 +85,7 @@ export default function Overview() {
             note: '重要变更由客户本人决定',
             icon: <ClockCircleOutlined aria-hidden="true" />,
             href: '/projects',
+            tone: 'tone-amber',
           },
           {
             title: '营销草稿',
@@ -90,9 +93,10 @@ export default function Overview() {
             note: '已取得授权的内容灵感',
             icon: <FileTextOutlined aria-hidden="true" />,
             href: '/marketing',
+            tone: 'tone-emerald',
           },
         ].map((x) => (
-          <Link className="metric-card" to={x.href} key={x.title}>
+          <Link className={`metric-card ${x.tone}`} to={x.href} key={x.title}>
             <div className="metric-top">
               <span className="metric-icon">{x.icon}</span>
               <ArrowUpOutlined aria-hidden="true" className="metric-arrow" />

@@ -1,4 +1,5 @@
 import {
+  ArrowRightOutlined,
   ArrowUpOutlined,
   CalendarOutlined,
   FolderOpenOutlined,
@@ -6,7 +7,7 @@ import {
 } from '@ant-design/icons';
 import { PageContainer, ProCard } from '@ant-design/pro-components';
 import { Link, useModel } from '@umijs/max';
-import { Input, Progress } from 'antd';
+import { Button, Input, Progress } from 'antd';
 import { useState } from 'react';
 import { Blank, LoadError, Status } from '@/components/common';
 import { date } from '@/services/api';
@@ -22,7 +23,9 @@ export default function Projects() {
       subTitle="一个项目空间，连接需求、资料和每一步行动。"
       extra={[
         <Link to="/leads" key="leads">
-          从客户线索创建项目 →
+          <Button type="primary" icon={<ArrowRightOutlined aria-hidden="true" />} iconPlacement="end">
+            从客户线索创建项目
+          </Button>
         </Link>,
       ]}
     >
@@ -102,6 +105,13 @@ export default function Projects() {
               query
                 ? '没有匹配的项目，试试其他名称或地址。'
                 : '还没有项目，将核对后的线索转为项目即可开始。'
+            }
+            action={
+              !query ? (
+                <Link to="/leads">
+                  <Button type="primary">前往客户线索</Button>
+                </Link>
+              ) : undefined
             }
           />
         </ProCard>

@@ -16,6 +16,7 @@ import {
   Statistic,
   Tag,
   Timeline,
+  Tooltip,
   Typography,
 } from 'antd';
 import dayjs from 'dayjs';
@@ -58,7 +59,41 @@ const names: Record<string, string> = {
   knowledge_ingest: '知识库文档入库',
   knowledge_delete: '删除知识库文档',
   knowledge_query: '知识库检索',
+  rag_query: '知识库 RAG 检索',
+  seed_knowledge_doc: '导入内置知识库',
+  index_knowledge_doc: '知识库文本入库',
+  upload_knowledge_doc: '上传知识库文件',
+  delete_knowledge_doc: '删除知识库文档',
 };
+
+const entityLabels: Record<string, string> = {
+  users: '用户账号',
+  leads: '客户线索',
+  intakes: '客户提交',
+  assets: '项目附件',
+  analysis_runs: 'AI 分析任务',
+  projects: '装修项目',
+  tasks: '项目任务',
+  change_requests: '变更申请',
+  marketing_drafts: '营销草稿',
+  client_updates: '客户汇报',
+  knowledge_documents: '知识库文档',
+};
+
+function actionColor(action: string): string {
+  if (action.includes('rag') || action.includes('knowledge')) return 'blue';
+  if (action.includes('extract') || action.includes('generate')) return 'geekblue';
+  if (action.includes('approve') || action.includes('convert') || action.includes('activated')) return 'green';
+  if (action.includes('delete') || action.includes('deactivated')) return 'red';
+  if (action.includes('login')) return 'default';
+  return 'cyan';
+}
+
+function shortEntityId(value?: string | null): string {
+  if (!value) return '-';
+  if (value.length <= 16) return value;
+  return `${value.slice(0, 8)}…${value.slice(-5)}`;
+}
 
 const errorLabels: Record<string, string> = {
   timeout: '调用超时',
@@ -301,9 +336,22 @@ export default function AuditPage() {
             valueEnum: Object.fromEntries(
               Object.entries(names).map(([k, v]) => [k, { text: v }]),
             ),
-            render: (_, r) => <Tag>{names[r.action] || r.action}</Tag>,
+            render: (_, r) => (
+              <Tag color={actionColor(r.action)}>
+                {names[r.action] || r.action}
+              </Tag>
+            ),
           },
-          { title: '对象类型', dataIndex: 'entity_type', responsive: ['md'] },
+          {
+            title: '对象类型',
+            dataIndex: 'entity_type',
+            responsive: ['md'],
+            render: (_, r) => (
+              <span className="audit-entity-type">
+                {entityLabels[r.entity_type] || r.entity_type}
+              </span>
+            ),
+          },
           {
             title: 'Trace ID',
             dataIndex: 'trace_id',
@@ -339,8 +387,17 @@ export default function AuditPage() {
             title: '对象编号',
             dataIndex: 'entity_id',
             search: false,
-            ellipsis: true,
             responsive: ['xl'],
+            render: (_, r) =>
+              r.entity_id ? (
+                <Tooltip title={r.entity_id}>
+                  <code className="audit-id-pill">
+                    {shortEntityId(r.entity_id)}
+                  </code>
+                </Tooltip>
+              ) : (
+                <Typography.Text type="secondary">-</Typography.Text>
+              ),
           },
           {
             title: '时间',
@@ -481,8 +538,8 @@ export default function AuditPage() {
                           <Typography.Text type="secondary">{date(ev.created_at)}</Typography.Text>
                         </Space>
                         <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
-                          对象：{ev.entity_type}
-                          {ev.entity_id ? ` / ${ev.entity_id}` : ''}
+                          对象：{entityLabels[ev.entity_type] || ev.entity_type}
+                          {ev.entity_id ? ` / ${shortEntityId(ev.entity_id)}` : ''}
                         </div>
                       </div>
                     ),
