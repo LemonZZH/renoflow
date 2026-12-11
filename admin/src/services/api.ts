@@ -548,7 +548,10 @@ export const queryKnowledge = (token: string, data: KnowledgeQueryInput) =>
 export async function queryKnowledgeStream(
   token: string,
   data: KnowledgeQueryInput,
-  onStep?: (step: KnowledgeExecutionStep) => void,
+  callbacks?: {
+    onStep?: (step: KnowledgeExecutionStep) => void;
+    onDelta?: (text: string) => void;
+  },
 ): Promise<KnowledgeQueryResponse> {
   const res = await fetch('/api/v1/knowledge/query/stream', {
     method: 'POST',
@@ -588,7 +591,11 @@ export async function queryKnowledgeStream(
       return;
     }
     if (eventName === 'step') {
-      onStep?.(payload as unknown as KnowledgeExecutionStep);
+      callbacks?.onStep?.(payload as unknown as KnowledgeExecutionStep);
+    } else if (eventName === 'delta') {
+      if (typeof payload.text === 'string' && payload.text) {
+        callbacks?.onDelta?.(payload.text);
+      }
     } else if (eventName === 'result') {
       finalResult = payload as unknown as KnowledgeQueryResponse;
     } else if (eventName === 'error') {

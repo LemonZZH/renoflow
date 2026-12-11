@@ -433,14 +433,25 @@ export default function Knowledge() {
           save_history: true,
           history,
         },
-        (liveStep) => {
-          setMessages((prev) =>
-            prev.map((item) =>
-              item.id === assistantMsgId
-                ? { ...item, steps: upsertStep(item.steps || [], liveStep) }
-                : item,
-            ),
-          );
+        {
+          onStep: (liveStep) => {
+            setMessages((prev) =>
+              prev.map((item) =>
+                item.id === assistantMsgId
+                  ? { ...item, steps: upsertStep(item.steps || [], liveStep) }
+                  : item,
+              ),
+            );
+          },
+          onDelta: (deltaText) => {
+            setMessages((prev) =>
+              prev.map((item) =>
+                item.id === assistantMsgId
+                  ? { ...item, content: (item.content || '') + deltaText }
+                  : item,
+              ),
+            );
+          },
         },
       );
       if (res.session_id) {
@@ -1098,6 +1109,18 @@ export default function Knowledge() {
                                   </Button>
                                 )
                               }
+                            />
+                          </div>
+                        ) : msg.pending && msg.content ? (
+                          <div className="rag-msg-body rag-msg-streaming">
+                            {renderFormattedAnswer(
+                              msg.content,
+                              res?.mentioned_users || [],
+                              setInspectUserId,
+                            )}
+                            <span
+                              className="rag-stream-cursor"
+                              aria-hidden="true"
                             />
                           </div>
                         ) : !msg.pending ? (

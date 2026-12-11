@@ -999,6 +999,8 @@ def query_knowledge_stream(
                 ):
                     if event_type == "step":
                         yield _sse_frame("step", payload)
+                    elif event_type == "delta":
+                        yield _sse_frame("delta", payload)
                     elif event_type == "result":
                         final_result = payload
                 if final_result is not None:
@@ -1016,7 +1018,8 @@ def query_knowledge_stream(
         event_stream(),
         media_type="text/event-stream",
         headers={
-            "Cache-Control": "no-cache",
+            "Cache-Control": "no-cache, no-transform",
+            "Content-Encoding": "identity",
             "X-Accel-Buffering": "no",
             "X-Trace-Id": stream_trace_id,
         },
