@@ -79,11 +79,15 @@ textarea {
 }
 
 button:focus-visible,
-a:focus-visible,
-input:focus-visible,
-textarea:focus-visible {
+a:focus-visible {
   outline: 2px solid var(--accent) !important;
   outline-offset: 2px;
+}
+
+.ant-input-affix-wrapper input:focus,
+.ant-input-affix-wrapper input:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
 }
 
 [hidden] {
@@ -816,16 +820,16 @@ p {
 
 .login-card {
   width: 100%;
-  max-width: 440px;
-  padding: 28px 28px 18px;
+  max-width: 432px;
+  padding: 28px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: 16px;
   box-shadow: var(--shadow-md);
 }
 
 .login-card .ant-segmented {
-  margin-bottom: 16px;
+  margin-bottom: 22px;
   padding: 4px;
   background: #f1f5f9;
   border-radius: 10px;
@@ -837,34 +841,36 @@ p {
   color: var(--brand);
 }
 
-.login-card .ant-pro-form-login-container {
-  padding: 0 !important;
-  background: transparent !important;
-}
-
-.login-card .ant-pro-form-login-top {
+.login-card-head {
+  margin-bottom: 20px;
   text-align: left;
-  margin-bottom: 18px;
 }
 
-.login-card .ant-pro-form-login-title {
-  font-size: 22px;
+.login-card-head h2 {
+  font-size: 21px;
   font-weight: 700;
   color: var(--ink);
   letter-spacing: -0.02em;
+  margin-bottom: 6px;
 }
 
-.login-card .ant-pro-form-login-desc {
-  margin-top: 6px;
-  margin-bottom: 0;
+.login-card-head p {
+  margin: 0;
   font-size: 13.5px;
+  line-height: 1.55;
   color: var(--muted);
 }
 
-.login-card .ant-pro-form-login-main {
-  width: 100% !important;
-  min-width: 0 !important;
-  max-width: none !important;
+.login-or-divider {
+  margin: 16px 0 12px !important;
+  font-size: 12px !important;
+  color: var(--muted) !important;
+}
+
+.login-sandbox-switch {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
 }
 
 .login-disclosure {
@@ -872,8 +878,8 @@ p {
   align-items: flex-start;
   gap: 10px;
   margin: 4px 0 18px;
-  padding: 12px 14px;
-  border-radius: 10px;
+  padding: 11px 13px;
+  border-radius: 8px;
   background: var(--surface-subtle);
   border: 1px solid var(--line);
   font-size: 12.5px;

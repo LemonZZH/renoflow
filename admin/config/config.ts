@@ -29,8 +29,8 @@ export default defineConfig({
           colorBgContainer: '#FFFFFF',
           colorBorder: '#CBD5E1',
           colorBorderSecondary: '#E2E8F0',
-          borderRadius: 10,
-          borderRadiusLG: 14,
+          borderRadius: 8,
+          borderRadiusLG: 10,
           fontSize: 14,
           fontFamily:
             '"Plus Jakarta Sans", Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif',
