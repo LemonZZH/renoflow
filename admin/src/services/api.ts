@@ -209,9 +209,10 @@ export type Audit = {
   detail: Record<string, unknown>;
 };
 export type RecentTraceItem = {
+  kind?: 'analysis' | 'rag_chat' | string;
   trace_id: string;
   analysis_id: string;
-  intake_id: string;
+  intake_id: string | null;
   status: string;
   provider: string;
   model: string;
@@ -229,6 +230,9 @@ export type RecentTraceItem = {
 export type ObservabilitySummary = {
   window_days: number;
   total_runs: number;
+  analysis_runs_count?: number;
+  rag_chat_runs_count?: number;
+  knowledge_sessions_count?: number;
   completed_runs: number;
   approved_runs: number;
   needs_review_runs: number;
@@ -245,6 +249,24 @@ export type ObservabilitySummary = {
   error_breakdown: Record<string, number>;
   recent_traces: RecentTraceItem[];
 };
+export type TraceRagMessage = {
+  id: string;
+  session_id: string;
+  actor_name?: string | null;
+  query: string;
+  answer_preview: string;
+  model?: string | null;
+  mode?: string | null;
+  answer_mode?: string | null;
+  latency_ms: number;
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+  estimated_cost: number;
+  tool_calls: KnowledgeToolCall[];
+  citations: KnowledgeCitation[];
+  created_at: string;
+};
 export type TraceDetail = {
   trace_id: string;
   events: {
@@ -257,6 +279,7 @@ export type TraceDetail = {
     created_at: string;
   }[];
   analyses: Analysis[];
+  rag_messages?: TraceRagMessage[];
 };
 export type Asset = { id: string; filename: string; parse_note: string | null };
 export type KnowledgeDoc = {
@@ -343,6 +366,57 @@ export type KnowledgeQueryResponse = {
   mentioned_users?: DirectoryUser[];
   usage?: KnowledgeUsage | null;
   trace_id?: string;
+  session_id?: string;
+  session_title?: string;
+  session_totals?: {
+    message_count: number;
+    total_tokens: number;
+    total_estimated_cost: number;
+    total_tool_calls: number;
+  };
+};
+export type KnowledgeSessionSummary = {
+  id: string;
+  user_id: string;
+  owner_name?: string | null;
+  title: string;
+  message_count: number;
+  total_prompt_tokens: number;
+  total_completion_tokens: number;
+  total_tokens: number;
+  total_estimated_cost: number;
+  total_tool_calls: number;
+  created_at: string;
+  updated_at: string;
+};
+export type PersistedKnowledgeMessage = {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  trace_id?: string | null;
+  model?: string | null;
+  mode?: 'hybrid' | 'bm25' | 'vector' | string | null;
+  answer_mode?: string | null;
+  latency_ms: number;
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+  estimated_cost: number;
+  tool_calls_count: number;
+  steps: KnowledgeExecutionStep[];
+  tool_calls: KnowledgeToolCall[];
+  hits: KnowledgeHit[];
+  citations: KnowledgeCitation[];
+  mentioned_users: DirectoryUser[];
+  retrieval_query?: string | null;
+  reranked: boolean;
+  backend?: string | null;
+  embedding_model?: string | null;
+  created_at: string;
+};
+export type KnowledgeSessionDetail = {
+  session: KnowledgeSessionSummary;
+  messages: PersistedKnowledgeMessage[];
 };
 
 export class ApiError extends Error {
@@ -458,8 +532,16 @@ export type KnowledgeQueryInput = {
   generate_answer?: boolean;
   use_tools?: boolean;
   project_id?: string | null;
+  session_id?: string | null;
+  save_history?: boolean;
   history?: KnowledgeChatTurn[];
 };
+export const listKnowledgeSessions = (token: string, scope: 'mine' | 'all' = 'mine') =>
+  api<KnowledgeSessionSummary[]>('/knowledge/sessions?scope=' + scope, token);
+export const getKnowledgeSession = (token: string, sessionId: string) =>
+  api<KnowledgeSessionDetail>('/knowledge/sessions/' + encodeURIComponent(sessionId), token);
+export const deleteKnowledgeSession = (token: string, sessionId: string) =>
+  api<void>('/knowledge/sessions/' + encodeURIComponent(sessionId), token, 'DELETE');
 export const queryKnowledge = (token: string, data: KnowledgeQueryInput) =>
   post<KnowledgeQueryResponse>('/knowledge/query', token, data);
 

@@ -7,6 +7,7 @@ import {
   DeleteOutlined,
   DownOutlined,
   FileTextOutlined,
+  HistoryOutlined,
   InboxOutlined,
   LoadingOutlined,
   MessageOutlined,
@@ -35,7 +36,9 @@ import {
   Alert,
   App,
   Button,
+  Drawer,
   Input,
+  Popconfirm,
   Segmented,
   Select,
   Space,
@@ -52,13 +55,18 @@ import {
   createKnowledgeDoc,
   date,
   deleteKnowledgeDoc,
+  deleteKnowledgeSession,
   type DirectoryUser,
+  getKnowledgeSession,
   type KnowledgeChatTurn,
   type KnowledgeDoc,
   type KnowledgeExecutionStep,
   type KnowledgeQueryResponse,
+  type KnowledgeSessionSummary,
   label,
   listKnowledgeDocs,
+  listKnowledgeSessions,
+  type PersistedKnowledgeMessage,
   queryKnowledgeStream,
   seedKnowledge,
   uploadKnowledgeDoc,
@@ -315,6 +323,11 @@ export default function Knowledge() {
   const [showSettings, setShowSettings] = useState<boolean>(false);
   const [sending, setSending] = useState<boolean>(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
+  const [sessions, setSessions] = useState<KnowledgeSessionSummary[]>([]);
+  const [loadingSessions, setLoadingSessions] = useState<boolean>(false);
+  const [historyOpen, setHistoryOpen] = useState<boolean>(false);
+  const [historyScope, setHistoryScope] = useState<'mine' | 'all'>('mine');
   const [collapsedTrace, setCollapsedTrace] = useState<Record<string, boolean>>(
     {},
   );
@@ -326,8 +339,24 @@ export default function Knowledge() {
   >({});
   const [uploadFiles, setUploadFiles] = useState<UploadFile[]>([]);
 
+  const isAdmin = initialState?.currentUser?.role === 'company_admin';
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
   const reload = () => setVersion((v) => v + 1);
+
+  const loadSessions = (scopeOverride?: 'mine' | 'all') => {
+    if (!token) return;
+    const scope = isAdmin ? (scopeOverride ?? historyScope) : 'mine';
+    setLoadingSessions(true);
+    listKnowledgeSessions(token, scope)
+      .then(setSessions)
+      .catch(() => {})
+      .finally(() => setLoadingSessions(false));
+  };
+
+  useEffect(() => {
+    if (!token) return;
+    loadSessions(historyScope);
+  }, [token, historyScope, isAdmin]);
 
   useEffect(() => {
     if (!token) return;
@@ -400,6 +429,8 @@ export default function Knowledge() {
           generate_answer: generateAnswer,
           use_tools: useTools,
           project_id: projectScope || null,
+          session_id: activeSessionId,
+          save_history: true,
           history,
         },
         (liveStep) => {
@@ -412,6 +443,9 @@ export default function Knowledge() {
           );
         },
       );
+      if (res.session_id) {
+        setActiveSessionId(res.session_id);
+      }
       setMessages((prev) =>
         prev.map((item) =>
           item.id === assistantMsgId
@@ -426,6 +460,7 @@ export default function Knowledge() {
             : item,
         ),
       );
+      loadSessions();
     } catch (e) {
       const errText = (e as Error).message || '知识库检索失败，请稍后重试。';
       setMessages((prev) =>
@@ -458,11 +493,85 @@ export default function Knowledge() {
   }
 
   function clearConversation() {
+    setActiveSessionId(null);
     setMessages([]);
     setCollapsedTrace({});
     setExpandedTools({});
     setExpandedEvidence({});
   }
+
+  async function openHistorySession(sessionId: string) {
+    try {
+      const detail = await getKnowledgeSession(token, sessionId);
+      const restored: ChatMessage[] = detail.messages.map(
+        (m: PersistedKnowledgeMessage) => {
+          const clock = date(m.created_at);
+          if (m.role === 'user') {
+            return {
+              id: m.id,
+              role: 'user',
+              content: m.content,
+              createdAt: clock,
+            };
+          }
+          const resp: KnowledgeQueryResponse = {
+            query: '',
+            retrieval_query: m.retrieval_query || undefined,
+            mode: (m.mode as 'hybrid' | 'bm25' | 'vector') || 'hybrid',
+            reranked: m.reranked,
+            backend: m.backend || 'sqlite',
+            embedding_model: m.embedding_model || '',
+            latency_ms: m.latency_ms,
+            hits: m.hits,
+            answer: m.content,
+            citations: m.citations,
+            answer_mode: m.answer_mode || 'llm_grounded',
+            steps: m.steps,
+            tool_calls: m.tool_calls,
+            mentioned_users: m.mentioned_users,
+            usage:
+              m.total_tokens > 0
+                ? {
+                    prompt_tokens: m.prompt_tokens,
+                    completion_tokens: m.completion_tokens,
+                    total_tokens: m.total_tokens,
+                    estimated_cost: m.estimated_cost,
+                    model: m.model || '',
+                  }
+                : null,
+            trace_id: m.trace_id || undefined,
+            session_id: detail.session.id,
+            session_title: detail.session.title,
+          };
+          return {
+            id: m.id,
+            role: 'assistant',
+            content: m.content,
+            createdAt: clock,
+            steps: m.steps,
+            response: resp,
+          };
+        },
+      );
+      setActiveSessionId(detail.session.id);
+      setMessages(restored);
+      setCollapsedTrace({});
+      setExpandedTools({});
+      setExpandedEvidence({});
+      setHistoryOpen(false);
+    } catch (e) {
+      message.error((e as Error).message || '加载历史对话失败');
+    }
+  }
+
+  const sessionTotalTokens = messages.reduce(
+    (sum, item) => sum + (item.response?.usage?.total_tokens || 0),
+    0,
+  );
+  const sessionTotalTools = messages.reduce(
+    (sum, item) => sum + (item.response?.tool_calls?.length || 0),
+    0,
+  );
 
   const filteredDocs = docs.filter(
     (d) => visFilter === 'all' || d.visibility === visFilter,
@@ -633,6 +742,22 @@ export default function Knowledge() {
                 </div>
               </div>
               <Space size={6}>
+                {sessionTotalTokens > 0 && (
+                  <Tag color="geekblue" style={{ marginInlineEnd: 0 }}>
+                    本次 {sessionTotalTokens.toLocaleString()} tok
+                    {sessionTotalTools > 0 ? ` · ${sessionTotalTools} 工具` : ''}
+                  </Tag>
+                )}
+                <Button
+                  size="small"
+                  icon={<HistoryOutlined aria-hidden="true" />}
+                  onClick={() => {
+                    loadSessions();
+                    setHistoryOpen(true);
+                  }}
+                >
+                  历史对话{sessions.length ? ` (${sessions.length})` : ''}
+                </Button>
                 <Button
                   size="small"
                   type={showSettings ? 'primary' : 'default'}
@@ -1313,6 +1438,81 @@ export default function Knowledge() {
           </ProCard>
         </div>
       </div>
+      <Drawer
+        title="历史对话与 Token 记录"
+        open={historyOpen}
+        onClose={() => setHistoryOpen(false)}
+        width={420}
+        extra={
+          isAdmin && (
+            <Segmented
+              size="small"
+              value={historyScope}
+              onChange={(v) => setHistoryScope(v as 'mine' | 'all')}
+              options={[
+                { label: '我的对话', value: 'mine' },
+                { label: '全员对话', value: 'all' },
+              ]}
+            />
+          )
+        }
+      >
+        {loadingSessions && !sessions.length ? (
+          <Loading />
+        ) : sessions.length ? (
+          <div className="rag-history-list">
+            {sessions.map((sess) => (
+              <div
+                key={sess.id}
+                className={
+                  'rag-history-row' +
+                  (activeSessionId === sess.id ? ' is-active' : '')
+                }
+              >
+                <button
+                  type="button"
+                  className="rag-history-main"
+                  onClick={() => void openHistorySession(sess.id)}
+                >
+                  <strong>{sess.title}</strong>
+                  <div className="rag-history-meta">
+                    <span>{Math.ceil(sess.message_count / 2)} 轮对话</span>
+                    <span>{sess.total_tokens.toLocaleString()} tok</span>
+                    {sess.total_tool_calls > 0 && (
+                      <span>{sess.total_tool_calls} 次工具</span>
+                    )}
+                    {historyScope === 'all' && sess.owner_name && (
+                      <span>{sess.owner_name}</span>
+                    )}
+                    <span>{date(sess.updated_at)}</span>
+                  </div>
+                </button>
+                <Popconfirm
+                  title="删除这条历史对话？"
+                  okText="删除"
+                  cancelText="取消"
+                  onConfirm={async () => {
+                    await deleteKnowledgeSession(token, sess.id);
+                    if (activeSessionId === sess.id) clearConversation();
+                    loadSessions();
+                  }}
+                >
+                  <Button
+                    type="text"
+                    danger
+                    size="small"
+                    aria-label="删除对话"
+                    icon={<DeleteOutlined aria-hidden="true" />}
+                  />
+                </Popconfirm>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <Blank text="暂无历史对话，发送消息后将自动保存。" />
+        )}
+      </Drawer>
+
       <UserProfileDrawer
         token={token}
         userId={inspectUserId}

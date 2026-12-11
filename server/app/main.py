@@ -691,6 +691,252 @@ def seed_knowledge(user: CurrentUser = Depends(require_staff), db: Session = Dep
     return docs
 
 
+def _load_session_history(db: Session, user: CurrentUser, session_id: str | None) -> list[dict[str, str]]:
+    if not session_id:
+        return []
+    sess = db.get(m.KnowledgeSession, session_id)
+    if sess is None or sess.organization_id != user.organization_id:
+        return []
+    if sess.user_id != user.id and user.role != "company_admin":
+        return []
+    rows = db.scalars(
+        select(m.KnowledgeMessage)
+        .where(m.KnowledgeMessage.session_id == sess.id)
+        .order_by(m.KnowledgeMessage.created_at.desc())
+        .limit(6)
+    ).all()
+    return [
+        {"role": r.role, "content": r.content}
+        for r in reversed(rows)
+        if r.role in {"user", "assistant"} and r.content.strip()
+    ]
+
+
+def _persist_knowledge_turn(
+    db: Session,
+    user: CurrentUser,
+    body: s.KnowledgeQueryRequest,
+    result: dict,
+    *,
+    streamed: bool = False,
+) -> dict:
+    usage = result.get("usage") or {}
+    prompt_tok = int(usage.get("prompt_tokens") or 0)
+    completion_tok = int(usage.get("completion_tokens") or 0)
+    total_tok = int(usage.get("total_tokens") or 0)
+    est_cost = round(float(usage.get("estimated_cost") or 0.0), 6)
+    model_name = str(usage.get("model") or settings.ai_model or settings.ai_provider)
+    tool_calls = result.get("tool_calls") or []
+    trace_id = str(result.get("trace_id") or get_trace_id() or "")
+
+    session: m.KnowledgeSession | None = None
+    if body.save_history:
+        if body.session_id:
+            cand = db.get(m.KnowledgeSession, body.session_id)
+            if cand is not None and cand.organization_id == user.organization_id and (
+                cand.user_id == user.id or user.role == "company_admin"
+            ):
+                session = cand
+        if session is None:
+            raw_title = body.query.strip().replace("\n", " ")
+            session = m.KnowledgeSession(
+                organization_id=user.organization_id,
+                user_id=user.id,
+                title=raw_title[:60] + ("…" if len(raw_title) > 60 else ""),
+            )
+            db.add(session)
+            db.flush()
+
+        user_msg = m.KnowledgeMessage(
+            organization_id=user.organization_id,
+            session_id=session.id,
+            user_id=user.id,
+            role="user",
+            content=body.query,
+            trace_id=trace_id or None,
+        )
+        assistant_msg = m.KnowledgeMessage(
+            organization_id=user.organization_id,
+            session_id=session.id,
+            user_id=user.id,
+            role="assistant",
+            content=str(result.get("answer") or ""),
+            trace_id=trace_id or None,
+            model=model_name,
+            mode=str(result.get("mode") or body.mode),
+            answer_mode=str(result.get("answer_mode") or ""),
+            latency_ms=int(result.get("latency_ms") or 0),
+            prompt_tokens=prompt_tok,
+            completion_tokens=completion_tok,
+            total_tokens=total_tok,
+            estimated_cost=est_cost,
+            tool_calls_count=len(tool_calls),
+            meta_json={
+                "query": body.query,
+                "retrieval_query": result.get("retrieval_query"),
+                "reranked": bool(result.get("reranked")),
+                "backend": result.get("backend"),
+                "embedding_model": result.get("embedding_model"),
+                "steps": result.get("steps") or [],
+                "tool_calls": tool_calls,
+                "hits": result.get("hits") or [],
+                "citations": result.get("citations") or [],
+                "mentioned_user_ids": [u["id"] for u in (result.get("mentioned_users") or []) if u.get("id")],
+                "streamed": streamed,
+            },
+        )
+        db.add_all([user_msg, assistant_msg])
+        session.message_count = int(session.message_count or 0) + 2
+        session.total_prompt_tokens = int(session.total_prompt_tokens or 0) + prompt_tok
+        session.total_completion_tokens = int(session.total_completion_tokens or 0) + completion_tok
+        session.total_tokens = int(session.total_tokens or 0) + total_tok
+        session.total_estimated_cost = round(float(session.total_estimated_cost or 0.0) + est_cost, 6)
+        session.total_tool_calls = int(session.total_tool_calls or 0) + len(tool_calls)
+        session.updated_at = m.now()
+        db.flush()
+        result = {
+            **result,
+            "session_id": session.id,
+            "session_title": session.title,
+            "session_totals": {
+                "message_count": session.message_count,
+                "total_tokens": session.total_tokens,
+                "total_estimated_cost": session.total_estimated_cost,
+                "total_tool_calls": session.total_tool_calls,
+            },
+        }
+
+    actor_entity = db.get(m.User, user.id)
+    if actor_entity is not None:
+        audit(db, user, "rag_query", actor_entity, {
+            "mode": body.mode,
+            "reranked": body.use_rerank,
+            "backend": result["backend"],
+            "hits": len(result["hits"]),
+            "tool_calls": [t["name"] for t in tool_calls],
+            "latency_ms": result["latency_ms"],
+            "model": model_name,
+            "prompt_tokens": prompt_tok,
+            "completion_tokens": completion_tok,
+            "total_tokens": total_tok,
+            "estimated_cost": est_cost,
+            "session_id": session.id if session is not None else None,
+            "history_turns": len(body.history),
+            "streamed": streamed,
+        })
+    db.commit()
+    return result
+
+
+@app.get(PREFIX + "/knowledge/sessions")
+def list_knowledge_sessions(
+    scope: str = "mine",
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    stmt = select(m.KnowledgeSession).where(m.KnowledgeSession.organization_id == user.organization_id)
+    if scope != "all" or user.role != "company_admin":
+        stmt = stmt.where(m.KnowledgeSession.user_id == user.id)
+    rows = db.scalars(stmt.order_by(m.KnowledgeSession.updated_at.desc()).limit(50)).all()
+    user_ids = {r.user_id for r in rows}
+    users_map = {
+        u.id: u for u in db.scalars(select(m.User).where(m.User.id.in_(user_ids))).all()
+    } if user_ids else {}
+    return [
+        {
+            **s.KnowledgeSessionOut.model_validate(r).model_dump(mode="json"),
+            "owner_name": users_map[r.user_id].name if r.user_id in users_map else None,
+        }
+        for r in rows
+    ]
+
+
+@app.get(PREFIX + "/knowledge/sessions/{session_id}")
+def get_knowledge_session(
+    session_id: str,
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    sess = db.get(m.KnowledgeSession, session_id)
+    if sess is None or sess.organization_id != user.organization_id:
+        raise HTTPException(404, "历史对话不存在")
+    if sess.user_id != user.id and user.role != "company_admin":
+        raise HTTPException(403, "无权查看该历史对话")
+    msgs = db.scalars(
+        select(m.KnowledgeMessage)
+        .where(m.KnowledgeMessage.session_id == sess.id)
+        .order_by(m.KnowledgeMessage.created_at.asc())
+    ).all()
+
+    # Re-serialize mentioned users under current viewer's RBAC permissions
+    all_mentioned_ids = {
+        uid
+        for msg in msgs
+        for uid in ((msg.meta_json or {}).get("mentioned_user_ids") or [])
+    }
+    mentioned_map: dict[str, dict] = {}
+    if all_mentioned_ids:
+        for u_row in db.scalars(select(m.User).where(m.User.id.in_(all_mentioned_ids))).all():
+            if can_view_profile(user, u_row):
+                mentioned_map[u_row.id] = serialize_user_for_viewer(user, u_row)
+
+    out_msgs = []
+    for msg in msgs:
+        meta = msg.meta_json or {}
+        mentioned = [
+            mentioned_map[uid]
+            for uid in (meta.get("mentioned_user_ids") or [])
+            if uid in mentioned_map
+        ]
+        out_msgs.append({
+            "id": msg.id,
+            "role": msg.role,
+            "content": msg.content,
+            "trace_id": msg.trace_id,
+            "model": msg.model,
+            "mode": msg.mode,
+            "answer_mode": msg.answer_mode,
+            "latency_ms": msg.latency_ms,
+            "prompt_tokens": msg.prompt_tokens,
+            "completion_tokens": msg.completion_tokens,
+            "total_tokens": msg.total_tokens,
+            "estimated_cost": msg.estimated_cost,
+            "tool_calls_count": msg.tool_calls_count,
+            "steps": meta.get("steps") or [],
+            "tool_calls": meta.get("tool_calls") or [],
+            "hits": meta.get("hits") or [],
+            "citations": meta.get("citations") or [],
+            "mentioned_users": mentioned,
+            "retrieval_query": meta.get("retrieval_query"),
+            "reranked": bool(meta.get("reranked")),
+            "backend": meta.get("backend"),
+            "embedding_model": meta.get("embedding_model"),
+            "created_at": msg.created_at,
+        })
+    return {
+        "session": s.KnowledgeSessionOut.model_validate(sess).model_dump(mode="json"),
+        "messages": out_msgs,
+    }
+
+
+@app.delete(PREFIX + "/knowledge/sessions/{session_id}", status_code=204)
+def delete_knowledge_session(
+    session_id: str,
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    sess = db.get(m.KnowledgeSession, session_id)
+    if sess is None or sess.organization_id != user.organization_id:
+        raise HTTPException(404, "历史对话不存在")
+    if sess.user_id != user.id and user.role != "company_admin":
+        raise HTTPException(403, "无权删除该历史对话")
+    db.execute(delete(m.KnowledgeMessage).where(m.KnowledgeMessage.session_id == sess.id))
+    audit(db, user, "delete_knowledge_session", sess, {"title": sess.title})
+    db.delete(sess)
+    db.commit()
+    return Response(status_code=204)
+
+
 @app.post(PREFIX + "/knowledge/query")
 def query_knowledge(
     body: s.KnowledgeQueryRequest,
@@ -698,7 +944,7 @@ def query_knowledge(
     db: Session = Depends(get_db),
     provider=Depends(get_provider),
 ):
-    history_dicts = [turn.model_dump() for turn in body.history]
+    history_dicts = [turn.model_dump() for turn in body.history] or _load_session_history(db, user, body.session_id)
     trace_id = get_trace_id()
     result: dict | None = None
     for event_type, payload in run_knowledge_chat_stream(
@@ -718,19 +964,7 @@ def query_knowledge(
         if event_type == "result":
             result = payload
     assert result is not None
-    actor_entity = db.get(m.User, user.id)
-    if actor_entity is not None:
-        audit(db, user, "rag_query", actor_entity, {
-            "mode": body.mode,
-            "reranked": body.use_rerank,
-            "backend": result["backend"],
-            "hits": len(result["hits"]),
-            "tool_calls": [t["name"] for t in result.get("tool_calls", [])],
-            "latency_ms": result["latency_ms"],
-            "history_turns": len(history_dicts),
-        })
-        db.commit()
-    return result
+    return _persist_knowledge_turn(db, user, body, result, streamed=False)
 
 
 @app.post(PREFIX + "/knowledge/query/stream")
@@ -739,13 +973,15 @@ def query_knowledge_stream(
     user: CurrentUser = Depends(get_current_user),
     provider=Depends(get_provider),
 ):
-    history_dicts = [turn.model_dump() for turn in body.history]
     stream_trace_id = get_trace_id()
 
     def event_stream():
         set_trace_id(stream_trace_id)
         try:
             with SessionLocal() as stream_db:
+                history_dicts = [turn.model_dump() for turn in body.history] or _load_session_history(
+                    stream_db, user, body.session_id
+                )
                 final_result: dict | None = None
                 for event_type, payload in run_knowledge_chat_stream(
                     stream_db,
@@ -766,20 +1002,8 @@ def query_knowledge_stream(
                     elif event_type == "result":
                         final_result = payload
                 if final_result is not None:
-                    actor_entity = stream_db.get(m.User, user.id)
-                    if actor_entity is not None:
-                        audit(stream_db, user, "rag_query", actor_entity, {
-                            "mode": body.mode,
-                            "reranked": body.use_rerank,
-                            "backend": final_result["backend"],
-                            "hits": len(final_result["hits"]),
-                            "tool_calls": [t["name"] for t in final_result.get("tool_calls", [])],
-                            "latency_ms": final_result["latency_ms"],
-                            "history_turns": len(history_dicts),
-                            "streamed": True,
-                        })
-                        stream_db.commit()
-                    yield _sse_frame("result", final_result)
+                    persisted = _persist_knowledge_turn(stream_db, user, body, final_result, streamed=True)
+                    yield _sse_frame("result", persisted)
                 yield _sse_frame("done", {"trace_id": stream_trace_id})
         except HTTPException as exc:
             yield _sse_frame("error", {"detail": exc.detail, "trace_id": stream_trace_id})
@@ -1225,6 +1449,23 @@ def observability_summary(days: int = 30, user: CurrentUser = Depends(require_st
         .order_by(m.AnalysisRun.created_at.desc())
         .limit(500)
     ).all())
+    rag_msgs = list(db.scalars(
+        select(m.KnowledgeMessage)
+        .where(
+            m.KnowledgeMessage.organization_id == user.organization_id,
+            m.KnowledgeMessage.role == "assistant",
+            m.KnowledgeMessage.created_at >= since,
+        )
+        .order_by(m.KnowledgeMessage.created_at.desc())
+        .limit(500)
+    ).all())
+    session_count = int(db.scalar(
+        select(func.count(m.KnowledgeSession.id)).where(
+            m.KnowledgeSession.organization_id == user.organization_id,
+            m.KnowledgeSession.updated_at >= since,
+        )
+    ) or 0)
+
     latencies: list[int] = []
     errors: Counter[str] = Counter()
     total_prompt = total_completion = total_reasoning = total_tokens = 0
@@ -1259,35 +1500,74 @@ def observability_summary(days: int = 30, user: CurrentUser = Depends(require_st
         err_cat = meta.get("error_category") or (classify_error(meta.get("error_type")) if meta.get("error_type") else None)
         if run.status == "needs_review":
             errors[err_cat or "unknown_error"] += 1
-        if len(recent_traces) < 20:
-            recent_traces.append({
-                "trace_id": meta.get("trace_id") or "",
-                "analysis_id": run.id,
-                "intake_id": run.intake_id,
-                "status": run.status,
-                "provider": run.provider,
-                "model": meta.get("model") or run.provider,
-                "latency_ms": lat,
-                "stage_timings_ms": meta.get("stage_timings_ms") or {},
-                "total_tokens": int(meta.get("total_tokens") or 0),
-                "estimated_cost": round(float(meta.get("estimated_cost") or 0.0), 6),
-                "attempts": int(meta.get("attempts") or 1),
-                "repaired": bool(meta.get("repaired")),
-                "streamed": bool(meta.get("streamed")),
-                "tool_calls_count": len(tcs),
-                "error_category": err_cat,
-                "created_at": run.created_at,
-            })
+        recent_traces.append({
+            "kind": "analysis",
+            "trace_id": meta.get("trace_id") or "",
+            "analysis_id": run.id,
+            "intake_id": run.intake_id,
+            "status": run.status,
+            "provider": run.provider,
+            "model": meta.get("model") or run.provider,
+            "latency_ms": lat,
+            "stage_timings_ms": meta.get("stage_timings_ms") or {},
+            "total_tokens": int(meta.get("total_tokens") or 0),
+            "estimated_cost": round(float(meta.get("estimated_cost") or 0.0), 6),
+            "attempts": int(meta.get("attempts") or 1),
+            "repaired": bool(meta.get("repaired")),
+            "streamed": bool(meta.get("streamed")),
+            "tool_calls_count": len(tcs),
+            "error_category": err_cat,
+            "created_at": run.created_at,
+        })
+
+    for msg in rag_msgs:
+        completed_runs += 1
+        lat = int(msg.latency_ms or 0)
+        if lat > 0:
+            latencies.append(lat)
+        total_prompt += int(msg.prompt_tokens or 0)
+        total_completion += int(msg.completion_tokens or 0)
+        total_tokens += int(msg.total_tokens or 0)
+        total_cost += float(msg.estimated_cost or 0.0)
+        if (msg.meta_json or {}).get("streamed"):
+            streamed_runs += 1
+        if int(msg.tool_calls_count or 0) > 0:
+            tool_runs += 1
+        recent_traces.append({
+            "kind": "rag_chat",
+            "trace_id": msg.trace_id or "",
+            "analysis_id": msg.id,
+            "intake_id": msg.session_id,
+            "status": "completed",
+            "provider": settings.ai_provider,
+            "model": msg.model or settings.ai_model,
+            "latency_ms": lat,
+            "stage_timings_ms": {},
+            "total_tokens": int(msg.total_tokens or 0),
+            "estimated_cost": round(float(msg.estimated_cost or 0.0), 6),
+            "attempts": 1,
+            "repaired": False,
+            "streamed": bool((msg.meta_json or {}).get("streamed")),
+            "tool_calls_count": int(msg.tool_calls_count or 0),
+            "error_category": None,
+            "created_at": msg.created_at,
+        })
+
+    recent_traces.sort(key=lambda item: item["created_at"], reverse=True)
+    recent_traces = recent_traces[:20]
 
     sorted_lat = sorted(latencies)
     p50 = round(statistics.median(sorted_lat)) if sorted_lat else 0
     p95 = sorted_lat[min(len(sorted_lat) - 1, max(0, int((len(sorted_lat) * 95 + 99) // 100) - 1))] if sorted_lat else 0
     avg_lat = round(statistics.mean(sorted_lat)) if sorted_lat else 0
-    total = len(runs)
+    total = len(runs) + len(rag_msgs)
     ok_count = completed_runs + approved_runs
     return {
         "window_days": days,
         "total_runs": total,
+        "analysis_runs_count": len(runs),
+        "rag_chat_runs_count": len(rag_msgs),
+        "knowledge_sessions_count": session_count,
         "completed_runs": completed_runs,
         "approved_runs": approved_runs,
         "needs_review_runs": needs_review_runs,
@@ -1325,9 +1605,18 @@ def trace_detail(trace_id: str, user: CurrentUser = Depends(require_staff), db: 
         .limit(500)
     ).all()
     matched_runs = list(reversed([r for r in all_runs if (r.meta_json or {}).get("trace_id") == tid]))
-    if not matched_events and not matched_runs:
+    matched_rag = list(db.scalars(
+        select(m.KnowledgeMessage)
+        .where(
+            m.KnowledgeMessage.organization_id == user.organization_id,
+            m.KnowledgeMessage.trace_id == tid,
+            m.KnowledgeMessage.role == "assistant",
+        )
+        .order_by(m.KnowledgeMessage.created_at.asc())
+    ).all())
+    if not matched_events and not matched_runs and not matched_rag:
         raise HTTPException(404, "未找到该 trace_id 的记录")
-    actor_ids = {e.actor_user_id for e in matched_events if e.actor_user_id}
+    actor_ids = {e.actor_user_id for e in matched_events if e.actor_user_id} | {r.user_id for r in matched_rag}
     actors = {a.id: a.name for a in db.scalars(select(m.User).where(m.User.id.in_(actor_ids))).all()} if actor_ids else {}
     return {
         "trace_id": tid,
@@ -1344,6 +1633,27 @@ def trace_detail(trace_id: str, user: CurrentUser = Depends(require_staff), db: 
             for e in matched_events
         ],
         "analyses": [s.AnalysisOut.model_validate(r) for r in matched_runs],
+        "rag_messages": [
+            {
+                "id": rm.id,
+                "session_id": rm.session_id,
+                "actor_name": actors.get(rm.user_id),
+                "query": (rm.meta_json or {}).get("query") or "",
+                "answer_preview": rm.content[:320],
+                "model": rm.model,
+                "mode": rm.mode,
+                "answer_mode": rm.answer_mode,
+                "latency_ms": rm.latency_ms,
+                "prompt_tokens": rm.prompt_tokens,
+                "completion_tokens": rm.completion_tokens,
+                "total_tokens": rm.total_tokens,
+                "estimated_cost": rm.estimated_cost,
+                "tool_calls": (rm.meta_json or {}).get("tool_calls") or [],
+                "citations": (rm.meta_json or {}).get("citations") or [],
+                "created_at": rm.created_at,
+            }
+            for rm in matched_rag
+        ],
     }
 
 
@@ -1359,6 +1669,8 @@ def delete_my_data(user: CurrentUser = Depends(get_current_user), db: Session = 
     for model in (m.MarketingDraft, m.ClientUpdate, m.Task, m.ChangeRequest):
         db.execute(delete(model).where(model.project_id.in_(project_ids)))
     delete_documents_for_assets(db, [a.id for a in assets], lead_ids, project_ids)
+    db.execute(delete(m.KnowledgeMessage).where(m.KnowledgeMessage.user_id == user.id))
+    db.execute(delete(m.KnowledgeSession).where(m.KnowledgeSession.user_id == user.id))
     db.execute(delete(m.AnalysisRun).where(m.AnalysisRun.intake_id.in_(intake_ids)))
     db.execute(delete(m.IntakeReceipt).where(m.IntakeReceipt.intake_id.in_(intake_ids)))
     db.execute(delete(m.Intake).where(m.Intake.id.in_(intake_ids)))

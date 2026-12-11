@@ -64,6 +64,7 @@ const names: Record<string, string> = {
   index_knowledge_doc: '知识库文本入库',
   upload_knowledge_doc: '上传知识库文件',
   delete_knowledge_doc: '删除知识库文档',
+  delete_knowledge_session: '删除历史对话',
 };
 
 const entityLabels: Record<string, string> = {
@@ -78,6 +79,7 @@ const entityLabels: Record<string, string> = {
   marketing_drafts: '营销草稿',
   client_updates: '客户汇报',
   knowledge_documents: '知识库文档',
+  knowledge_sessions: '知识库对话',
 };
 
 function actionColor(action: string): string {
@@ -239,13 +241,15 @@ export default function AuditPage() {
             <div className="obs-metrics-grid">
               <div className="obs-metric-tile">
                 <Statistic
-                  title="AI 分析完成率"
+                  title="AI 执行完成率"
                   value={Math.round(summary.completion_rate * 100)}
                   suffix="%"
                 />
                 <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                  共 {summary.total_runs} 次 · 待复核 {summary.needs_review_runs} · 自动修复{' '}
-                  {summary.repaired_runs}
+                  共 {summary.total_runs} 次（分析{' '}
+                  {summary.analysis_runs_count ?? 0} · 对话{' '}
+                  {summary.rag_chat_runs_count ?? 0}）· 会话{' '}
+                  {summary.knowledge_sessions_count ?? 0}
                 </Typography.Text>
               </div>
               <div className="obs-metric-tile">
@@ -264,7 +268,8 @@ export default function AuditPage() {
                   value={summary.total_tokens}
                 />
                 <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                  估算成本 {summary.total_estimated_cost.toFixed(4)} · 工具调用{' '}
+                  入 {summary.total_prompt_tokens} / 出{' '}
+                  {summary.total_completion_tokens} · 工具调用{' '}
                   {summary.tool_assisted_runs} 次
                 </Typography.Text>
               </div>
@@ -381,6 +386,25 @@ export default function AuditPage() {
             dataIndex: 'created_range',
             valueType: 'dateRange',
             hideInTable: true,
+          },
+          {
+            title: 'Token / 耗时',
+            dataIndex: 'detail',
+            search: false,
+            responsive: ['lg'],
+            render: (_, r) => {
+              const tok = Number(r.detail?.total_tokens || 0);
+              const ms = Number(r.detail?.latency_ms || 0);
+              if (!tok && !ms) {
+                return <Typography.Text type="secondary">-</Typography.Text>;
+              }
+              return (
+                <Space size={4} wrap>
+                  {tok > 0 && <Tag color="geekblue">{tok.toLocaleString()} tok</Tag>}
+                  {ms > 0 && <Tag>{ms} ms</Tag>}
+                </Space>
+              );
+            },
           },
           {
             title: '对象编号',
@@ -514,6 +538,65 @@ export default function AuditPage() {
                             ))}
                           </Space>
                         </div>
+                      )}
+                    </ProCard>
+                  ))}
+                </Space>
+              </div>
+            )}
+            {traceDetail.rag_messages && traceDetail.rag_messages.length > 0 && (
+              <div>
+                <Typography.Title level={5} style={{ marginTop: 0 }}>
+                  知识库对话记录（{traceDetail.rag_messages.length}）
+                </Typography.Title>
+                <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+                  {traceDetail.rag_messages.map((rm) => (
+                    <ProCard key={rm.id} variant="outlined" size="small">
+                      <Descriptions size="small" column={2}>
+                        <Descriptions.Item label="提问" span={2}>
+                          {rm.query}
+                        </Descriptions.Item>
+                        <Descriptions.Item label="模型">
+                          {rm.model || '-'}
+                        </Descriptions.Item>
+                        <Descriptions.Item label="耗时">
+                          {rm.latency_ms} ms
+                        </Descriptions.Item>
+                        <Descriptions.Item label="Token 消耗">
+                          总计 {rm.total_tokens.toLocaleString()}（入{' '}
+                          {rm.prompt_tokens} / 出 {rm.completion_tokens}）
+                        </Descriptions.Item>
+                        <Descriptions.Item label="估算成本">
+                          {rm.estimated_cost.toFixed(5)}
+                        </Descriptions.Item>
+                      </Descriptions>
+                      {rm.tool_calls && rm.tool_calls.length > 0 && (
+                        <div style={{ marginTop: 8 }}>
+                          <Typography.Text
+                            type="secondary"
+                            style={{ display: 'block', marginBottom: 4 }}
+                          >
+                            工具调用（{rm.tool_calls.length} 次）：
+                          </Typography.Text>
+                          <Space size={4} wrap>
+                            {rm.tool_calls.map((tc, idx) => (
+                              <Tag
+                                key={`${tc.name}-${idx}`}
+                                color={tc.ok ? 'geekblue' : 'red'}
+                              >
+                                {tc.name} · {tc.latency_ms}ms
+                              </Tag>
+                            ))}
+                          </Space>
+                        </div>
+                      )}
+                      {rm.answer_preview && (
+                        <Typography.Paragraph
+                          type="secondary"
+                          style={{ marginTop: 8, marginBottom: 0, fontSize: 12.5 }}
+                        >
+                          {rm.answer_preview}
+                        </Typography.Paragraph>
                       )}
                     </ProCard>
                   ))}

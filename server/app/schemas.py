@@ -299,4 +299,20 @@ class KnowledgeQueryRequest(Input):
     generate_answer: bool = True
     use_tools: bool = False
     project_id: str | None = None
+    session_id: str | None = Field(default=None, max_length=64)
+    save_history: bool = True
     history: list[KnowledgeChatTurn] = Field(default_factory=list, max_length=12)
+
+
+class KnowledgeSessionOut(ORMModel):
+    id: str
+    user_id: str
+    title: str
+    message_count: int
+    total_prompt_tokens: int
+    total_completion_tokens: int
+    total_tokens: int
+    total_estimated_cost: float
+    total_tool_calls: int
+    created_at: datetime
+    updated_at: datetime

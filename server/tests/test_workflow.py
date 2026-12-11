@@ -1232,6 +1232,37 @@ def test_rag_pipeline_citations_hybrid_rerank_and_permission_isolation(client, m
         assert any(st["kind"] == "tool_call" and st["tool_name"] == "search_knowledge_base" for st in s_data["steps"])
         assert s_data["usage"]["total_tokens"] == 450
         assert s_data["trace_id"] == "tr-kb-tool-stream"
+        assert s_data.get("session_id")
+        sess_id = s_data["session_id"]
+
+        # Verify persisted session list, detail, token aggregation in observability, and trace detail
+        sessions_r = client.get(P + "/knowledge/sessions", headers=staff)
+        assert sessions_r.status_code == 200
+        assert any(item["id"] == sess_id and item["total_tokens"] == 450 and item["total_tool_calls"] == 2 for item in sessions_r.json())
+
+        detail_r = client.get(f"{P}/knowledge/sessions/{sess_id}", headers=staff)
+        assert detail_r.status_code == 200
+        assert len(detail_r.json()["messages"]) == 2
+        assert detail_r.json()["messages"][1]["total_tokens"] == 450
+        assert len(detail_r.json()["messages"][1]["tool_calls"]) == 2
+
+        # Another non-admin user cannot read or delete this session
+        assert client.get(f"{P}/knowledge/sessions/{sess_id}", headers=c2).status_code == 403
+        assert client.delete(f"{P}/knowledge/sessions/{sess_id}", headers=c2).status_code == 403
+
+        # Observability summary and trace detail include RAG token usage and rag_messages
+        obs_r = client.get(P + "/observability/summary?days=7", headers=staff)
+        assert obs_r.status_code == 200
+        assert obs_r.json()["total_tokens"] >= 450
+        assert obs_r.json()["rag_chat_runs_count"] >= 1
+
+        tr_r = client.get(f"{P}/observability/traces/tr-kb-tool-stream", headers=staff)
+        assert tr_r.status_code == 200
+        assert tr_r.json()["rag_messages"] and tr_r.json()["rag_messages"][0]["total_tokens"] == 450
+
+        # Delete session cleanly
+        assert client.delete(f"{P}/knowledge/sessions/{sess_id}", headers=staff).status_code == 204
+        assert client.get(f"{P}/knowledge/sessions/{sess_id}", headers=staff).status_code == 404
     finally:
         fastapi_app.dependency_overrides.pop(dep_get_provider, None)
 
