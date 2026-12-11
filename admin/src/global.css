@@ -3289,6 +3289,118 @@ p {
   flex-shrink: 0;
 }
 
+.rag-msg-ordered {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 4px 0;
+}
+
+.rag-msg-ord-num {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--brand);
+  min-width: 18px;
+  flex-shrink: 0;
+}
+
+.rag-inline-code {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: #0f172a;
+}
+
+.rag-md-heading {
+  font-weight: 700;
+  color: var(--ink);
+  margin: 10px 0 6px;
+  line-height: 1.4;
+}
+
+.rag-md-heading.level-1 {
+  font-size: 16px;
+}
+
+.rag-md-heading.level-2 {
+  font-size: 15px;
+}
+
+.rag-md-heading.level-3,
+.rag-md-heading.level-4 {
+  font-size: 14px;
+}
+
+.rag-md-hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 10px 0;
+}
+
+.rag-md-quote {
+  margin: 8px 0;
+  padding: 6px 12px;
+  border-left: 3px solid var(--accent);
+  background: var(--surface-subtle);
+  border-radius: 0 8px 8px 0;
+  color: var(--ink-secondary);
+  font-size: 13.5px;
+}
+
+.rag-md-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin: 10px 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.rag-md-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.rag-md-table thead th {
+  background: #f8fafc;
+  color: var(--ink);
+  font-weight: 600;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.rag-inline-em {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.rag-md-table tbody td {
+  padding: 9px 12px;
+  border-bottom: 1px solid #f1f5f9;
+  color: var(--ink-secondary);
+  vertical-align: top;
+}
+
+.rag-md-table thead th:first-child,
+.rag-md-table tbody td:first-child {
+  min-width: 132px;
+}
+
+.rag-md-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.rag-md-table tbody tr:hover td {
+  background: #f8fafc;
+}
+
 .rag-inline-cite {
   display: inline-block;
   margin: 0 2px;
