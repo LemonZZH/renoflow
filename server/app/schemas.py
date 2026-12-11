@@ -271,6 +271,11 @@ class KnowledgeDocOut(ORMModel):
     created_at: datetime
 
 
+class KnowledgeChatTurn(Input):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=2000)
+
+
 class KnowledgeQueryRequest(Input):
     query: str = Field(min_length=1, max_length=1000)
     top_k: int = Field(default=5, ge=1, le=20)
@@ -278,3 +283,4 @@ class KnowledgeQueryRequest(Input):
     use_rerank: bool = True
     generate_answer: bool = True
     project_id: str | None = None
+    history: list[KnowledgeChatTurn] = Field(default_factory=list, max_length=12)

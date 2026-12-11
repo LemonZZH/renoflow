@@ -245,8 +245,13 @@ export type KnowledgeCitation = {
   citation: string;
   snippet: string;
 };
+export type KnowledgeChatTurn = {
+  role: 'user' | 'assistant';
+  content: string;
+};
 export type KnowledgeQueryResponse = {
   query: string;
+  retrieval_query?: string;
   mode: 'hybrid' | 'bm25' | 'vector';
   reranked: boolean;
   backend: string;
@@ -354,6 +359,7 @@ export const queryKnowledge = (
     use_rerank?: boolean;
     generate_answer?: boolean;
     project_id?: string | null;
+    history?: KnowledgeChatTurn[];
   },
 ) => post<KnowledgeQueryResponse>('/knowledge/query', token, data);
 export const getObservabilitySummary = (token: string, days = 7) =>

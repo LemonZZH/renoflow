@@ -29,7 +29,8 @@ from .services.tools import ToolExecutor, list_tool_catalog
 from .services.files import save_upload
 from .services.parsers import parse_document_segments
 from .services.passwords import hash_password, verify_password
-from .services.rag import (answer_with_citations, delete_documents_for_assets, index_document,
+from .services.rag import (answer_with_citations, build_retrieval_query,
+                           delete_documents_for_assets, index_document,
                            permitted_documents, retrieve_chunks, seed_builtin_kb)
 from .services.wechat import exchange_code, WechatLoginError
 from .tracing import classify_error, get_trace_id, reset_trace_id, resolve_trace_id, set_trace_id
@@ -606,16 +607,24 @@ def query_knowledge(
     db: Session = Depends(get_db),
     provider=Depends(get_provider),
 ):
+    history_dicts = [turn.model_dump() for turn in body.history]
+    retrieval_query = build_retrieval_query(body.query, history_dicts)
     retrieval = retrieve_chunks(
         db,
         user,
-        body.query,
+        retrieval_query,
         top_k=body.top_k,
         mode=body.mode,
         use_rerank=body.use_rerank,
         project_id=body.project_id,
     )
-    ans = answer_with_citations(provider, body.query, retrieval["hits"], generate_answer=body.generate_answer)
+    ans = answer_with_citations(
+        provider,
+        body.query,
+        retrieval["hits"],
+        generate_answer=body.generate_answer,
+        history=history_dicts,
+    )
     actor_entity = db.get(m.User, user.id)
     if actor_entity is not None:
         audit(db, user, "rag_query", actor_entity, {
@@ -624,9 +633,10 @@ def query_knowledge(
             "backend": retrieval["backend"],
             "hits": len(retrieval["hits"]),
             "latency_ms": retrieval["latency_ms"],
+            "history_turns": len(history_dicts),
         })
         db.commit()
-    return {**retrieval, **ans}
+    return {**retrieval, "query": body.query, "retrieval_query": retrieval_query, **ans}
 
 
 def run_analysis(intake, user, db, provider):

@@ -1,12 +1,20 @@
 import {
   BookOutlined,
+  ClearOutlined,
   DatabaseOutlined,
   DeleteOutlined,
+  DownOutlined,
   FileTextOutlined,
   InboxOutlined,
+  MessageOutlined,
   PlusOutlined,
-  SearchOutlined,
+  ReloadOutlined,
+  RobotOutlined,
+  SendOutlined,
+  SettingOutlined,
   UploadOutlined,
+  UpOutlined,
+  UserOutlined,
 } from '@ant-design/icons';
 import {
   ModalForm,
@@ -21,18 +29,17 @@ import {
   Alert,
   App,
   Button,
-  Divider,
   Input,
   Segmented,
   Select,
   Space,
   Switch,
   Tag,
-  Typography,
+  Tooltip,
   Upload,
   type UploadFile,
 } from 'antd';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Blank, LoadError, Loading, useJob } from '@/components/common';
 import {
   createKnowledgeDoc,
@@ -40,6 +47,7 @@ import {
   deleteKnowledgeDoc,
   health,
   type Health,
+  type KnowledgeChatTurn,
   type KnowledgeDoc,
   type KnowledgeQueryResponse,
   label,
@@ -49,11 +57,39 @@ import {
   uploadKnowledgeDoc,
 } from '@/services/api';
 
-const SAMPLE_QUERIES = [
-  '卫生间防水闭水试验要做多少小时，淋浴区刷多高？',
-  '厨房台面从石英石换成岩板有什么风险和加工周期？',
-  '木饰面按展开面积改按投影面积计价要走什么流程？',
-  '定制柜和成品木门交期多久，深圳回南天对油漆有什么影响？',
+type StarterPrompt = {
+  tag: string;
+  question: string;
+};
+
+type ChatMessage = {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  createdAt: string;
+  pending?: boolean;
+  error?: string;
+  sourceQuery?: string;
+  response?: KnowledgeQueryResponse;
+};
+
+const STARTER_PROMPTS: StarterPrompt[] = [
+  {
+    tag: '施工工艺与验收',
+    question: '卫生间防水闭水试验要做多少小时，淋浴区刷多高？',
+  },
+  {
+    tag: '机电点位预留',
+    question: '13套嵌入式洗碗机水电阶段要怎么预留尺寸和插座？',
+  },
+  {
+    tag: '环保与质保',
+    question: '隐蔽工程和表面装修分别质保几年？报修多久响应？',
+  },
+  {
+    tag: '内部红线 · 权限测试',
+    question: '整装项目综合毛利率红线是多少？单笔超过15000元的变更由谁终审？',
+  },
 ];
 
 const VISIBILITY_OPTIONS = [
@@ -61,6 +97,59 @@ const VISIBILITY_OPTIONS = [
   { label: '项目范围（仅关联项目可见）', value: 'project_scoped' },
   { label: '仅企业内部（客户不可检索）', value: 'staff_internal' },
 ];
+
+const MODE_LABELS: Record<'hybrid' | 'bm25' | 'vector', string> = {
+  hybrid: '混合 RRF',
+  bm25: 'BM25 词法',
+  vector: '向量语义',
+};
+
+function formatClock(d: Date): string {
+  return d.toLocaleTimeString('zh-CN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+}
+
+function renderInlineRichText(text: string): ReactNode[] {
+  const tokenRegex = /(\*\*[^*]+\*\*|\[[^\]]+\sp\.\d+\])/g;
+  const parts = text.split(tokenRegex);
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return <strong key={`b-${idx}`}>{part.slice(2, -2)}</strong>;
+    }
+    if (/^\[[^\]]+\sp\.\d+\]$/.test(part)) {
+      return (
+        <span key={`c-${idx}`} className="rag-inline-cite">
+          {part}
+        </span>
+      );
+    }
+    return <span key={`t-${idx}`}>{part}</span>;
+  });
+}
+
+function renderFormattedAnswer(text: string): ReactNode {
+  const lines = text.split('\n');
+  return lines.map((line, idx) => {
+    const trimmed = line.trim();
+    if (!trimmed) return <div key={`sp-${idx}`} className="rag-msg-gap" />;
+    if (trimmed.startsWith('- ') || trimmed.startsWith('• ')) {
+      return (
+        <div key={`li-${idx}`} className="rag-msg-bullet">
+          <span className="rag-msg-dot" aria-hidden="true" />
+          <div>{renderInlineRichText(trimmed.slice(2))}</div>
+        </div>
+      );
+    }
+    return (
+      <p key={`p-${idx}`} className="rag-msg-para">
+        {renderInlineRichText(line)}
+      </p>
+    );
+  });
+}
 
 export default function Knowledge() {
   const { initialState } = useModel('@@initialState');
@@ -76,20 +165,29 @@ export default function Knowledge() {
   const [version, setVersion] = useState(0);
 
   const [visFilter, setVisFilter] = useState<string>('all');
-  const [queryText, setQueryText] = useState<string>(SAMPLE_QUERIES[0]);
+  const [draft, setDraft] = useState<string>('');
   const [mode, setMode] = useState<'hybrid' | 'bm25' | 'vector'>('hybrid');
   const [useRerank, setUseRerank] = useState<boolean>(true);
   const [generateAnswer, setGenerateAnswer] = useState<boolean>(true);
-  const [projectScope, setProjectScope] = useState<string | undefined>(undefined);
+  const [projectScope, setProjectScope] = useState<string | undefined>(
+    undefined,
+  );
   const [topK, setTopK] = useState<number>(4);
-  const [searching, setSearching] = useState<boolean>(false);
-  const [result, setResult] = useState<KnowledgeQueryResponse | null>(null);
+  const [showSettings, setShowSettings] = useState<boolean>(false);
+  const [sending, setSending] = useState<boolean>(false);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [expandedEvidence, setExpandedEvidence] = useState<
+    Record<string, boolean>
+  >({});
   const [uploadFiles, setUploadFiles] = useState<UploadFile[]>([]);
 
+  const scrollEndRef = useRef<HTMLDivElement | null>(null);
   const reload = () => setVersion((v) => v + 1);
 
   useEffect(() => {
-    health().then(setHealthState).catch(() => setHealthState(undefined));
+    health()
+      .then(setHealthState)
+      .catch(() => setHealthState(undefined));
   }, []);
 
   useEffect(() => {
@@ -112,14 +210,45 @@ export default function Knowledge() {
     };
   }, [token, version]);
 
-  async function executeQuery(customQuery?: string) {
-    const q = (customQuery ?? queryText).trim();
+  useEffect(() => {
+    scrollEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [messages.length, sending]);
+
+  async function sendQuestion(customQuestion?: string) {
+    const q = (customQuestion ?? draft).trim();
     if (!q) {
-      message.warning('请输入检索问题或关键词');
+      message.warning('请输入要询问知识库的问题');
       return;
     }
-    if (customQuery !== undefined) setQueryText(customQuery);
-    setSearching(true);
+    if (sending) return;
+
+    const history: KnowledgeChatTurn[] = messages
+      .filter((m) => !m.pending && !m.error && m.content.trim())
+      .slice(-6)
+      .map((m) => ({
+        role: m.role,
+        content: m.content.slice(0, 1200),
+      }));
+
+    const now = formatClock(new Date());
+    const userMsgId = `u-${Date.now()}`;
+    const assistantMsgId = `a-${Date.now() + 1}`;
+
+    setDraft('');
+    setMessages((prev) => [
+      ...prev,
+      { id: userMsgId, role: 'user', content: q, createdAt: now },
+      {
+        id: assistantMsgId,
+        role: 'assistant',
+        content: '',
+        createdAt: now,
+        pending: true,
+        sourceQuery: q,
+      },
+    ]);
+    setSending(true);
+
     try {
       const res = await queryKnowledge(token, {
         query: q,
@@ -128,13 +257,47 @@ export default function Knowledge() {
         use_rerank: useRerank,
         generate_answer: generateAnswer,
         project_id: projectScope || null,
+        history,
       });
-      setResult(res);
+      setMessages((prev) =>
+        prev.map((item) =>
+          item.id === assistantMsgId
+            ? {
+                ...item,
+                pending: false,
+                content: res.answer,
+                createdAt: formatClock(new Date()),
+                response: res,
+              }
+            : item,
+        ),
+      );
     } catch (e) {
-      message.error((e as Error).message);
+      const errText = (e as Error).message || '知识库检索失败，请稍后重试。';
+      setMessages((prev) =>
+        prev.map((item) =>
+          item.id === assistantMsgId
+            ? {
+                ...item,
+                pending: false,
+                error: errText,
+                createdAt: formatClock(new Date()),
+              }
+            : item,
+        ),
+      );
     } finally {
-      setSearching(false);
+      setSending(false);
     }
+  }
+
+  function toggleEvidence(msgId: string) {
+    setExpandedEvidence((prev) => ({ ...prev, [msgId]: !prev[msgId] }));
+  }
+
+  function clearConversation() {
+    setMessages([]);
+    setExpandedEvidence({});
   }
 
   const filteredDocs = docs.filter(
@@ -148,8 +311,8 @@ export default function Knowledge() {
 
   return (
     <PageContainer
-      title="知识库与 RAG 检索"
-      subTitle="文档解析切片（保留来源与页码）→ Embedding → BM25 + 向量 RRF 混合检索 → Rerank → 原文引用回答"
+      title="知识库与 RAG 对话"
+      subTitle="文档解析切片（保留来源与页码）→ Embedding → BM25 + 向量 RRF 混合检索 → Rerank → 多轮带出处对话"
       extra={[
         <Button
           key="seed"
@@ -293,11 +456,9 @@ export default function Knowledge() {
           <Tag icon={<DatabaseOutlined aria-hidden="true" />}>
             检索引擎：{healthState?.db_backend || 'sqlite'}
           </Tag>
+          <Tag>Embedding：{healthState?.embedding_provider || 'openai'}</Tag>
           <Tag>
-            Embedding：{healthState?.embedding_provider || 'hash'}
-          </Tag>
-          <Tag>
-            对话模型：{healthState?.model || healthState?.provider || 'mock'}
+            对话模型：{healthState?.model || healthState?.provider || 'openai'}
           </Tag>
           <Tag color="geekblue">
             已索引 {docs.length} 篇文档 · {totalChunks} 个切片
@@ -307,190 +468,365 @@ export default function Knowledge() {
 
       <div className="rag-workspace">
         <div className="rag-main-column">
-          <ProCard
-            variant="outlined"
-            title={
-              <Space>
-                <SearchOutlined aria-hidden="true" />
-                RAG 混合检索与带出处问答
-              </Space>
-            }
-          >
-            <div className="rag-samples">
-              <Typography.Text type="secondary">快捷演示问句：</Typography.Text>
-              <Space wrap size={6}>
-                {SAMPLE_QUERIES.map((q) => (
+          <div className="rag-chat-shell">
+            <div className="rag-chat-header">
+              <div className="rag-chat-title">
+                <span className="rag-chat-badge" aria-hidden="true">
+                  <RobotOutlined />
+                </span>
+                <div>
+                  <strong>知识库对话助手</strong>
+                  <small>
+                    {MODE_LABELS[mode]} · {useRerank ? 'Rerank 开启' : '无重排'}{' '}
+                    · Top {topK}
+                    {projectScope ? ' · 限定项目' : ''}
+                  </small>
+                </div>
+              </div>
+              <Space size={6}>
+                <Button
+                  size="small"
+                  type={showSettings ? 'primary' : 'default'}
+                  ghost={showSettings}
+                  icon={<SettingOutlined aria-hidden="true" />}
+                  onClick={() => setShowSettings((v) => !v)}
+                >
+                  检索参数
+                </Button>
+                {messages.length > 0 && (
                   <Button
-                    key={q}
                     size="small"
-                    type={queryText === q ? 'primary' : 'default'}
-                    ghost={queryText === q}
-                    onClick={() => executeQuery(q)}
+                    icon={<ClearOutlined aria-hidden="true" />}
+                    disabled={sending}
+                    onClick={clearConversation}
                   >
-                    {q.slice(0, 18)}…
+                    新对话
                   </Button>
-                ))}
+                )}
               </Space>
             </div>
 
-            <div className="rag-search-bar">
-              <Input.Search
-                aria-label="知识库检索问题"
-                size="large"
-                placeholder="输入家装工艺、材料报价、工期或项目附件相关问题…"
-                enterButton="检索并回答"
-                loading={searching}
-                value={queryText}
-                onChange={(e) => setQueryText(e.target.value)}
-                onSearch={(val) => executeQuery(val)}
-              />
-            </div>
-
-            <div className="rag-controls">
-              <Segmented
-                aria-label="检索模式"
-                value={mode}
-                onChange={(v) => setMode(v as 'hybrid' | 'bm25' | 'vector')}
-                options={[
-                  { label: '混合 RRF', value: 'hybrid' },
-                  { label: 'BM25 词法', value: 'bm25' },
-                  { label: '向量语义', value: 'vector' },
-                ]}
-              />
-              <Space size={6}>
-                <Switch
-                  aria-label="启用 Rerank 重排"
-                  checked={useRerank}
-                  onChange={setUseRerank}
+            {showSettings && (
+              <div className="rag-chat-settings">
+                <Segmented
+                  aria-label="检索模式"
                   size="small"
+                  value={mode}
+                  onChange={(v) => setMode(v as 'hybrid' | 'bm25' | 'vector')}
+                  options={[
+                    { label: '混合 RRF', value: 'hybrid' },
+                    { label: 'BM25 词法', value: 'bm25' },
+                    { label: '向量语义', value: 'vector' },
+                  ]}
                 />
-                <span>Rerank 重排</span>
-              </Space>
-              <Space size={6}>
-                <Switch
-                  aria-label="生成带引用回答"
-                  checked={generateAnswer}
-                  onChange={setGenerateAnswer}
-                  size="small"
-                />
-                <span>生成带引用回答</span>
-              </Space>
-              <Select
-                virtual={false}
-                aria-label="Top K"
-                size="small"
-                style={{ width: 96 }}
-                value={topK}
-                onChange={setTopK}
-                options={[3, 4, 5, 8].map((k) => ({
-                  label: `Top ${k}`,
-                  value: k,
-                }))}
-              />
-              {projectOptions.length > 0 && (
+                <label className="rag-control-item">
+                  <Switch
+                    aria-label="启用 Rerank 重排"
+                    checked={useRerank}
+                    onChange={setUseRerank}
+                    size="small"
+                  />
+                  <span>Rerank 重排</span>
+                </label>
+                <label className="rag-control-item">
+                  <Switch
+                    aria-label="生成带引用回答"
+                    checked={generateAnswer}
+                    onChange={setGenerateAnswer}
+                    size="small"
+                  />
+                  <span>LLM 生成回答</span>
+                </label>
                 <Select
                   virtual={false}
-                  aria-label="按项目范围筛选"
+                  aria-label="Top K"
                   size="small"
-                  allowClear
-                  placeholder="全部可见项目"
-                  style={{ minWidth: 150 }}
-                  value={projectScope}
-                  onChange={(v) => setProjectScope(v)}
-                  options={projectOptions}
+                  style={{ width: 92 }}
+                  value={topK}
+                  onChange={setTopK}
+                  options={[3, 4, 5, 8].map((k) => ({
+                    label: `Top ${k}`,
+                    value: k,
+                  }))}
                 />
-              )}
-            </div>
-
-            {!docs.length && !loadingDocs && (
-              <Alert
-                type="info"
-                showIcon
-                style={{ marginTop: 16 }}
-                title="知识库当前为空"
-                description="可点击右上角「导入内置家装知识库」一键加载 3 篇家装施工/报价/工期规范，或上传自己的 MD/PDF/DOCX 文件立即演示。"
-              />
-            )}
-
-            {result && (
-              <div className="rag-result-section">
-                <div className="rag-result-meta">
-                  <Space wrap size={6}>
-                    <Tag color="blue">模式：{result.mode}</Tag>
-                    <Tag color={result.reranked ? 'orange' : undefined}>
-                      {result.reranked ? 'Rerank 已开启' : '未重排'}
-                    </Tag>
-                    <Tag>后端：{result.backend}</Tag>
-                    <Tag>Embedding：{result.embedding_model}</Tag>
-                    <Tag>{result.latency_ms} ms</Tag>
-                    <Tag color="green">{label(result.answer_mode)}</Tag>
-                  </Space>
-                </div>
-
-                <div className="rag-answer-box">
-                  <h4>带原文出处回答</h4>
-                  <Typography.Paragraph className="rag-answer-text">
-                    {result.answer}
-                  </Typography.Paragraph>
-                  {result.citations.length > 0 && (
-                    <div className="rag-citation-list">
-                      <Typography.Text type="secondary">
-                        引用出处：
-                      </Typography.Text>
-                      <Space wrap size={6}>
-                        {result.citations.map((c) => (
-                          <Tag key={c.citation} color="volcano">
-                            {c.citation}
-                            {c.section ? ` · ${c.section}` : ''}
-                          </Tag>
-                        ))}
-                      </Space>
-                    </div>
-                  )}
-                </div>
-
-                <Divider titlePlacement="left">
-                  命中切片与分项得分（{result.hits.length} 条）
-                </Divider>
-
-                {result.hits.length ? (
-                  <div className="rag-hits-list">
-                    {result.hits.map((hit, idx) => (
-                      <article className="rag-hit-card" key={hit.chunk_id}>
-                        <div className="rag-hit-head">
-                          <Space wrap size={6}>
-                            <Tag color="processing">#{idx + 1}</Tag>
-                            <strong>{hit.citation}</strong>
-                            {hit.section && <Tag>{hit.section}</Tag>}
-                            <Tag
-                              color={
-                                hit.visibility === 'staff_internal'
-                                  ? 'red'
-                                  : hit.visibility === 'customer_private'
-                                    ? 'purple'
-                                    : 'default'
-                              }
-                            >
-                              {label(hit.visibility)}
-                            </Tag>
-                          </Space>
-                          <Space wrap size={4} className="rag-score-pills">
-                            <Tag>Rerank {hit.rerank_score.toFixed(3)}</Tag>
-                            <Tag>RRF {hit.rrf_score.toFixed(4)}</Tag>
-                            <Tag>BM25 {hit.bm25_score.toFixed(2)}</Tag>
-                            <Tag>Vec {hit.vector_score.toFixed(3)}</Tag>
-                          </Space>
-                        </div>
-                        <p className="rag-hit-content">{hit.content}</p>
-                      </article>
-                    ))}
-                  </div>
-                ) : (
-                  <Blank text="当前权限范围内未命中相关切片，请尝试导入知识库或调整关键词。" />
+                {projectOptions.length > 0 && (
+                  <Select
+                    virtual={false}
+                    aria-label="按项目范围筛选"
+                    size="small"
+                    allowClear
+                    placeholder="全部可见项目"
+                    style={{ minWidth: 140 }}
+                    value={projectScope}
+                    onChange={(v) => setProjectScope(v)}
+                    options={projectOptions}
+                  />
                 )}
               </div>
             )}
-          </ProCard>
+
+            <div className="rag-chat-messages" role="log" aria-live="polite">
+              {!docs.length && !loadingDocs && (
+                <Alert
+                  type="info"
+                  showIcon
+                  style={{ marginBottom: 16 }}
+                  title="知识库当前为空"
+                  description="可点击右上角「导入内置家装知识库」一键加载家装规范，或上传自己的 MD/PDF/DOCX 文件立即开始对话。"
+                />
+              )}
+
+              {messages.length === 0 ? (
+                <div className="rag-chat-welcome">
+                  <div className="rag-welcome-icon" aria-hidden="true">
+                    <RobotOutlined />
+                  </div>
+                  <h3>向家装知识库直接提问</h3>
+                  <p>
+                    基于已索引的 {docs.length} 篇文档（{totalChunks}{' '}
+                    个切片）实时检索并附带原文页码出处，支持连续多轮追问与权限隔离验证。
+                  </p>
+                  <div className="rag-starter-grid">
+                    {STARTER_PROMPTS.map((item) => (
+                      <button
+                        key={item.question}
+                        type="button"
+                        className="rag-starter-card"
+                        disabled={sending}
+                        onClick={() => sendQuestion(item.question)}
+                      >
+                        <span className="rag-starter-tag">{item.tag}</span>
+                        <strong>{item.question}</strong>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                messages.map((msg) => {
+                  const res = msg.response;
+                  const isOpen = !!expandedEvidence[msg.id];
+                  if (msg.role === 'user') {
+                    return (
+                      <div key={msg.id} className="rag-msg-row rag-msg-user">
+                        <div className="rag-msg-bubble-user">
+                          <div className="rag-msg-user-text">{msg.content}</div>
+                          <span className="rag-msg-time">{msg.createdAt}</span>
+                        </div>
+                        <span className="rag-avatar-user" aria-hidden="true">
+                          <UserOutlined />
+                        </span>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div key={msg.id} className="rag-msg-row rag-msg-assistant">
+                      <span className="rag-avatar-ai" aria-hidden="true">
+                        <RobotOutlined />
+                      </span>
+                      <div className="rag-msg-bubble-ai">
+                        {msg.pending ? (
+                          <div className="rag-typing">
+                            <span className="rag-typing-dots" aria-hidden="true">
+                              <i />
+                              <i />
+                              <i />
+                            </span>
+                            <span>
+                              正在通过 {MODE_LABELS[mode]}
+                              {useRerank ? ' + Rerank' : ''} 检索知识库并生成引用回答…
+                            </span>
+                          </div>
+                        ) : msg.error ? (
+                          <div className="rag-msg-error">
+                            <Alert
+                              type="error"
+                              showIcon
+                              title="检索回答失败"
+                              description={msg.error}
+                              action={
+                                msg.sourceQuery && (
+                                  <Button
+                                    size="small"
+                                    icon={<ReloadOutlined aria-hidden="true" />}
+                                    onClick={() =>
+                                      sendQuestion(msg.sourceQuery)
+                                    }
+                                  >
+                                    重试
+                                  </Button>
+                                )
+                              }
+                            />
+                          </div>
+                        ) : (
+                          <>
+                            <div className="rag-msg-body">
+                              {renderFormattedAnswer(msg.content)}
+                            </div>
+
+                            {res && res.citations.length > 0 && (
+                              <div className="rag-msg-citations">
+                                <span className="rag-cite-label">原文出处</span>
+                                {res.citations.map((c) => (
+                                  <button
+                                    key={c.citation}
+                                    type="button"
+                                    className="rag-cite-pill"
+                                    onClick={() => toggleEvidence(msg.id)}
+                                  >
+                                    {c.citation}
+                                    {c.section ? ` · ${c.section}` : ''}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+
+                            {res && (
+                              <div className="rag-msg-footer">
+                                <button
+                                  type="button"
+                                  className="rag-evidence-toggle"
+                                  onClick={() => toggleEvidence(msg.id)}
+                                >
+                                  {isOpen ? (
+                                    <UpOutlined aria-hidden="true" />
+                                  ) : (
+                                    <DownOutlined aria-hidden="true" />
+                                  )}
+                                  <span>
+                                    {isOpen ? '收起' : '查看'}命中切片（
+                                    {res.hits.length} 条）
+                                  </span>
+                                </button>
+                                <div className="rag-msg-meta-pills">
+                                  <span>{MODE_LABELS[res.mode] || res.mode}</span>
+                                  {res.reranked && <span>Rerank</span>}
+                                  <span>{res.latency_ms} ms</span>
+                                  <span>{label(res.answer_mode)}</span>
+                                  <span>{msg.createdAt}</span>
+                                </div>
+                              </div>
+                            )}
+
+                            {res && isOpen && (
+                              <div className="rag-evidence-drawer">
+                                {res.retrieval_query &&
+                                  res.retrieval_query !== res.query && (
+                                    <div className="rag-rewrite-note">
+                                      上下文补全检索词：{res.retrieval_query}
+                                    </div>
+                                  )}
+                                {res.hits.length ? (
+                                  <div className="rag-hits-list">
+                                    {res.hits.map((hit, idx) => (
+                                      <article
+                                        className="rag-hit-card"
+                                        key={hit.chunk_id}
+                                      >
+                                        <div className="rag-hit-head">
+                                          <Space wrap size={6}>
+                                            <Tag color="processing">
+                                              #{idx + 1}
+                                            </Tag>
+                                            <strong>{hit.citation}</strong>
+                                            {hit.section && (
+                                              <Tag>{hit.section}</Tag>
+                                            )}
+                                            <Tag
+                                              color={
+                                                hit.visibility ===
+                                                'staff_internal'
+                                                  ? 'red'
+                                                  : hit.visibility ===
+                                                      'customer_private'
+                                                    ? 'purple'
+                                                    : 'default'
+                                              }
+                                            >
+                                              {label(hit.visibility)}
+                                            </Tag>
+                                          </Space>
+                                          <Space
+                                            wrap
+                                            size={4}
+                                            className="rag-score-pills"
+                                          >
+                                            <Tag>
+                                              Rerank{' '}
+                                              {hit.rerank_score.toFixed(3)}
+                                            </Tag>
+                                            <Tag>
+                                              RRF {hit.rrf_score.toFixed(4)}
+                                            </Tag>
+                                            <Tag>
+                                              BM25 {hit.bm25_score.toFixed(2)}
+                                            </Tag>
+                                            <Tag>
+                                              Vec {hit.vector_score.toFixed(3)}
+                                            </Tag>
+                                          </Space>
+                                        </div>
+                                        <p className="rag-hit-content">
+                                          {hit.content}
+                                        </p>
+                                      </article>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <Blank text="当前权限范围内未命中相关切片。" />
+                                )}
+                              </div>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+              <div ref={scrollEndRef} />
+            </div>
+
+            <div className="rag-chat-composer-wrap">
+              <div className="rag-composer-box">
+                <Input.TextArea
+                  aria-label="向知识库提问"
+                  variant="borderless"
+                  autoSize={{ minRows: 1, maxRows: 4 }}
+                  placeholder="输入家装工艺、机电点位、报价口径或质保问题… 支持连续追问"
+                  value={draft}
+                  disabled={sending}
+                  onChange={(e) => setDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (
+                      e.key === 'Enter' &&
+                      !e.shiftKey &&
+                      !e.nativeEvent.isComposing
+                    ) {
+                      e.preventDefault();
+                      sendQuestion();
+                    }
+                  }}
+                />
+                <div className="rag-composer-bar">
+                  <span className="rag-composer-hint">
+                    Enter 发送 · Shift + Enter 换行 · 已自动携带最近对话上下文
+                  </span>
+                  <Button
+                    type="primary"
+                    size="middle"
+                    icon={<SendOutlined aria-hidden="true" />}
+                    loading={sending}
+                    disabled={!draft.trim()}
+                    onClick={() => sendQuestion()}
+                  >
+                    发送
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div className="rag-side-column">
@@ -524,10 +860,13 @@ export default function Knowledge() {
             {loadingDocs ? (
               <Loading />
             ) : filteredDocs.length ? (
-              <div className="rag-doc-list">
+              <div className="rag-doc-list rag-doc-list-scroll">
                 {filteredDocs.map((doc) => (
                   <div className="rag-doc-row" key={doc.id}>
-                    <FileTextOutlined aria-hidden="true" className="rag-doc-icon" />
+                    <FileTextOutlined
+                      aria-hidden="true"
+                      className="rag-doc-icon"
+                    />
                     <div className="rag-doc-meta">
                       <strong>{doc.title}</strong>
                       <Space wrap size={4} style={{ marginTop: 4 }}>
@@ -547,30 +886,47 @@ export default function Knowledge() {
                       </Space>
                       <small>{date(doc.created_at)}</small>
                     </div>
-                    {doc.source_type === 'kb' && (
-                      <Button
-                        type="text"
-                        danger
-                        size="small"
-                        aria-label={`删除 ${doc.title}`}
-                        icon={<DeleteOutlined aria-hidden="true" />}
-                        loading={busy}
-                        onClick={() =>
-                          modal.confirm({
-                            title: `删除知识库文档「${doc.title}」？`,
-                            content: '将同时删除该文档生成的全部向量与文本切片，无法恢复。',
-                            okText: '确认删除',
-                            cancelText: '取消',
-                            okButtonProps: { danger: true },
-                            onOk: () =>
-                              run(async () => {
-                                await deleteKnowledgeDoc(token, doc.id);
-                                reload();
-                              }, '文档已删除。'),
-                          })
-                        }
-                      />
-                    )}
+                    <div className="rag-doc-actions">
+                      <Tooltip title="针对此文档提问">
+                        <Button
+                          type="text"
+                          size="small"
+                          aria-label={`询问 ${doc.title}`}
+                          icon={<MessageOutlined aria-hidden="true" />}
+                          disabled={sending}
+                          onClick={() =>
+                            sendQuestion(
+                              `请结合原文总结《${doc.title}》的核心规范与关键注意事项。`,
+                            )
+                          }
+                        />
+                      </Tooltip>
+                      {doc.source_type === 'kb' && (
+                        <Button
+                          type="text"
+                          danger
+                          size="small"
+                          aria-label={`删除 ${doc.title}`}
+                          icon={<DeleteOutlined aria-hidden="true" />}
+                          loading={busy}
+                          onClick={() =>
+                            modal.confirm({
+                              title: `删除知识库文档「${doc.title}」？`,
+                              content:
+                                '将同时删除该文档生成的全部向量与文本切片，无法恢复。',
+                              okText: '确认删除',
+                              cancelText: '取消',
+                              okButtonProps: { danger: true },
+                              onOk: () =>
+                                run(async () => {
+                                  await deleteKnowledgeDoc(token, doc.id);
+                                  reload();
+                                }, '文档已删除。'),
+                            })
+                          }
+                        />
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>

@@ -1152,6 +1152,20 @@ def test_rag_pipeline_citations_hybrid_rerank_and_permission_isolation(client, m
     ).status_code == 415
     q_up = client.post(P + "/knowledge/query", headers=c2, json={"query": "竣工验收甲醛限值", "mode": "hybrid"})
     assert any("0.08mg/m3" in h["content"] for h in q_up.json()["hits"])
+    # Multi-turn follow-up query enriches short prompt with previous user turn
+    q_followup = client.post(P + "/knowledge/query", headers=c2, json={
+        "query": "那要通风几天？",
+        "mode": "hybrid",
+        "history": [
+            {"role": "user", "content": "竣工验收甲醛限值是多少？"},
+            {"role": "assistant", "content": "限值为 0.08mg/m3。"},
+        ],
+    })
+    assert q_followup.status_code == 200, q_followup.text
+    fu_data = q_followup.json()
+    assert fu_data["query"] == "那要通风几天？"
+    assert "甲醛限值" in fu_data["retrieval_query"]
+    assert any("7 天" in h["content"] for h in fu_data["hits"])
     assert client.delete(f"{P}/knowledge/documents/{doc_id}", headers=staff).status_code == 204
     q_up_after = client.post(P + "/knowledge/query", headers=staff, json={"query": "0.08mg/m3", "mode": "bm25"})
     assert not any("0.08mg/m3" in h["content"] for h in q_up_after.json()["hits"])
