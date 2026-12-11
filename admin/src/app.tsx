@@ -15,7 +15,7 @@ import {
   type RunTimeLayoutConfig,
   useModel,
 } from '@umijs/max';
-import { Avatar, Button, Dropdown, Space, Tag } from 'antd';
+import { Avatar, Button, Dropdown, Tag, Tooltip } from 'antd';
 import { useEffect, useState } from 'react';
 import settings from '../config/defaultSettings';
 import { ProjectShortcut } from './components/common';
@@ -108,22 +108,37 @@ function HeaderActions() {
   }, []);
   const envLabel = healthState?.demo_mode ? '演示沙箱' : '生产工作台';
   return (
-    <Space size={10}>
+    <div className="header-actions-bar">
       {healthState?.model && (
-        <Tag variant="filled" color="blue" className="header-model-tag">
-          {healthState.model}
-        </Tag>
+        <Tooltip title={`当前接入模型：${healthState.model}`}>
+          <Tag
+            variant="filled"
+            color="blue"
+            className="header-pill header-model-tag"
+          >
+            <span className="header-model-tag-text">{healthState.model}</span>
+          </Tag>
+        </Tooltip>
       )}
-      <Tag variant="filled" color={healthState?.demo_mode ? 'orange' : 'geekblue'}>
+      <Tag
+        variant="filled"
+        color={healthState?.demo_mode ? 'orange' : 'geekblue'}
+        className="header-pill"
+      >
         {envLabel}
       </Tag>
+      <span className="header-divider" aria-hidden="true" />
+      <Tooltip title="刷新工作台数据">
+        <Button
+          aria-label="刷新数据"
+          type="text"
+          className="header-icon-btn"
+          icon={<SyncOutlined aria-hidden="true" />}
+          onClick={refresh}
+        />
+      </Tooltip>
       <Button
-        aria-label="刷新数据"
-        type="text"
-        icon={<SyncOutlined aria-hidden="true" />}
-        onClick={refresh}
-      />
-      <Button
+        className="header-switch-btn"
         icon={<SwapOutlined aria-hidden="true" />}
         onClick={() => changeMode('customer')}
       >
@@ -143,11 +158,12 @@ function HeaderActions() {
       >
         <Button type="text" className="user-menu">
           <Avatar
-            size={28}
+            size={26}
             style={{
               background: 'linear-gradient(135deg, #1E3A5F, #2563EB)',
               color: '#FFFFFF',
               fontWeight: 600,
+              fontSize: 12,
             }}
           >
             {(initialState?.currentUser?.name || '管')[0]}
@@ -155,7 +171,7 @@ function HeaderActions() {
           <span>{initialState?.currentUser?.name}</span>
         </Button>
       </Dropdown>
-    </Space>
+    </div>
   );
 }
 export const layout: RunTimeLayoutConfig = ({
