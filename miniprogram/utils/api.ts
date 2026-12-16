@@ -14,6 +14,15 @@ export type Asset = {
   parse_note: string | null;
 };
 
+export type TranscriptionResult = {
+  text: string;
+  model?: string;
+  language?: string;
+  duration_seconds?: number;
+  latency_ms?: number;
+  trace_id?: string;
+};
+
 export type Analysis = {
   id: string;
   status: string;
@@ -587,6 +596,79 @@ export function upload(path: string, name: string): Promise<Asset> {
       },
     }),
   );
+}
+
+export function transcribeAudio(
+  filePath: string,
+  prompt?: string,
+): Promise<TranscriptionResult> {
+  return new Promise((resolve, reject) => {
+    const token = wx.getStorageSync("renoflow_token") as string;
+    wx.uploadFile({
+      url: API_BASE + "/api/v1/audio/transcriptions",
+      filePath,
+      name: "file",
+      header: token ? { Authorization: "Bearer " + token } : {},
+      formData: {
+        language: "zh",
+        prompt: prompt || "",
+      },
+      timeout: 60000,
+      success(res) {
+        if (res.statusCode === 503) {
+          reject(new Error("服务端尚未配置语音识别服务，请直接输入文字"));
+          return;
+        }
+        if (res.statusCode === 401) {
+          wx.removeStorageSync("renoflow_token");
+          reject(new Error("登录状态已过期，请回首页重新登录。"));
+          return;
+        }
+        let parsed: Record<string, unknown> | null = null;
+        try {
+          parsed = JSON.parse(res.data || "{}") as Record<string, unknown>;
+        } catch {
+          parsed = null;
+        }
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          const text =
+            parsed && typeof parsed.text === "string" ? parsed.text.trim() : "";
+          resolve({
+            text,
+            model:
+              parsed && typeof parsed.model === "string"
+                ? parsed.model
+                : undefined,
+            language:
+              parsed && typeof parsed.language === "string"
+                ? parsed.language
+                : undefined,
+            duration_seconds:
+              parsed && typeof parsed.duration_seconds === "number"
+                ? parsed.duration_seconds
+                : undefined,
+            latency_ms:
+              parsed && typeof parsed.latency_ms === "number"
+                ? parsed.latency_ms
+                : undefined,
+            trace_id:
+              parsed && typeof parsed.trace_id === "string"
+                ? parsed.trace_id
+                : undefined,
+          });
+          return;
+        }
+        const detail =
+          parsed && typeof parsed.detail === "string" ? parsed.detail : "";
+        reject(new Error(detail || "语音转写失败，请重试或直接输入文字"));
+      },
+      fail() {
+        reject(
+          new Error("语音上传失败，请检查网络连接和 uploadFile 合法域名。"),
+        );
+      },
+    });
+  });
 }
 
 export function showError(e: unknown) {

@@ -2159,3 +2159,95 @@ checkbox {
   color: #5C4D42;
   margin-bottom: 6rpx;
 }
+
+/* ---------- Voice Intake Pill (Whisper ASR) ---------- */
+
+.voice-pill {
+  width: 100% !important;
+  height: 76rpx;
+  padding: 0 24rpx;
+  margin: 0 0 16rpx !important;
+  border-radius: 999rpx;
+  background: #FBF2EA;
+  border: 1rpx solid #E8CEB9;
+  color: #A65226;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  line-height: 1.2;
+  font-weight: 600;
+  transition: all 0.2s ease;
+}
+
+.voice-pill.recording {
+  background: linear-gradient(135deg, #C97343 0%, #B55D30 100%);
+  border-color: #B55D30;
+  color: #FFFDF9;
+  box-shadow: 0 8rpx 22rpx rgba(194, 109, 61, 0.3);
+}
+
+.voice-pill.transcribing {
+  background: #E9F3EF;
+  border-color: #CBE3DA;
+  color: #2E6F5E;
+}
+
+.voice-pill-main {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  min-width: 0;
+}
+
+.voice-dot {
+  width: 18rpx;
+  height: 18rpx;
+  border-radius: 50%;
+  background: #C26D3D;
+  flex-shrink: 0;
+}
+
+.voice-dot.pulsing {
+  background: #FFFDF9;
+  box-shadow: 0 0 0 6rpx rgba(255, 253, 249, 0.34);
+  animation: voicePulse 1.2s ease-in-out infinite;
+}
+
+.voice-dot.sage {
+  background: #2E6F5E;
+}
+
+.voice-pill-text {
+  font-size: 24rpx;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.voice-pill-meta {
+  font-size: 20rpx;
+  font-weight: 500;
+  opacity: 0.78;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.voice-pill.recording .voice-pill-meta {
+  opacity: 0.92;
+  font-weight: 600;
+}
+
+@keyframes voicePulse {
+  0% {
+    transform: scale(0.9);
+    opacity: 0.75;
+  }
+  50% {
+    transform: scale(1.22);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0.9);
+    opacity: 0.75;
+  }
+}

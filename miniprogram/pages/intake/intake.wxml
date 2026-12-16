@@ -37,13 +37,26 @@
     <view class="card-title">{{projectId ? '补充说明' : '空间与需求'}}</view>
     <view class="field">
       <view class="label">{{projectId ? '补充文字 / 聊天摘录' : '装修想法 / 主动粘贴聊天文字'}}</view>
+      <button
+        class="voice-pill {{recording ? 'recording' : (transcribing ? 'transcribing' : '')}}"
+        hover-class="button-hover"
+        bindtap="toggleVoice"
+        disabled="{{busy || transcribing}}"
+        aria-label="{{recording ? '结束录音并转写' : '语音说需求'}}"
+      >
+        <view class="voice-pill-main">
+          <view class="voice-dot {{recording ? 'pulsing' : (transcribing ? 'sage' : '')}}"></view>
+          <text class="voice-pill-text">{{recording ? '正在聆听，点击结束转写…' : (transcribing ? '正在识别语音，请稍候…' : '语音说需求')}}</text>
+        </view>
+        <text class="voice-pill-meta">{{recording ? (recordingSeconds + 's / 60s') : (transcribing ? 'AI 转写中' : '点击说话 · 自动转文字')}}</text>
+      </button>
       <textarea
         aria-label="装修需求"
         data-field="text"
         bindinput="input"
         maxlength="19000"
         value="{{text}}"
-        disabled="{{busy}}"
+        disabled="{{busy || transcribing}}"
         placeholder="例如：三室两厅精装微改、厨房想做开放式、关注收纳与环保材料、期望 3 个月完工…"
         placeholder-class="input-placeholder"
       />

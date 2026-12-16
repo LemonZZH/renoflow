@@ -72,6 +72,18 @@ export type Health = {
   demo_mode?: boolean;
   demo_daily_limit?: number | null;
   staff_auth: 'demo' | 'password';
+  asr_enabled?: boolean;
+  image_gen_enabled?: boolean;
+  rerank_enabled?: boolean;
+  semantic_guardrail_enabled?: boolean;
+};
+export type TranscriptionResult = {
+  text: string;
+  model: string;
+  language?: string | null;
+  duration_seconds?: number | null;
+  latency_ms: number;
+  trace_id?: string | null;
 };
 export type Lead = {
   id: string;
@@ -835,6 +847,7 @@ export const generateRoomRender = (
     snapshot_b64?: string | null;
     extra_notes?: string;
     style?: string;
+    reference_render_id?: string | null;
   },
 ) =>
   post<RoomRender>(
@@ -842,6 +855,23 @@ export const generateRoomRender = (
     token,
     data,
   );
+export const transcribeAudio = (
+  token: string,
+  file: Blob | File,
+  filename?: string,
+  prompt?: string,
+) => {
+  const formData = new FormData();
+  const resolvedName =
+    filename ||
+    (file instanceof File && file.name ? file.name : 'recording.webm');
+  formData.set('file', file, resolvedName);
+  formData.set('language', 'zh');
+  if (prompt?.trim()) {
+    formData.set('prompt', prompt.trim());
+  }
+  return post<TranscriptionResult>('/audio/transcriptions', token, formData);
+};
 export const uploadRoomRender = (
   token: string,
   projectId: string,

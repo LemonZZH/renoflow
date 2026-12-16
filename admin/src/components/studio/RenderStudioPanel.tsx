@@ -19,6 +19,7 @@ import {
   Empty,
   Input,
   Modal,
+  Select,
   Space,
   Spin,
   Tag,
@@ -72,6 +73,38 @@ const SOURCE_TAG_COLORS: Record<string, string> = {
   uploaded_render: 'blue',
 };
 
+const REFERENCE_STATUS_PRIORITY: Record<string, number> = {
+  approved: 0,
+  published: 1,
+  draft: 2,
+  revision_requested: 3,
+};
+
+function getStyleReferenceLabel(
+  spec: Record<string, unknown> | undefined,
+): string | null {
+  const ref = spec?.style_reference;
+  if (!ref) return null;
+  if (typeof ref === 'string') return ref.trim() || null;
+  if (typeof ref === 'object' && ref !== null) {
+    const obj = ref as Record<string, unknown>;
+    const name =
+      (typeof obj.room_name === 'string' && obj.room_name.trim()) ||
+      (typeof obj.reference_room_name === 'string' &&
+        obj.reference_room_name.trim()) ||
+      (typeof obj.room === 'string' && obj.room.trim()) ||
+      (typeof obj.style === 'string' && obj.style.trim());
+    if (name) return name;
+    if (
+      typeof obj.render_id === 'string' ||
+      typeof obj.reference_render_id === 'string'
+    ) {
+      return '同项目参照房间';
+    }
+  }
+  return null;
+}
+
 export default function RenderStudioPanel({
   projectId,
   token,
@@ -98,6 +131,9 @@ export default function RenderStudioPanel({
     initialRoomId || (isStaff ? 'living-dining' : 'all'),
   );
   const [extraNotes, setExtraNotes] = useState('');
+  const [referenceRenderId, setReferenceRenderId] = useState<
+    string | undefined
+  >(undefined);
   const [feedbackModal, setFeedbackModal] = useState<{
     renderId: string;
     roomName: string;
@@ -157,6 +193,27 @@ export default function RenderStudioPanel({
     return map;
   }, [renders]);
 
+  const referenceRenderCandidates = useMemo(() => {
+    if (!selectedRoom) return [];
+    return renders
+      .filter((r) => r.room_id !== selectedRoom.id)
+      .sort((a, b) => {
+        const pa = REFERENCE_STATUS_PRIORITY[a.status] ?? 9;
+        const pb = REFERENCE_STATUS_PRIORITY[b.status] ?? 9;
+        if (pa !== pb) return pa - pb;
+        return b.created_at.localeCompare(a.created_at);
+      });
+  }, [renders, selectedRoom]);
+
+  useEffect(() => {
+    if (
+      referenceRenderId &&
+      !referenceRenderCandidates.some((r) => r.id === referenceRenderId)
+    ) {
+      setReferenceRenderId(undefined);
+    }
+  }, [referenceRenderId, referenceRenderCandidates]);
+
   const copyText = async (text: string, labelName: string) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -178,6 +235,7 @@ export default function RenderStudioPanel({
         snapshot_b64: initialSnapshotDataUrl || undefined,
         extra_notes: extraNotes.trim() || undefined,
         style: selectedRoom.hard_finish?.style_palette || plan.style,
+        reference_render_id: referenceRenderId || undefined,
       });
       setRenders((prev) => [created, ...prev]);
       if (created.source === 'ai_generated') {
@@ -503,6 +561,29 @@ export default function RenderStudioPanel({
             )}
 
             <div className="studio-form-row">
+              <label htmlFor="render-style-reference">
+                风格一致性参照房间（选填）
+              </label>
+              <Select
+                id="render-style-reference"
+                virtual={false}
+                allowClear
+                value={referenceRenderId}
+                onChange={(v) => setReferenceRenderId(v)}
+                disabled={referenceRenderCandidates.length === 0}
+                placeholder={
+                  referenceRenderCandidates.length > 0
+                    ? '选择其他房间已生成/已确认效果图，延续同套木色、墙色与灯光色温'
+                    : '暂无其他房间效果图，先为客厅/主空间生成方案后即可跨房间参照'
+                }
+                options={referenceRenderCandidates.map((r) => ({
+                  value: r.id,
+                  label: `${r.room_name} · ${r.style || plan.style}（${label(r.status)} · ${date(r.created_at)}）`,
+                }))}
+              />
+            </div>
+
+            <div className="studio-form-row" style={{ marginTop: 10 }}>
               <label htmlFor="render-extra-notes">
                 补充光影 / 机位 / 氛围提示（选填）
               </label>
@@ -573,6 +654,9 @@ export default function RenderStudioPanel({
               const showSnapshotImg = hasSnapshotImage(render);
               const isPromptOnly = render.source === 'prompt_ready';
               const isBusy = busyRenderId === render.id;
+              const isImageToImage =
+                render.spec_json?.generation_mode === 'image_to_image';
+              const styleRefLabel = getStyleReferenceLabel(render.spec_json);
 
               return (
                 <article
@@ -591,6 +675,14 @@ export default function RenderStudioPanel({
                       <Tag color={SOURCE_TAG_COLORS[render.source] || 'default'}>
                         {label(render.source)}
                       </Tag>
+                      {isImageToImage ? (
+                        <Tag color="geekblue">图生图 · 3D 构图锁定</Tag>
+                      ) : render.source === 'ai_generated' ? (
+                        <Tag color="blue">文生图</Tag>
+                      ) : null}
+                      {styleRefLabel && (
+                        <Tag color="gold">参照：{styleRefLabel}</Tag>
+                      )}
                       <Tag color={STATUS_TAG_COLORS[render.status] || 'default'}>
                         {label(render.status)}
                       </Tag>

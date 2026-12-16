@@ -1,11 +1,63 @@
-import { ensureLogin, request, showError, type Intake } from "../../utils/api";
 import {
+  ensureLogin,
+  request,
+  showError,
+  transcribeAudio,
+  type Intake,
+} from "../../utils/api";
+import {
+  appendTranscribedText,
   selectFiles,
   uploadFiles,
   requestId,
   type SelectedFile,
 } from "../../utils/form";
+
+const VOICE_PROMPT =
+  "家庭装修需求：三室两厅、精装微改、开放式厨房、水电改造、全屋定制、收纳、环保材料、原木风、奶油风、预算、工期";
+
+async function authorizeRecord(): Promise<boolean> {
+  if (wx.requirePrivacyAuthorize) {
+    try {
+      await new Promise<void>((resolve, reject) =>
+        wx.requirePrivacyAuthorize({
+          success: () => resolve(),
+          fail: () => reject(new Error("privacy_denied")),
+        }),
+      );
+    } catch {
+      wx.showToast({
+        title: "请先同意隐私保护指引后再语音输入",
+        icon: "none",
+        duration: 2400,
+      });
+      return false;
+    }
+  }
+  try {
+    await new Promise<void>((resolve, reject) =>
+      wx.authorize({
+        scope: "scope.record",
+        success: () => resolve(),
+        fail: (err) => reject(err),
+      }),
+    );
+    return true;
+  } catch {
+    wx.showToast({
+      title: "未开启麦克风权限，请在设置中开启或直接打字",
+      icon: "none",
+      duration: 2600,
+    });
+    return false;
+  }
+}
+
 Page({
+  recorder: null as WechatMiniprogram.RecorderManager | null,
+  discardNextRecording: false,
+  pageActive: true,
+  recordTimer: null as ReturnType<typeof setInterval> | null,
   data: {
     name: "",
     contact: "",
@@ -17,12 +69,192 @@ Page({
     marketing: false,
     files: [] as SelectedFile[],
     busy: false,
+    recording: false,
+    transcribing: false,
+    recordingSeconds: 0,
     projectId: "",
     requestId: "",
     pending: "",
   },
   onLoad(q: Record<string, string>) {
+    this.pageActive = true;
     this.setData({ projectId: q.project || "", requestId: requestId() });
+  },
+  onShow() {
+    this.pageActive = true;
+  },
+  onHide() {
+    this.pageActive = false;
+    this.stopRecordingSilently();
+  },
+  onUnload() {
+    this.pageActive = false;
+    this.stopRecordingSilently();
+  },
+  clearRecordTimer() {
+    if (this.recordTimer !== null) {
+      clearInterval(this.recordTimer);
+      this.recordTimer = null;
+    }
+  },
+  stopRecordingSilently() {
+    this.clearRecordTimer();
+    if (this.data.recording) {
+      this.discardNextRecording = true;
+      try {
+        this.recorder?.stop();
+      } catch {
+        // Ignore stop error if recorder is already idle.
+      }
+      this.setData({ recording: false, recordingSeconds: 0 });
+    }
+  },
+  ensureRecorder(): WechatMiniprogram.RecorderManager | null {
+    if (this.recorder) return this.recorder;
+    if (typeof wx.getRecorderManager !== "function") return null;
+    const manager = wx.getRecorderManager();
+    manager.onStop((res) => {
+      this.clearRecordTimer();
+      if (this.discardNextRecording || !this.pageActive) {
+        this.discardNextRecording = false;
+        if (this.pageActive) {
+          this.setData({ recording: false, recordingSeconds: 0 });
+        }
+        return;
+      }
+      this.setData({ recording: false, recordingSeconds: 0 });
+      if (
+        !res.tempFilePath ||
+        (typeof res.duration === "number" && res.duration < 500)
+      ) {
+        wx.showToast({
+          title: "说话时间太短，请再试一次",
+          icon: "none",
+          duration: 2000,
+        });
+        return;
+      }
+      void this.handleTranscribe(res.tempFilePath);
+    });
+    manager.onError((err) => {
+      this.clearRecordTimer();
+      this.discardNextRecording = false;
+      if (this.pageActive) {
+        this.setData({ recording: false, recordingSeconds: 0 });
+      }
+      const msg = (err && err.errMsg ? err.errMsg : "").toLowerCase();
+      const denied =
+        msg.includes("auth") ||
+        msg.includes("deny") ||
+        msg.includes("permission");
+      wx.showToast({
+        title: denied
+          ? "未开启麦克风权限，请直接输入文字"
+          : "录音未能启动，请直接输入文字",
+        icon: "none",
+        duration: 2400,
+      });
+    });
+    if (typeof manager.onInterruptionBegin === "function") {
+      manager.onInterruptionBegin(() => {
+        this.stopRecordingSilently();
+      });
+    }
+    this.recorder = manager;
+    return manager;
+  },
+  async toggleVoice() {
+    if (this.data.busy || this.data.transcribing) return;
+    if (this.data.recording) {
+      this.discardNextRecording = false;
+      this.clearRecordTimer();
+      try {
+        this.recorder?.stop();
+      } catch {
+        this.setData({ recording: false, recordingSeconds: 0 });
+      }
+      return;
+    }
+    const allowed = await authorizeRecord();
+    if (!allowed || !this.pageActive) return;
+    if (this.data.busy || this.data.transcribing || this.data.recording) return;
+    const recorder = this.ensureRecorder();
+    if (!recorder) {
+      wx.showToast({
+        title: "当前环境不支持语音录制，请直接输入文字",
+        icon: "none",
+        duration: 2400,
+      });
+      return;
+    }
+    this.discardNextRecording = false;
+    this.setData({ recording: true, recordingSeconds: 0 });
+    this.clearRecordTimer();
+    this.recordTimer = setInterval(() => {
+      if (!this.pageActive || !this.data.recording) {
+        this.clearRecordTimer();
+        return;
+      }
+      const next = Math.min(60, this.data.recordingSeconds + 1);
+      this.setData({ recordingSeconds: next });
+    }, 1000);
+    try {
+      recorder.start({
+        duration: 60000,
+        sampleRate: 16000,
+        numberOfChannels: 1,
+        encodeBitRate: 48000,
+        format: "mp3",
+      });
+    } catch {
+      this.clearRecordTimer();
+      this.setData({ recording: false, recordingSeconds: 0 });
+      wx.showToast({
+        title: "无法启动录音，请直接输入文字",
+        icon: "none",
+        duration: 2400,
+      });
+    }
+  },
+  async handleTranscribe(filePath: string) {
+    this.setData({ transcribing: true });
+    try {
+      await ensureLogin();
+      const result = await transcribeAudio(filePath, VOICE_PROMPT);
+      if (!this.pageActive) return;
+      if (result.text && result.text.trim()) {
+        const nextText = appendTranscribedText(this.data.text, result.text);
+        this.setData({ text: nextText });
+        wx.showToast({
+          title: "已转写并填入需求",
+          icon: "success",
+          duration: 1800,
+        });
+      } else {
+        wx.showToast({
+          title: "未识别到清晰语音，请再试一次",
+          icon: "none",
+          duration: 2200,
+        });
+      }
+    } catch (e) {
+      if (!this.pageActive) return;
+      const msg =
+        e instanceof Error ? e.message : "语音转写失败，请直接输入文字";
+      if (msg.length <= 28) {
+        wx.showToast({
+          title: msg,
+          icon: "none",
+          duration: 2800,
+        });
+      } else {
+        showError(e);
+      }
+    } finally {
+      if (this.pageActive) {
+        this.setData({ transcribing: false });
+      }
+    }
   },
   input(e: WechatMiniprogram.Input) {
     this.setData({ [e.currentTarget.dataset.field]: e.detail.value });
@@ -53,6 +285,22 @@ Page({
   },
   async submit() {
     if (this.data.busy) return;
+    if (this.data.recording) {
+      wx.showToast({
+        title: "请先点击结束录音，再提交需求",
+        icon: "none",
+        duration: 2200,
+      });
+      return;
+    }
+    if (this.data.transcribing) {
+      wx.showToast({
+        title: "语音正在转写，请稍候",
+        icon: "none",
+        duration: 2000,
+      });
+      return;
+    }
     const d = this.data;
     if (
       !d.consent ||

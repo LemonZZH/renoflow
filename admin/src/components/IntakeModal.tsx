@@ -19,6 +19,9 @@ import {
 import { useId, useRef, useState } from 'react';
 import { type Asset, type Intake, post } from '@/services/api';
 import { useJob } from './common';
+import VoiceInputButton, {
+  appendTranscribedText,
+} from './studio/VoiceInputButton';
 export default function IntakeModal({
   customer = false,
   projectId,
@@ -158,17 +161,33 @@ export default function IntakeModal({
           />
         </ProForm.Group>
       )}
-      <ProFormTextArea
-        name="text"
-        label={projectId ? '补充项目沟通' : '装修需求 / 微信聊天文字'}
-        fieldProps={{
-          rows: 5,
-          maxLength: 20000,
-          showCount: true,
-          disabled: busy || !!attempt,
-          placeholder: '户型、预算、喜欢的风格，以及需要确认的材料和时间…',
-        }}
-      />
+      <div className="rf-textarea-with-voice">
+        <div className="rf-textarea-voice-bar">
+          <span className="rf-textarea-voice-label">
+            {projectId ? '补充项目沟通' : '装修需求 / 微信聊天文字'}
+          </span>
+          <VoiceInputButton
+            token={token}
+            disabled={busy || !!attempt}
+            prompt="家装业主装修需求，户型面积、预算、原木奶油风格、厨房卫生间改造"
+            onTranscribed={(text) => {
+              const current = String(form.getFieldValue('text') || '');
+              form.setFieldValue('text', appendTranscribedText(current, text));
+            }}
+          />
+        </div>
+        <ProFormTextArea
+          name="text"
+          fieldProps={{
+            'aria-label': projectId ? '补充项目沟通' : '装修需求 / 微信聊天文字',
+            rows: 5,
+            maxLength: 20000,
+            showCount: true,
+            disabled: busy || !!attempt,
+            placeholder: '户型、预算、喜欢的风格，以及需要确认的材料和时间…',
+          }}
+        />
+      </div>
       <Typography.Text strong>图片与文件</Typography.Text>
       <Upload.Dragger
         aria-label="上传资料"

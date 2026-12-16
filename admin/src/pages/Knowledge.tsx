@@ -36,6 +36,9 @@ import TraceStepsPanel, {
   EvidenceHitsDrawer,
   upsertStep,
 } from '@/components/knowledge/TraceStepsPanel';
+import VoiceInputButton, {
+  appendTranscribedText,
+} from '@/components/studio/VoiceInputButton';
 import UserProfileDrawer from '@/components/UserProfileDrawer';
 import {
   date,
@@ -782,9 +785,21 @@ export default function Knowledge() {
                   }}
                 />
                 <div className="rag-composer-bar">
-                  <span className="rag-composer-hint">
-                    {docs.length} 篇文档 · {totalChunks} 切片
-                  </span>
+                  <Space size={8} wrap>
+                    <VoiceInputButton
+                      token={token}
+                      size="small"
+                      compact
+                      disabled={sending}
+                      prompt="家装知识库问答，施工工艺规范、防水闭水、水电点位、审批流程"
+                      onTranscribed={(text) =>
+                        setDraft((prev) => appendTranscribedText(prev, text))
+                      }
+                    />
+                    <span className="rag-composer-hint">
+                      {docs.length} 篇文档 · {totalChunks} 切片
+                    </span>
+                  </Space>
                   <Button
                     type="primary"
                     size="middle"

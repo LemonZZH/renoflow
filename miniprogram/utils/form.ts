@@ -7,6 +7,18 @@ export type SelectedFile = {
 };
 export const requestId = () =>
   Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
+
+export function appendTranscribedText(
+  existing: string,
+  transcript: string,
+  maxLength = 19000,
+): string {
+  const cleaned = transcript.trim();
+  if (!cleaned) return existing;
+  const base = existing.replace(/\s+$/, "");
+  const merged = base ? `${base}\n${cleaned}` : cleaned;
+  return merged.slice(0, maxLength);
+}
 export async function selectFiles(
   kind: string,
   remaining: number,

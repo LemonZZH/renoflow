@@ -12,6 +12,7 @@ import {
 import {
   ModalForm,
   ProCard,
+  ProForm,
   ProFormText,
   ProFormTextArea,
 } from '@ant-design/pro-components';
@@ -41,6 +42,9 @@ import {
 } from '@/components/common';
 import { ReportEditor } from '@/components/Editors';
 import IntakeModal from '@/components/IntakeModal';
+import VoiceInputButton, {
+  appendTranscribedText,
+} from '@/components/studio/VoiceInputButton';
 import {
   type Analysis,
   analyzeIntakeStream,
@@ -528,6 +532,7 @@ function CustomerProject({ id }: { id: string }) {
   const { data: d, error, reload } = useRecord<Detail>('/projects/' + id);
   const { run, busy } = useJob();
   const [filter, setFilter] = useState('all');
+  const [changeForm] = ProForm.useForm();
   if (!d)
     return error ? <LoadError error={error} reload={reload} /> : <Loading />;
   const tasks = d.tasks.filter((t) => t.status !== 'cancelled'),
@@ -726,6 +731,7 @@ function CustomerProject({ id }: { id: string }) {
             title="变更与确认"
             extra={
               <ModalForm
+                form={changeForm}
                 title="提出变更申请"
                 trigger={
                   <Button
@@ -736,27 +742,51 @@ function CustomerProject({ id }: { id: string }) {
                     提出变更
                   </Button>
                 }
-                onFinish={(v) =>
-                  run(async () => {
+                onFinish={async (v) => {
+                  const ok = await run(async () => {
                     await post(
                       '/projects/' + id + '/change-requests',
                       token,
                       v,
                     );
                     reload();
-                  }, '变更申请已保存。')
-                }
+                  }, '变更申请已保存。');
+                  if (ok) changeForm.resetFields();
+                  return ok;
+                }}
               >
                 <ProFormText
                   name="title"
                   label="变更标题"
                   rules={[{ required: true }]}
                 />
-                <ProFormTextArea
-                  name="description"
-                  label="变更说明"
-                  fieldProps={{ rows: 4 }}
-                />
+                <div className="rf-textarea-with-voice">
+                  <div className="rf-textarea-voice-bar">
+                    <span className="rf-textarea-voice-label">变更说明</span>
+                    <VoiceInputButton
+                      token={token}
+                      disabled={busy}
+                      prompt="家装业主变更申请说明，增项减项、主材型号调整、施工细节沟通"
+                      onTranscribed={(text) => {
+                        const current = String(
+                          changeForm.getFieldValue('description') || '',
+                        );
+                        changeForm.setFieldValue(
+                          'description',
+                          appendTranscribedText(current, text),
+                        );
+                      }}
+                    />
+                  </div>
+                  <ProFormTextArea
+                    name="description"
+                    fieldProps={{
+                      'aria-label': '变更说明',
+                      rows: 4,
+                      placeholder: '请描述需要调整的内容、材料偏好或期望效果…',
+                    }}
+                  />
+                </div>
               </ModalForm>
             }
           >

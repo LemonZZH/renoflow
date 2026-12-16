@@ -64,6 +64,7 @@ import {
   PHASE_OPTIONS,
 } from '../spatial/types';
 import AuthImage from './AuthImage';
+import VoiceInputButton, { appendTranscribedText } from './VoiceInputButton';
 
 export interface SiteInspectionPanelProps {
   projectId: string;
@@ -440,7 +441,17 @@ export default function SiteInspectionPanel({
             </div>
 
             <div className="studio-form-row" style={{ gridColumn: '1 / -1' }}>
-              <label htmlFor="insp-notes">现场巡检记录与实测数据</label>
+              <div className="studio-form-label-row">
+                <label htmlFor="insp-notes">现场巡检记录与实测数据</label>
+                <VoiceInputButton
+                  token={token}
+                  disabled={submitting}
+                  prompt="工地现场巡检记录，水电布管、防水闭水试验、泥木安装、实测数据"
+                  onTranscribed={(text) =>
+                    setNotes((prev) => appendTranscribedText(prev, text))
+                  }
+                />
+              </div>
               <Input.TextArea
                 id="insp-notes"
                 rows={2}

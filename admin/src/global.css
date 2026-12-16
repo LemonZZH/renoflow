@@ -5993,6 +5993,57 @@ p {
   }
 }
 
+.studio-form-label-row,
+.rf-textarea-voice-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.rf-textarea-voice-bar {
+  margin-bottom: 6px;
+}
+
+.rf-textarea-voice-label {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.rf-textarea-with-voice .ant-form-item {
+  margin-bottom: 16px;
+}
+
+.rf-voice-input-group {
+  display: inline-flex;
+  align-items: center;
+}
+
+.rf-voice-input-group.is-recording .ant-btn-dangerous {
+  animation: rf-voice-pulse 1.4s ease-in-out infinite;
+}
+
+.rf-voice-upload-btn {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.rf-voice-upload-btn:hover {
+  color: var(--accent);
+}
+
+@keyframes rf-voice-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(239, 68, 68, 0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

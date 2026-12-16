@@ -9,7 +9,8 @@ const {
   decorateSiteInspections,
   formatYuan,
 } = require("../dist/utils/project.js");
-const { renderImageUrl } = require("../dist/utils/api.js");
+const { renderImageUrl, transcribeAudio } = require("../dist/utils/api.js");
+const { appendTranscribedText } = require("../dist/utils/form.js");
 const empty = {
   project: { status: "planning" },
   tasks: [],
@@ -212,3 +213,85 @@ assert.ok(inspections[1].defects[0].includes("距地 300mm 位置"));
 console.log(
   "PASS: VIP service banner, room render gallery & daily site inspection feed",
 );
+
+// Verify voice transcription text merging & transcribeAudio upload contract
+assert.equal(appendTranscribedText("", "  厨房想做开放式  "), "厨房想做开放式");
+assert.equal(
+  appendTranscribedText("三室两厅精装微改", "预算二十五万左右"),
+  "三室两厅精装微改\n预算二十五万左右",
+);
+assert.equal(appendTranscribedText("已有内容", "   "), "已有内容");
+
+(async () => {
+  let lastUploadOpts = null;
+  let removedKey = null;
+  let mockResponder = null;
+
+  global.wx = {
+    getStorageSync: (k) => (k === "renoflow_token" ? "tok-voice-123" : ""),
+    removeStorageSync: (k) => {
+      removedKey = k;
+    },
+    uploadFile: (opts) => {
+      lastUploadOpts = opts;
+      mockResponder(opts);
+    },
+  };
+
+  // 200 OK transcription
+  mockResponder = (opts) =>
+    opts.success({
+      statusCode: 200,
+      data: JSON.stringify({
+        text: " 三室两厅，厨房做开放式 ",
+        model: "large-v3-turbo",
+        latency_ms: 420,
+      }),
+    });
+  const ok = await transcribeAudio("/tmp/voice.mp3", "家庭装修");
+  assert.equal(ok.text, "三室两厅，厨房做开放式");
+  assert.equal(ok.model, "large-v3-turbo");
+  assert.equal(ok.latency_ms, 420);
+  assert.ok(lastUploadOpts.url.endsWith("/api/v1/audio/transcriptions"));
+  assert.equal(lastUploadOpts.name, "file");
+  assert.equal(lastUploadOpts.header.Authorization, "Bearer tok-voice-123");
+  assert.deepEqual(lastUploadOpts.formData, {
+    language: "zh",
+    prompt: "家庭装修",
+  });
+
+  // 503 unconfigured ASR error
+  mockResponder = (opts) =>
+    opts.success({
+      statusCode: 503,
+      data: JSON.stringify({ detail: "ASR not configured" }),
+    });
+  await assert.rejects(
+    () => transcribeAudio("/tmp/voice.mp3"),
+    /服务端尚未配置语音识别服务，请直接输入文字/,
+  );
+
+  // 401 unauthorized clears stored token
+  mockResponder = (opts) =>
+    opts.success({
+      statusCode: 401,
+      data: JSON.stringify({ detail: "Invalid token" }),
+    });
+  await assert.rejects(
+    () => transcribeAudio("/tmp/voice.mp3"),
+    /登录状态已过期/,
+  );
+  assert.equal(removedKey, "renoflow_token");
+
+  // Network error
+  mockResponder = (opts) => opts.fail({ errMsg: "uploadFile:fail timeout" });
+  await assert.rejects(
+    () => transcribeAudio("/tmp/voice.mp3"),
+    /语音上传失败/,
+  );
+
+  console.log("PASS: Whisper ASR transcribeAudio & voice text merge");
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
