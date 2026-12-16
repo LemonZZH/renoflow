@@ -333,7 +333,8 @@ function Receipt({ id }: { id: string }) {
             : '尚未授权营销，项目服务不受影响。'}
         </p>
         <Button
-          loading={busy}
+          icon={<SafetyCertificateOutlined aria-hidden="true" />}
+          loading={busy ? { delay: 150 } : false}
           onClick={() =>
             run(async () => {
               await patch('/leads/' + d.lead.id + '/consent', token, {
@@ -574,7 +575,8 @@ function CustomerProject({ id }: { id: string }) {
                 : '尚未授权营销，项目服务不受影响。'}
             </p>
             <Button
-              loading={busy}
+              icon={<SafetyCertificateOutlined aria-hidden="true" />}
+              loading={busy ? { delay: 150 } : false}
               onClick={() =>
                 run(async () => {
                   await patch('/leads/' + d.lead.id + '/consent', token, {
