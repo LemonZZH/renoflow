@@ -1,8 +1,78 @@
 # RenoFlow Mini
 
-面向家装公司与客户的开源 AI 协作工程应用：原生微信小程序 + Ant Design Pro v6 / Umi Max 公司后台 + FastAPI。全面对接真实 OpenAI 兼容 / 本地大模型与 Embedding 服务，支持账号密码 / 微信登录 / 独立隔离 `DEMO_MODE` 沙箱，业务代码不包含 Mock AI 或免密 Mock 登录。
+[![Checks](https://github.com/LemonZZH/renoflow/actions/workflows/ci.yml/badge.svg)](https://github.com/LemonZZH/renoflow/actions/workflows/ci.yml)
 
-客户主动提交需求和附件 → AI 整理 → 工作人员核对 → 线索转项目 → 任务与变更 → 发布客户进度 → 客户授权后生成可编辑营销草稿。AI 建议不直接执行，变更最终由客户确认，营销内容只供人工复制发布。
+面向家装公司与客户的开源 AI 协作工程应用：原生微信小程序 + Ant Design Pro v6 / Umi Max 公司后台 + FastAPI。全面对接真实 OpenAI 兼容 / 本地大模型与中文 Embedding 服务，支持账号密码 / 微信登录 / 独立隔离 `DEMO_MODE` 沙箱，业务代码不包含 Mock AI 或免密 Mock 登录。
+
+客户主动提交需求和附件 → AI 结构化整理与工具调用 → 工作人员核对审批 → 线索转项目 → 任务与变更 → 发布客户进度 → 客户授权后生成可编辑营销草稿。AI 建议不直接执行，变更最终由客户确认，营销内容只供人工复制发布。
+
+## 工程数据速览
+
+| 维度 | 已验证指标 | 证据与复现入口 |
+| --- | --- | --- |
+| **自动化测试** | **51 / 51** 后端 `pytest` 全绿（含 7 领域路由注册完整性与零冲突、租户/角色隔离、工具 4 类失败单测、SSE/Trace 回归） | [`scripts/verify-local.sh`](scripts/verify-local.sh) · [`server/tests/`](server/tests/) |
+| **RAG 混合检索评测** | **36 题**（18 篇 SOP / 70 切片，`pgvector` + `bge-m3` 1024d）总体 Recall@1 **97.2%** / Recall@3 **100.0%** / MRR@5 **0.986**；口语痛点 **94.4%**（vs BM25 `77.8%`，+16.6pp），均耗 **53.34 ms** | [`docs/eval/rag-eval-20261216.md`](docs/eval/rag-eval-20261216.md) · [`scripts/eval_rag.py`](scripts/eval_rag.py) |
+| **Agent 评测基线** | **18 / 18** 真实模型评测通过；Tool Schema 压缩减少 **21.5%** Prompt Token（2042 → 1604）；覆盖截断拦截、自动修复与置信度上限校准 | [`docs/eval/agent-eval-20261201.md`](docs/eval/agent-eval-20261201.md) · [`scripts/eval_agent.py`](scripts/eval_agent.py) |
+| **故障复盘与可观测** | **6 起**真实联调故障根因闭环与防回归测试；全链路 `X-Trace-Id` + 分阶段耗时 + `/audit` 链路追踪 Drawer | [`docs/POSTMORTEM.md`](docs/POSTMORTEM.md) |
+
+## 系统架构
+
+```mermaid
+flowchart TB
+  subgraph Clients["端侧入口"]
+    MP["原生微信小程序 (7 页客户端 · wx.login)"]
+    ADMIN["Ant Design Pro v6 / Umi Max (公司后台 · 客户体验工作台)"]
+  end
+
+  NGINX["Nginx 同源反向代理 (/api 转发 · 静态托管 · SSE 禁缓冲)"]
+
+  subgraph API["FastAPI 应用层 (7 领域路由 + 全链路 Trace)"]
+    TRACE["X-Trace-Id 中间件 (ContextVar 传播 · 结构化 JSON 日志)"]
+    ROUTERS["7 领域路由 (system / auth / intakes / projects / marketing / knowledge / observability)"]
+  end
+
+  subgraph Core["AI 编排、工具闸门与检索层"]
+    TOOLS["Function Calling 工具层与审批闸门 (3 只读 + 1 幂等写提案 -> 人工 /approve 物化)"]
+    RAG["PostgreSQL 16 + pgvector 混合 RAG (上下文注入 · BM25 + 向量 RRF · 校准 Rerank · HNSW/GIN)"]
+    LLM["OpenAI 兼容推理模型 & 中文 Embedding (同步/SSE 流式 · 截断拦截 · 自动修复 · bge-m3 1024d)"]
+  end
+
+  subgraph Obs["观测与审计层"]
+    AUDIT["/api/v1/observability 聚合接口与 /audit 面板 (P50/P95 · Token/成本 · Trace 链路 Drawer)"]
+  end
+
+  MP --> NGINX
+  ADMIN --> NGINX
+  NGINX --> TRACE
+  TRACE --> ROUTERS
+  ROUTERS --> TOOLS
+  ROUTERS --> RAG
+  TOOLS --> LLM
+  TOOLS --> RAG
+  RAG --> LLM
+  ROUTERS --> AUDIT
+  TRACE -. "trace_id / stage_timings_ms" .-> AUDIT
+```
+
+## 核心界面与评测实测
+
+### 1. 知识库 RAG 多轮对话、工具轨迹与原文引用溯源（`/knowledge`）
+
+支持多轮追问上下文补全、RBAC 文档可见性隔离、Agent 只读工具调用轨迹实时展示与 `[文档标题 p.页码]` 精准出处定位：
+
+![知识库 RAG 多轮对话与引用溯源界面](docs/assets/knowledge-rag-workbench.png)
+
+### 2. Agent 可观测性概览与全链路 Trace 追踪（`/audit`）
+
+聚合 AI 执行完成率、P50/P95 延迟、Token 与估算成本及错误分类分布，点击任意 `Trace ID` 在右侧 Drawer 回溯分阶段耗时（`准备 / 工具调用 / 模型生成 / 校验校准 / 总耗时`）、工具调用轨迹与事件时间线：
+
+![Agent 观测概览与 Trace 链路追踪 Drawer](docs/assets/audit-observability-trace.png)
+
+### 3. RAG 36 题分类型 4 策略对比 & 中文 Embedding 受控 A/B 实测
+
+基于 [`docs/eval/rag-eval-20261216.md`](docs/eval/rag-eval-20261216.md)（18 篇家装 SOP / 70 切片 / 36 题，`postgresql+pgvector`）真实评测数据绘制。在业主口语痛点子集上，`text-embedding-bge-m3`（1024d）+ 混合检索与校准重排达成 **94.4%** Recall@1，较纯词法 BM25（`77.8%`）提升 **+16.6 pp**，较偏英文 `nomic-embed-text-v1.5` 纯向量（`5.6%`）提升 **+88.8 pp**：
+
+![RAG 36 题分类型 4 策略与 nomic vs bge-m3 对比图](docs/assets/rag-eval-comparison.png)
 
 ## 快速启动
 
@@ -33,9 +103,9 @@ docker compose down          # 删除容器，命名卷中的数据库和附件�
 
 ## 双方演示步骤
 
-1. 在登录页选择「客户体验」并进入客户演示，提交虚构装修需求；可添加最多 6 个附件。勾选服务资料处理同意；营销授权为独立可选项。
+1. 在登录页选择「客户体验」并点击「进入客户沙箱」（需开启 `DEMO_MODE=true`），提交虚构装修需求；可添加最多 6 个附件。勾选服务资料处理同意；营销授权为独立可选项。
 2. 在「我提交的需求」点击「AI 整理 / 重试」，查看结果与待确认问题；可在此授权或撤回营销使用。提交结果持久保存，刷新后仍可访问。
-3. 切换「公司工作台」并进入企业演示，在「客户线索」打开该需求。查看原文、下载附件，修改 AI 摘要、需求、画像、待办、风险和变更后「确认并保存」，再转为项目。先转项目后审批也可，未审批不会创建正式待办。
+3. 切换「公司工作台」，选择「使用公开隔离沙箱免密体验」并进入企业沙箱，在「客户线索」打开该需求。查看原文、下载附件，修改 AI 摘要、需求、画像、待办、风险和变更后「确认并保存」，再转为项目。先转项目后审批也可，未审批不会创建正式待办。
 4. 编辑任务负责人、日期及状态。导入后续项目沟通，再经人工核对生成任务与变更草稿。公司核对变更影响并提交客户确认。
 5. 切换客户身份进入自己的项目，确认或拒绝待确认变更。客户看不到公司内部变更草稿和未发布报告。
 6. 公司生成、编辑、发布进度汇报，客户刷新后查看。汇报是基于已确认事实和任务状态的确定性模板，不冒充真实模型生成。
@@ -124,7 +194,7 @@ Docker 访问本机 Ollama 通常使用 `http://host.docker.internal:11434/v1`�
   - **Function Calling 与审批流衔接**：注册 4 个 JSON Schema 业务工具（只读：`query_project_history`、`lookup_renovation_standard`、`search_knowledge_base`；写提案：`propose_approval_action`），写提案仅写入带幂等去重的审批队列、经人工 `/approve` 后物化，已覆盖缺字段、错类型、重复执行、越权四类自动化失败测试，并在真实模型上完成 2 轮 5 次工具调用到审批落库验证。
   - **PostgreSQL + pgvector 与 RAG 全链路**：支持 `DATABASE_URL` 切换 PostgreSQL 16 + `pgvector`（含 Alembic 迁移 `20261210_0001` → `20261216_0002` 支持 `768→1024` 维兼容升级、`deploy/docker-compose.pg.yml`、HNSW 与 GIN 索引及 `EXPLAIN (ANALYZE, BUFFERS)` 实测），实现文档解析切片（保留来源与页码）→ 上下文注入中文 Embedding（`text-embedding-bge-m3`, dim=1024）→ BM25 + 向量 RRF 混合检索 → 量纲校准 Rerank → 带 `[文档标题 p.页码]` 引用的回答与严格租户/角色权限过滤；18 篇 / 70 切片 / 36 条分类型（18 精确术语 + 18 口语痛点）对比评测中，`hybrid_rrf_rerank` 总体 Recall@1 达 **97.2%**（MRR@5 **0.986**，口语子集 **94.4%** vs `bm25_only` **77.8%**），见 [2026-12-16 RAG 评测报告](docs/eval/rag-eval-20261216.md)（历史基线见 [2026-12-10 报告](docs/eval/rag-eval-20261210.md)）。
   - **公开演示模式与全链路可观测性**：支持 `DEMO_MODE=true` 独立沙箱隔离、单 IP 频控与每日 AI 额度上限（见 `deploy/docker-compose.demo.yml` 与 [部署说明](deploy/README.md)）；实现全链路 `X-Trace-Id` 传播、分阶段耗时（`prepare/tool/llm/validate/repair/total`）、错误分类统计、`/api/v1/observability/{summary,traces/{id}}` 接口、后台 `/audit` 链路追踪面板，以及真实问题闭环记录（见 [工程故障复盘与可观测性说明](docs/POSTMORTEM.md)）。
-- **尚未完成（边界）**：**尚未完成公网域名 HTTPS 与真实云端商业密钥生产部署验收、视觉模型（`AI_VISION=true`）实测、并发压测、外部独立 Rerank 服务实测以及微信小程序真机/审核验收**；CI 工作流尚未在远端确认运行。
+- **尚未完成（边界）**：**尚未完成公网域名 HTTPS 与真实云端商业密钥生产部署验收、视觉模型（`AI_VISION=true`）实测、并发压测、外部独立 Rerank 服务实测以及微信小程序真机/审核验收**。
 
 ## 验证与贡献
 
@@ -171,7 +241,7 @@ E2E_BASE_URL=http://localhost:4188 npm run test:visual
 
 浏览器回放保留上传、丢失响应后重试、人工审批、任务、客户变更确认、报告、三类草稿、复制、撤权和窄屏检查。路由专项覆盖未登录深链接、刷新、客户访问企业 URL、角色/令牌失效和未知路由。视觉脚本自动准备虚构资料，检查 1440 / 1024 / 390px 的五类页面、表单弹层与焦点；截图在被忽略的 `artifacts/migration/after/`，迁移前截图在 `before/`。运行 `cd admin && node scripts/compare-screenshots.mjs` 可生成本地对比页。
 
-CI 包含后端测试、两端构建、Compose Mock 流程、浏览器回放与路由专项，工作流尚未在远端执行。
+CI（`.github/workflows/ci.yml`）包含 `backend`（pytest 与关键脚本语法检查）、`frontends`（公司后台与小程序类型检查/构建/纯逻辑单测）与 `compose`（隔离本地 OpenAI/微信桩 + `DEMO_MODE=true` Compose 编排 + Playwright 端到端回放/路由权限/断网恢复 + `scripts/demo.py` 全流程校验）。
 
 ## 范围与许可
 

@@ -33,7 +33,31 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Start local OpenAI/WeChat upstream stub
+        run: |
+          nohup python3 scripts/local-upstream-stub.py --host 0.0.0.0 --port 18770 >/tmp/upstream-stub.log 2>&1 &
+          echo $! >/tmp/upstream-stub.pid
+          python3 - <<'PY'
+          import socket, time
+          deadline = time.time() + 10
+          while time.time() < deadline:
+              try:
+                  with socket.create_connection(("127.0.0.1", 18770), timeout=1):
+                      break
+              except OSError:
+                  time.sleep(0.2)
+          else:
+              raise SystemExit("upstream stub did not start in time")
+          PY
       - run: docker compose up --build -d --wait
+        env:
+          DEMO_MODE: 'true'
+          DEMO_RATE_LIMIT_PER_MINUTE: '120'
+          DEMO_MAX_ANALYSES_PER_DAY: '100'
+          AI_PROVIDER: openai
+          AI_BASE_URL: http://host.docker.internal:18770/v1
+          AI_API_KEY: ci-stub-key
+          AI_MODEL: ci-stub-model
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -41,4 +65,6 @@ jobs:
         working-directory: admin
       - run: python3 scripts/demo.py
       - if: always()
-        run: docker compose logs && docker compose down -v
+        run: |
+          if [ -f /tmp/upstream-stub.pid ]; then kill "$(cat /tmp/upstream-stub.pid)" 2>/dev/null || true; fi
+          docker compose logs && docker compose down -v

@@ -32,6 +32,22 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(encoded)
 
+    def _sse(self, text: str) -> None:
+        chunk1 = json.dumps({"choices": [{"delta": {"content": text}, "finish_reason": None}]}, ensure_ascii=False)
+        chunk2 = json.dumps(
+            {
+                "choices": [{"delta": {}, "finish_reason": "stop"}],
+                "usage": {"prompt_tokens": 120, "completion_tokens": 80, "total_tokens": 200},
+            },
+            ensure_ascii=False,
+        )
+        payload = f"data: {chunk1}\n\ndata: {chunk2}\n\ndata: [DONE]\n\n".encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
+
     def do_GET(self) -> None:  # noqa: N802
         parsed = urlparse(self.path)
         if parsed.path == "/sns/jscode2session":
@@ -48,11 +64,31 @@ class Handler(BaseHTTPRequestHandler):
             return
         messages = body.get("messages", [])
         system = messages[0].get("content", "") if messages else ""
+        user_text = ""
+        for msg in reversed(messages):
+            if msg.get("role") == "user":
+                raw = msg.get("content", "")
+                user_text = raw if isinstance(raw, str) else json.dumps(raw, ensure_ascii=False)
+                break
         if "CopyResult" in system or "文案" in system:
             content = {"title": "本地 production 联调草稿", "body": "基于已确认事实生成的本地联调文案。发布前人工核对。", "tags": ["本地联调"]}
         else:
-            content = ANALYSIS
-        self._json(200, {"choices": [{"message": {"content": json.dumps(content, ensure_ascii=False)}}]})
+            snippet = " ".join(user_text.split())[:80]
+            content = {
+                **ANALYSIS,
+                "summary": f"{ANALYSIS['summary']}：{snippet}" if snippet else ANALYSIS["summary"],
+            }
+        rendered = json.dumps(content, ensure_ascii=False)
+        if body.get("stream"):
+            self._sse(rendered)
+            return
+        self._json(
+            200,
+            {
+                "choices": [{"message": {"content": rendered}, "finish_reason": "stop"}],
+                "usage": {"prompt_tokens": 120, "completion_tokens": 80, "total_tokens": 200},
+            },
+        )
 
     def log_message(self, *_args) -> None:
         return

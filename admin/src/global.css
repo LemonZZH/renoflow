@@ -4079,6 +4079,21 @@ p {
 }
 
 @media (max-width: 768px) {
+  .ant-pro-global-header-right-content {
+    min-width: 0 !important;
+  }
+  .header-pill,
+  .header-divider,
+  .user-menu > span:last-child {
+    display: none !important;
+  }
+  .header-actions-bar {
+    gap: 4px;
+  }
+  .header-switch-btn.ant-btn {
+    padding: 0 8px;
+    font-size: 12px;
+  }
   .ant-pro-page-container .ant-page-header {
     padding-inline: 16px !important;
   }

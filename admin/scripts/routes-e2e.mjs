@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 const base=process.env.E2E_BASE_URL||'http://127.0.0.1:4188';
 const call=async(path,token='',data)=>{const r=await fetch(base+'/api/v1'+path,{method:data?'POST':'GET',headers:{...(token?{Authorization:'Bearer '+token}:{}),...(data?{'Content-Type':'application/json'}:{})},body:data?JSON.stringify(data):undefined});assert.ok(r.ok,path+': '+r.status);return r.json()};
-const admin=await call('/auth/mock-login','',{role:'company_admin',name:'路由验收管理员'}),customer=await call('/auth/mock-login','',{role:'customer',name:'路由验收客户'});
+const admin=await call('/auth/demo-login','',{role:'company_admin',name:'路由验收管理员'}),customer=await call('/auth/demo-login','',{role:'customer',name:'路由验收客户',sandbox_id:admin.sandbox_id});
 const intake=await call('/intakes',customer.access_token,{text:'路由验收虚构需求',customer_name:'路由验收客户',processing_consent:true});const project=await call('/leads/'+intake.lead_id+'/convert-project',admin.access_token,{name:'路由与权限验收项目'});
 const browser=await chromium.launch();const page=await browser.newPage({viewport:{width:1440,height:1000}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
 try{

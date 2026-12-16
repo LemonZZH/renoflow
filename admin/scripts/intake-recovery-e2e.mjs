@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 const base=process.env.E2E_BASE_URL||'http://127.0.0.1:4188';
-const login=await fetch(base+'/api/v1/auth/mock-login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({role:'customer',name:'重试恢复验收客户'})});assert.ok(login.ok);const session=await login.json();
+const login=await fetch(base+'/api/v1/auth/demo-login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({role:'customer',name:'重试恢复验收客户'})});assert.ok(login.ok);const session=await login.json();
 const browser=await chromium.launch();const page=await browser.newPage();await page.addInitScript(s=>localStorage.setItem('renoflow_customer',JSON.stringify(s)),session);
 try{
  await page.goto(base+'/customer');await page.getByRole('button',{name:'提交装修需求',exact:true}).click();const modal=page.getByRole('dialog',{name:'收集装修需求',exact:true});await modal.getByLabel('客户称呼',{exact:true}).fill('重试恢复示例');await modal.getByLabel('装修需求 / 微信聊天文字').fill('虚构资料：希望增加厨房收纳。');await modal.locator('input[type=file]').setInputFiles({name:'recovery.txt',mimeType:'text/plain',buffer:Buffer.from('Fictitious recovery fixture')});await modal.getByRole('checkbox').first().check();
