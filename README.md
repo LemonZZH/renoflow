@@ -10,13 +10,15 @@
 
 | 维度 | 已验证指标 | 证据与复现入口 |
 | --- | --- | --- |
-| **自动化测试** | **89 / 89** 核心后端 `pytest` 全绿（含 8 领域路由 / 54 路由注册零冲突、Prompt Injection 12 项红队攻防、MCP 协议与 RBAC、LLM 主备熔断与 Token 预算、SSE/Trace 回归）+ **2 / 2** LangGraph 可选对照测试 | [`scripts/verify-local.sh`](scripts/verify-local.sh) · [`server/tests/`](server/tests/) |
+| **自动化测试** | **92 / 92** 核心后端 `pytest` 全绿（含 8 领域路由 / 56 条路由零冲突、3D 空间沙盘 RBAC、Prompt Injection 12 项红队、MCP 协议、LLM 主备熔断与 Token 预算）+ **2 / 2** LangGraph 可选对照测试（共 **94 / 94**） | [`scripts/verify-local.sh`](scripts/verify-local.sh) · [`server/tests/`](server/tests/) |
+| **分层后端与 3D 沙盘** | `services/rag/`（8 模块）+ `services/agent/`（5 模块）+ `core/` 清晰分层；`GET/PUT /api/v1/projects/{id}/spatial-plan` 驱动 **Three.js 3D 户型施工沙盘**（含 WebGL→2D SVG 自动降级） | [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`admin/src/components/SpatialTwin3D.tsx`](admin/src/components/SpatialTwin3D.tsx) |
+| **双端视觉区分** | PC 员工端（**Precision Slate** 精密工程蓝）与 PC 业主端 / 微信小程序（**Warm Residential** 亚麻米白 + 赤陶 + 森绿）彻底视觉隔离，含 4 阶段装修旅程条与空间进度图 | [`docs/UI_DESIGN_SYSTEM.md`](docs/UI_DESIGN_SYSTEM.md) · [`miniprogram/`](miniprogram/) |
 | **RAG 混合检索评测** | **36 题**（18 篇 SOP / 70 切片，`pgvector` + `bge-m3` 1024d）总体 Recall@1 **97.2%** / Recall@3 **100.0%** / MRR@5 **0.986**；口语痛点 **94.4%**（vs BM25 `77.8%`，+16.6pp），均耗 **53.34 ms** | [`docs/eval/rag-eval-20261216.md`](docs/eval/rag-eval-20261216.md) · [`scripts/eval_rag.py`](scripts/eval_rag.py) |
 | **RAG 端到端生成评测** | **24 题**（14 可答 + 10 负样本，`qwen3.8-27b`）Citation Precision **100.0%**（`35/35` 零幻觉引用）、Key Fact Coverage **100.0%**（`43/43`）、Refusal Accuracy **100.0%**（`10/10`）、误拒率 **0.0%** | [`docs/eval/rag-gen-eval-20261216.md`](docs/eval/rag-gen-eval-20261216.md) |
 | **多模态视觉实测** | **6 张**真实家装图文样本（报价单/水电隐患/闭水表/户型图/变更单/验收单，`AI_VISION=true`）：`640px` 结构化解析 **100% (6/6)**，`768px` 已完成 5 图关键要点 **100% (21/21)** | [`docs/eval/vision-eval-20261216.md`](docs/eval/vision-eval-20261216.md) · [`scripts/eval_vision.py`](scripts/eval_vision.py) |
-| **Agent 基线与编排对比** | **18 / 18** 真实模型基线通过（Schema 压缩降 **21.5%** Prompt Token）；**100 轮**原生状态机 vs LangGraph 1.3.3 HITL 实测对照（`2.08 ms` vs `2.05 ms` p50，0 vs +24 依赖） | [`docs/eval/agent-eval-20261201.md`](docs/eval/agent-eval-20261201.md) · [`docs/LANGGRAPH_COMPARISON.md`](docs/LANGGRAPH_COMPARISON.md) |
+| **Agent 基线与编排对比** | **18 / 18** 真实模型基线通过（Schema 压缩降 **21.5%** Prompt Token）；**100 轮**原生状态机 vs LangGraph 1.3.3 HITL 实测对照（`2.08 ms` vs `2.05 ms` p50，0 vs +24 依赖） | [`docs/AGENT_ARCHITECTURE.md`](docs/AGENT_ARCHITECTURE.md) · [`docs/LANGGRAPH_COMPARISON.md`](docs/LANGGRAPH_COMPARISON.md) |
 | **安全护栏与 MCP 生态** | 输入 Prompt Injection 拦截 + 附件/RAG 间接注入清洗 + 输出 RBAC PII 二次脱敏；标准 **MCP 2025-03-26**（Streamable HTTP `POST /api/v1/mcp` + `stdio`）5 工具 + 知识库 Resource | [`server/app/services/guardrails.py`](server/app/services/guardrails.py) · [`server/app/services/mcp_server.py`](server/app/services/mcp_server.py) |
-| **高可用、成本与可观测** | 主备模型自动降级切换（`AI_FALLBACK_*`）+ 组织级日 Token 硬限额（`429`）；**6 起**真实故障复盘闭环 + 全链路 `X-Trace-Id` 与 `/audit` 追踪面板 | [`docs/POSTMORTEM.md`](docs/POSTMORTEM.md) · [`server/tests/test_resilience_budget.py`](server/tests/test_resilience_budget.py) |
+| **开源与二开文档体系** | 完整全栈架构、AI Agent 工程规范、家装业务域模型、6 步行业 Fork 指南、双端设计系统与开源治理（`ROADMAP` / `SECURITY` / `CODE_OF_CONDUCT` / Issue & PR 模板） | [`docs/FORK_AND_CUSTOMIZE.md`](docs/FORK_AND_CUSTOMIZE.md) · [`docs/BUSINESS_DOMAIN.md`](docs/BUSINESS_DOMAIN.md) |
 
 ## 系统架构
 
@@ -63,19 +65,31 @@ flowchart TB
 
 ## 核心界面与评测实测
 
-### 1. 知识库 RAG 多轮对话、工具轨迹与原文引用溯源（`/knowledge`）
+### 1. 员工端精密工程工作台 & Three.js 3D 空间施工沙盘（`/projects/:id/spatial`）
+
+PC 员工端（**RenoFlow Pro Studio**）采用深岩蓝精密工程视觉语言，内置程序化 **Three.js WebGL 3D 户型沙盘**（支持拖拽旋转/缩放、施工阶段图层筛选、房间与风险锚点实时编辑并同步业主端；无 WebGL 环境自动降级为交互式 2D SVG 平面图）：
+
+![员工端 3D 空间装修孪生沙盘](docs/assets/staff-3d-spatial-twin.png)
+
+### 2. 业主端温暖交付门户 & 3D 新家进度漫游（`/customer/projects/:id`）
+
+PC 业主端与微信小程序（**RenoFlow · 我的家**）采用完全独立的温暖亚麻米白 + 赤陶 + 森绿居住视觉体系，提供 4 阶段装修旅程条、3D 日光户型漫游与待确认变更透明审批：
+
+![业主端温暖门户与 3D 施工沙盘](docs/assets/customer-home-3d-portal.png)
+
+### 3. 知识库 RAG 多轮对话、工具轨迹与原文引用溯源（`/knowledge`）
 
 支持多轮追问上下文补全、RBAC 文档可见性隔离、Agent 只读工具调用轨迹实时展示与 `[文档标题 p.页码]` 精准出处定位：
 
 ![知识库 RAG 多轮对话与引用溯源界面](docs/assets/knowledge-rag-workbench.png)
 
-### 2. Agent 可观测性概览与全链路 Trace 追踪（`/audit`）
+### 4. Agent 可观测性概览与全链路 Trace 追踪（`/audit`）
 
 聚合 AI 执行完成率、P50/P95 延迟、Token 与估算成本及错误分类分布，点击任意 `Trace ID` 在右侧 Drawer 回溯分阶段耗时（`准备 / 工具调用 / 模型生成 / 校验校准 / 总耗时`）、工具调用轨迹与事件时间线：
 
 ![Agent 观测概览与 Trace 链路追踪 Drawer](docs/assets/audit-observability-trace.png)
 
-### 3. RAG 36 题分类型 4 策略对比 & 中文 Embedding 受控 A/B 实测
+### 5. RAG 36 题分类型 4 策略对比 & 中文 Embedding 受控 A/B 实测
 
 基于 [`docs/eval/rag-eval-20261216.md`](docs/eval/rag-eval-20261216.md)（18 篇家装 SOP / 70 切片 / 36 题，`postgresql+pgvector`）真实评测数据绘制。在业主口语痛点子集上，`text-embedding-bge-m3`（1024d）+ 混合检索与校准重排达成 **94.4%** Recall@1，较纯词法 BM25（`77.8%`）提升 **+16.6 pp**，较偏英文 `nomic-embed-text-v1.5` 纯向量（`5.6%`）提升 **+88.8 pp**：
 
@@ -219,17 +233,17 @@ Docker 访问本机 Ollama 通常使用 `http://host.docker.internal:11434/v1`�
 
 要验证 production 认证和核心 HTTP 流程，可运行 `./scripts/run-local-production.sh`；它使用隔离的临时容器和本地假上游，不使用真实微信或模型凭据。
 
-- [后台框架迁移计划](docs/ADMIN_FRAMEWORK_PLAN.md)
-- [上游模板与许可证](admin/UPSTREAM.md)
-- [界面参考与项目导航](docs/DESIGN.md)
-- [实际验收记录](docs/VERIFICATION.md)
+- **[全栈系统架构蓝图](ARCHITECTURE.md)**（多端拓扑、后端四层目录、存储索引、安全与部署）
+- **[AI Agent 与 RAG 工程规范](docs/AGENT_ARCHITECTURE.md)**（有界 Tool Loop、混合 RAG、多模态 VLM、安全护栏、MCP、主备降级与 LangGraph 对比）
+- **[家装业务规划与领域模型](docs/BUSINESS_DOMAIN.md)**（16 实体 ERD、审批与变更状态机、5 角色 RBAC 矩阵、3D 空间沙盘业务设计）
+- **[开源 Fork 与垂直行业二开指南](docs/FORK_AND_CUSTOMIZE.md)**（6 步改造成齿科/律所/定制家具/工程监理等高信任 AI 协作系统）
+- **[双端 UI 设计系统与 3D 空间交互规范](docs/UI_DESIGN_SYSTEM.md)**（员工精密工程蓝 vs 业主温暖居住米白赤陶 + Three.js 3D 沙盘与 WebGL 降级）
 - [工程故障复盘与可观测性说明](docs/POSTMORTEM.md)（6 起真实故障闭环 + 已验证指标口径）
 - [LangGraph 1.x HITL 审批流对比实验](docs/LANGGRAPH_COMPARISON.md)（原生状态机 vs LangGraph 100 轮基准与选型矩阵）
 - [Agent 与 RAG 评测基线](docs/eval/README.md)（[Agent 基线](docs/eval/agent-eval-20261201.md) / [RAG 检索评测](docs/eval/rag-eval-20261216.md) / [RAG 生成评测](docs/eval/rag-gen-eval-20261216.md) / [AI_VISION 多模态实测](docs/eval/vision-eval-20261216.md)）
 - [接口与状态约定](docs/API.md)；运行后的 `/docs`、`/openapi.json` 为完整接口文档
-- [隐私与部署限制](docs/PRIVACY.md)
-- [真实试运行部署准备](deploy/README.md)
-- [贡献说明](CONTRIBUTING.md)
+- [开源路线图](ROADMAP.md) · [安全披露策略](SECURITY.md) · [行为准则](CODE_OF_CONDUCT.md) · [贡献说明](CONTRIBUTING.md)
+- [后台框架迁移计划](docs/ADMIN_FRAMEWORK_PLAN.md) · [实际验收记录](docs/VERIFICATION.md) · [隐私与部署限制](docs/PRIVACY.md) · [真实试运行部署准备](deploy/README.md)
 
 ```bash
 # 连接正在运行的 Mock 服务，创建独立虚构数据，可重复运行
