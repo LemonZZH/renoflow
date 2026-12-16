@@ -15,6 +15,7 @@ from pydantic import BaseModel, ValidationError
 from ..config import settings
 from ..schemas import AnalysisResult, ChangeResult, CopyResult, TaskResult
 from ..tracing import classify_error, get_trace_id
+from .guardrails import sanitize_untrusted_context
 from .parsers import prepare_image_for_vision
 from .tools import ToolExecutor, _compact_schema, get_openai_tool_schemas
 
@@ -485,9 +486,10 @@ class OpenAICompatibleProvider:
     def _analysis_messages(self, text: str, images: list[dict]) -> list[dict]:
         if images and not settings.ai_vision:
             raise ValueError("图片分析需要启用 AI_VISION 并配置视觉模型")
-        content: Any = text
+        safe_text, _ = sanitize_untrusted_context(text)
+        content: Any = safe_text
         if images:
-            base_prompt = (text or "").strip() or (
+            base_prompt = (safe_text or "").strip() or (
                 "请结合下方家装图片附件，严格提取图中明确可见的装修事实、报价单明细/漏项/异常单价、"
                 "施工隐患、验收记录、户型标注或模糊增项条款；看不清或未标注的尺寸与价格请放入待确认问题，严禁编造。"
             )

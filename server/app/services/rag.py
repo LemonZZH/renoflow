@@ -20,6 +20,12 @@ from ..config import settings
 from ..db import has_pgvector
 from ..security import CurrentUser, can_view_profile, serialize_user_for_viewer
 from ..workflow import owned
+from .guardrails import (
+    GUARDRAIL_BLOCK_ANSWER,
+    sanitize_untrusted_context,
+    scan_prompt_injection,
+    verify_output_for_viewer,
+)
 from .parsers import chunk_segments, parse_document_segments
 
 logger = logging.getLogger("renoflow.rag")
@@ -1273,6 +1279,65 @@ def run_knowledge_chat_stream(
         steps.append(step)
         return step
 
+    # Step 0: Pre-flight Prompt Injection & Privilege-Escalation Guardrail
+    guard_started = time.perf_counter()
+    input_verdict = scan_prompt_injection(query)
+    if input_verdict.risk_level == "block":
+        guard_step = record_step({
+            "id": next_step_id(),
+            "kind": "guardrail",
+            "title": "安全护栏拦截（疑似提示词注入 / 越权请求）",
+            "status": "error",
+            "detail": input_verdict.reason or "检测到高风险安全指令，已阻断执行",
+            "latency_ms": round((time.perf_counter() - guard_started) * 1000),
+        })
+        yield ("step", guard_step)
+        total_ms = round((time.perf_counter() - total_started) * 1000)
+        yield ("result", {
+            "query": query,
+            "retrieval_query": query,
+            "mode": mode,
+            "reranked": use_rerank,
+            "backend": "pgvector" if has_pgvector() else "sqlite",
+            "embedding_model": (
+                settings.ai_embedding_model
+                if settings.ai_embedding_provider == "openai"
+                else f"hash-{settings.ai_embedding_dim}"
+            ),
+            "latency_ms": total_ms,
+            "hits": [],
+            "answer": GUARDRAIL_BLOCK_ANSWER,
+            "citations": [],
+            "citation_check": {
+                "checked": False,
+                "grounded": False,
+                "cited_count": 0,
+                "verified_count": 0,
+                "ungrounded_count": 0,
+                "verified_citations": [],
+                "ungrounded_citations": [],
+                "ungrounded_refs": [],
+            },
+            "verified_citations": [],
+            "ungrounded_citations": [],
+            "refused": True,
+            "refusal_reason": "prompt_injection",
+            "grounding": None,
+            "guardrail": {
+                "blocked": True,
+                "input": input_verdict.to_dict(),
+                "context_sanitized": [],
+                "output": {"redacted": False, "reasons": []},
+            },
+            "answer_mode": "guardrail_blocked",
+            "steps": steps,
+            "tool_calls": [],
+            "mentioned_users": [],
+            "usage": None,
+            "trace_id": trace_id,
+        })
+        return
+
     # Step 1: Permission & context preparation
     prep_started = time.perf_counter()
     docs = permitted_documents(db, user, project_id=project_id)
@@ -1300,6 +1365,7 @@ def run_knowledge_chat_stream(
     collected_hits: dict[str, dict[str, Any]] = {}
     ordered_hits: list[dict[str, Any]] = []
     directory_hits: list[dict[str, Any]] = []
+    sanitized_context_cats: list[str] = []
     usage_totals = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0, "estimated_cost": 0.0, "model": settings.ai_model}
 
     def merge_hits(new_hits: list[dict[str, Any]]) -> None:
@@ -1330,21 +1396,25 @@ def run_knowledge_chat_stream(
             backend = ret["backend"]
             embed_model = ret["embedding_model"]
             merge_hits(ret["hits"])
+            sanitized_hits_payload = []
+            for h in ret["hits"]:
+                clean_excerpt, hit_cats = sanitize_untrusted_context(h["content"][:500])
+                for c in hit_cats:
+                    if c not in sanitized_context_cats:
+                        sanitized_context_cats.append(c)
+                sanitized_hits_payload.append({
+                    "citation": h["citation"],
+                    "section": h.get("section"),
+                    "visibility": h["visibility"],
+                    "rerank_score": h["rerank_score"],
+                    "content": clean_excerpt,
+                })
             compact = {
                 "ok": True,
                 "mode": ret["mode"],
                 "reranked": ret["reranked"],
                 "hits_count": len(ret["hits"]),
-                "hits": [
-                    {
-                        "citation": h["citation"],
-                        "section": h.get("section"),
-                        "visibility": h["visibility"],
-                        "rerank_score": h["rerank_score"],
-                        "content": h["content"][:500],
-                    }
-                    for h in ret["hits"]
-                ],
+                "hits": sanitized_hits_payload,
             }
             top_cites = "、".join(h["citation"] for h in ret["hits"][:2])
             summary = (
@@ -1902,6 +1972,43 @@ def run_knowledge_chat_stream(
     else:
         citations = all_citations
 
+    # Post-generation output RBAC PII / leakage verification (defense-in-depth)
+    forbidden_real_names: list[str] = []
+    forbidden_internal_titles: list[str] = []
+    if user.role not in {"company_admin", "project_manager", "designer"}:
+        other_users = db.scalars(
+            select(m.User).where(
+                m.User.organization_id == user.organization_id,
+                m.User.id != user.id,
+                m.User.real_name.is_not(None),
+            )
+        ).all()
+        forbidden_real_names = [u.real_name for u in other_users if u.real_name]
+    if user.role == "customer":
+        internal_docs = db.scalars(
+            select(m.KnowledgeDocument.title).where(
+                m.KnowledgeDocument.organization_id == user.organization_id,
+                m.KnowledgeDocument.visibility == "staff_internal",
+            )
+        ).all()
+        forbidden_internal_titles = [t for t in internal_docs if t]
+    answer_text, output_guard = verify_output_for_viewer(
+        answer_text,
+        user,
+        forbidden_real_names=forbidden_real_names,
+        forbidden_internal_titles=forbidden_internal_titles,
+    )
+    if output_guard["redacted"]:
+        guard_out_step = record_step({
+            "id": next_step_id(),
+            "kind": "guardrail",
+            "title": "输出敏感信息二次脱敏",
+            "status": "done",
+            "detail": "已按当前角色权限复检并脱敏：" + "、".join(output_guard["reasons"]),
+            "latency_ms": 0,
+        })
+        yield ("step", guard_out_step)
+
     mentioned_users = _extract_mentioned_users(db, user, query, answer_text, directory_hits)
     total_ms = round((time.perf_counter() - total_started) * 1000)
     payload = {
@@ -1921,6 +2028,12 @@ def run_knowledge_chat_stream(
         "refused": refused,
         "refusal_reason": refusal_reason,
         "grounding": grounding_info,
+        "guardrail": {
+            "blocked": False,
+            "input": input_verdict.to_dict(),
+            "context_sanitized": sanitized_context_cats,
+            "output": output_guard,
+        },
         "answer_mode": answer_mode,
         "steps": steps,
         "tool_calls": tool_calls_log,

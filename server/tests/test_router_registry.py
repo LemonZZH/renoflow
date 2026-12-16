@@ -95,6 +95,10 @@ EXPECTED_DOMAIN_ROUTES: dict[str, set[tuple[str, str]]] = {
         ("GET", "/api/v1/observability/summary"),
         ("GET", "/api/v1/observability/traces/{trace_id}"),
     },
+    "mcp": {
+        ("GET", "/api/v1/mcp"),
+        ("POST", "/api/v1/mcp"),
+    },
 }
 
 
@@ -123,7 +127,7 @@ def test_all_domain_router_groups_mounted_and_complete():
     extra = sorted(actual_pairs - expected_all)
     assert missing == [], f"Missing expected routes: {missing}"
     assert extra == [], f"Unexpected unregistered-contract routes: {extra}"
-    assert len(actual_pairs) == 52
+    assert len(actual_pairs) == 54
 
 
 def test_main_exports_backward_compatible_symbols():
