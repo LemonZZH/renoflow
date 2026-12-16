@@ -1,6 +1,6 @@
 # RenoFlow 业务规划与领域模型（Business Domain Spec）
 
-本文档阐述 RenoFlow 的家装业务价值主张、核心实体关系（ER 模型）、关键状态机、5 角色 RBAC 权限矩阵以及 3D 装修空间数字孪生的业务协同设计。
+本文档阐述 RenoFlow 的家装业务价值主张、核心实体关系（ER 模型）、关键状态机、5 角色 RBAC 权限矩阵以及 3D 装修空间数字孪生、效果图 Studio 与每日 AI 视觉巡检的业务协同设计（3D-to-Render 与工地巡检工程细节详见 [docs/RENDER_AND_INSPECTION_ARCHITECTURE.md](RENDER_AND_INSPECTION_ARCHITECTURE.md)）。
 
 ---
 
@@ -18,9 +18,10 @@
 flowchart LR
     C1["1. 业主提交需求与附件\n(小程序 / 业主门户)"] --> AI["2. AI 有界整理与工具核查\n(抽取事实 · 查工序规范 · 检风险)"]
     AI --> H1["3. 企业人工核对与审批\n(修改 / 补录 / POST approve)"]
-    H1 --> P["4. 线索转项目 & 物化落库\n(任务清单 · 变更草稿 · 3D 空间沙盘)"]
-    P --> C2["5. 业主透明协作\n(查进度 · 3D 看房 · 确认或拒绝变更)"]
-    C2 --> R["6. 确定性进度汇报 & 授权营销\n(基于已审批事实 · 撤权即删)"]
+    H1 --> P["4. 线索转项目 & 3D 空间选配\n(任务 · 变更 · 31 SKU BOM · X-Ray 隐蔽层)"]
+    P --> RND["5. Render Studio 效果图锁定\n(3D 底图编译 · AI 生图/精修 · 业主确认)"]
+    RND --> INSP["6. 每日工地巡检 & AI 视觉质检\n(实拍 VLM 质检 · 隐患回写 3D · VIP 云监理)"]
+    INSP --> R["7. 透明交付 & 竣工档案 / 授权营销\n(10 年隐蔽维保档案 · 撤权即删)"]
 ```
 
 - **AI 只提建议、不直接生效**：所有分析输出强制携带 `requires_human_review=true`，未经过企业成员 `/approve` 不会生成任何正式任务或变更草稿。
@@ -31,7 +32,7 @@ flowchart LR
 
 ## 2. 核心实体关系模型（ER Diagram）
 
-以下模型完整映射 `server/app/models.py` 中的 16 张核心业务表（含 `Project.spatial_plan_json` 空间拓扑字段与知识库/可观测会话表）：
+以下模型完整映射 `server/app/models.py` 中的 **19 张核心业务表**（含 `Project.spatial_plan_json` / `Project.service_tier`、效果图实体 `RoomRender`、每日巡检实体 `SiteInspection` 与知识库/可观测会话表）：
 
 ```mermaid
 erDiagram
@@ -46,6 +47,8 @@ erDiagram
     USER ||--o{ INTAKE_RECEIPT : "idempotency_key"
     USER ||--o{ KNOWLEDGE_SESSION : "chats_in"
     USER ||--o{ AUDIT_EVENT : "actor_user_id"
+    USER ||--o{ ROOM_RENDER : "created_by"
+    USER ||--o{ SITE_INSPECTION : "inspector_user_id"
 
     LEAD ||--o| PROJECT : "converts_to (unique lead_id)"
     LEAD ||--o{ INTAKE : "has"
@@ -58,6 +61,8 @@ erDiagram
     PROJECT ||--o{ CHANGE_REQUEST : "manages"
     PROJECT ||--o{ CLIENT_UPDATE : "publishes_progress_report"
     PROJECT ||--o{ MARKETING_DRAFT : "generates_if_consented"
+    PROJECT ||--o{ ROOM_RENDER : "visualizes_rooms"
+    PROJECT ||--o{ SITE_INSPECTION : "logs_daily_patrol"
 
     INTAKE ||--o{ ANALYSIS_RUN : "analyzed_by"
     INTAKE ||--o{ INTAKE_RECEIPT : "deduped_by"
@@ -65,6 +70,7 @@ erDiagram
     ANALYSIS_RUN ||--o{ CHANGE_REQUEST : "source_analysis_id"
 
     ASSET ||--o{ KNOWLEDGE_DOCUMENT : "indexed_as"
+    ASSET ||--o{ SITE_INSPECTION : "site_photo"
     KNOWLEDGE_DOCUMENT ||--o{ KNOWLEDGE_CHUNK : "splits_into"
     KNOWLEDGE_SESSION ||--o{ KNOWLEDGE_MESSAGE : "contains"
 
@@ -103,6 +109,7 @@ erDiagram
         string name
         string address
         string status
+        string service_tier
         json spatial_plan_json
     }
     INTAKE {
@@ -112,6 +119,12 @@ erDiagram
         text text
         json asset_ids
         string status
+    }
+    INTAKE_RECEIPT {
+        string id PK
+        string user_id FK
+        string request_id
+        string intake_id FK
     }
     ASSET {
         string id PK
@@ -163,6 +176,30 @@ erDiagram
         text body
         string status
         boolean consent_required
+    }
+    ROOM_RENDER {
+        string id PK
+        string organization_id FK
+        string project_id FK
+        string room_id
+        string style
+        string source
+        string status
+        string image_path
+        string snapshot_path
+        text customer_feedback
+    }
+    SITE_INSPECTION {
+        string id PK
+        string organization_id FK
+        string project_id FK
+        string room_id
+        string phase
+        string asset_id FK
+        json ai_vision_json
+        string pass_status
+        boolean published_to_customer
+        string service_tier
     }
     KNOWLEDGE_DOCUMENT {
         string id PK
@@ -263,6 +300,11 @@ stateDiagram-v2
 
 - **权限硬约束**：企业调用接口时若尝试直接将状态置为 `confirmed` 或篡改已 `confirmed` 的记录，后端直接返回 `HTTP 409`；客户尝试操作非 `awaiting_customer` 的变更或试图修改 `description`/`impact`，后端直接返回 `HTTP 403`。
 
+### 3.3 效果图方案确认（`RoomRender`）与增值服务分层（`Project.service_tier`）
+
+- **`RoomRender` 确认闭环**：支持三种来源（`ai_generated` / `prompt_ready` / `uploaded_render`），状态流转严格遵循 `draft（仅员工可见）→ published（发布给业主）→ approved（业主满意锁定）/ revision_requested（携带 customer_feedback 退回调整）`。业主调用 `PATCH/POST /api/v1/renders/{id}` 时若试图访问 `draft` 返回 `404`，试图篡改 `prompt`/`style` 返回 `403`。
+- **增值服务档位（`Project.service_tier`）**：区分 `standard`（标准节点交付：约每周 1–2 次关键节点播报）与 `vip_patrol`（VIP 每日云监理：每日实拍打卡 + AI 视觉主动质检 + 10 年隐蔽工程 X-Ray 维保档案 + 多版本效果图精修），详见 [docs/RENDER_AND_INSPECTION_ARCHITECTURE.md](RENDER_AND_INSPECTION_ARCHITECTURE.md#61-增值服务商业分层standard-vs-vip_patrol)。
+
 ---
 
 ## 4. 五角色 RBAC 权限矩阵
@@ -282,11 +324,15 @@ RenoFlow 在 `server/app/security.py`、`server/app/workflow.py`（`owned()`）�
 | **客户变更最终确认/拒绝**（`awaiting_customer → confirmed/rejected`） | ❌ 不可代确认（409） | ❌ 不可代确认（409） | ❌ 不可代确认（409） | ❌ 不可代确认（409） | ✅ **仅客户本人** |
 | **超 15,000 元变更/特批权限标识**（`ROLE_PERMISSION_ITEMS`） | ✅ 允许 | ❌ 否 | ❌ 否 | ❌ 否 | ✅ 本人项目确认 |
 | **3D 空间沙盘**（`GET/PUT /projects/{id}/spatial-plan`） | ✅ 读 + 写 | ✅ 读 + 写 | ✅ 读 + 写 | ✅ 读 + 写 | ✅ 本人项目只读（PUT 403） |
+| **标准产品库检索**（`GET /api/v1/catalog/items`） | ✅ 读 | ✅ 读 | ✅ 读 | ✅ 读 | ✅ 读（只读目录） |
+| **增值服务套餐管理**（`GET/PATCH /projects/{id}/service-package`） | ✅ 读 + 切换 | ✅ 读 + 切换 | ✅ 读 + 切换 | ✅ 读 + 切换 | ✅ 本人项目只读（PATCH 403） |
+| **空间效果图 Studio**（`/projects/{id}/renders*`、`/renders/{id}*`） | ✅ 生成/上传/发布 | ✅ 生成/上传/发布 | ✅ 生成/上传/发布 | ✅ 生成/上传/发布 | ✅ 仅看非草稿 + `approved` / `revision_requested` |
+| **每日工地巡检与 AI 视觉质检**（`/projects/{id}/inspections*`） | ✅ 打卡/AI 质检/发布 | ✅ 打卡/AI 质检/发布 | ✅ 打卡/AI 质检/发布 | ✅ 打卡/AI 质检/发布 | ✅ 仅看已发布巡检与关联实拍图 |
 | **营销授权与撤权**（`/leads/{id}/consent`） | ❌ 不可代授权 | ❌ 不可代授权 | ❌ 不可代授权 | ❌ 不可代授权 | ✅ **仅客户本人** |
 | **营销草稿生成与编辑**（需客户已授权 + 已审批事实） | ✅ 读写 | ✅ 读写 | ✅ 读写 | ✅ 读写 | ❌ 不可见（403） |
 | **知识库检索可见范围**（`permitted_documents`） | `org_shared` + `project_scoped` + `staff_internal` + 客户附件 | 同左 | 同左 | 同左 | 仅 `org_shared` + 本人项目 `project_scoped` + 本人 `customer_private` |
 | **MCP 工具暴露**（`POST /api/v1/mcp`） | 4 只读 + 1 写提案 | 4 只读 + 1 写提案 | 4 只读 + 1 写提案 | 4 只读 + 1 写提案 | 仅 4 个只读工具（隔离本人数据） |
-| **自助数据删除**（`DELETE /api/v1/me/data`） | — | — | — | — | ✅ 删除本人需求/附件/项目/派生草稿 |
+| **自助数据删除**（`DELETE /api/v1/me/data`） | — | — | — | — | ✅ 删除本人需求/附件/项目/效果图/巡检与派生草稿 |
 
 ---
 
@@ -296,15 +342,17 @@ RenoFlow 在 `server/app/security.py`、`server/app/workflow.py`（`owned()`）�
 
 RenoFlow 在 `Project` 上引入结构化空间拓扑模型 `spatial_plan_json`（由 `server/app/services/spatial.py` 驱动，暴露 `GET/PUT /api/v1/projects/{project_id}/spatial-plan`），将四个原本割裂的业务环节锚定到同一套空间坐标系中：
 
-1. **房间与六阶段施工映射（`SpatialRoom`）**：
-   - 每个房间携带空间几何（`x, z, width, depth, height, area_sqm`）、空间类型（`living / kitchen / bathroom / bedroom / balcony / study`）、材料说明（`material_note`）、当前施工阶段（`demolition 拆改 → mep 水电 → waterproof 防水 → carpentry 泥木 → finishing 油漆安装 → done 完工`）与真实进度百分比（`progress_pct`）。
-   - 未人工定制时，后端依据项目关联 `Lead`（面积/风格）、已审批 `AnalysisRun` 风险、真实 `Task` 完成率与 `ChangeRequest` 列表**确定性合成**非重叠 6 空间住宅拓扑（`living-dining` 客厅/餐厅、`kitchen` 厨房、`bathroom-master` 主卫、`bedroom-master` 主卧、`study-guest` 次卧/书房、`balcony` 生活阳台，`source="auto_generated"`；客户视角自动过滤企业内部 `draft` 变更）；员工在 3D 沙盘更新阶段或空间备注后持久化为 `source="custom"`、自动递增 `version` 并写入 `update_spatial_plan` 审计。
-   - 顶层 `summary` 汇总 `overall_progress_pct`、`active_phase`、`room_count`、`completed_rooms`、`pin_count`、`pending_changes`、`active_risks` 与各阶段计数 `phase_counts`，供 PC 与小程序直接驱动进度总览。
-2. **四类空间锚点标记（`SpatialPin`）**：
+1. **房间、六阶段施工与产品库 BOM 映射（`SpatialRoom`）**：
+   - 每个房间携带空间几何（`x, z, width, depth, height, area_sqm`）、空间类型（`living / kitchen / bathroom / bedroom / balcony / study`）、硬装材质组合（`hard_finish`）、已选家具/家电/定制柜清单（`catalog_items`，关联 `server/app/services/catalog.py` 内 31 个标准 SKU）、当前施工阶段（`demolition 拆改 → mep 水电 → waterproof 防水 → carpentry 泥木 → finishing 油漆安装 → done 完工`）、真实进度百分比（`progress_pct`）与房间参考预算（`budget_estimate_yuan`，存在 `catalog_items` 时自动按硬装单价×面积 + SKU 总价重算）。
+   - 未人工定制时，后端依据项目关联 `Lead`（面积/风格）、已审批 `AnalysisRun` 风险、真实 `Task` 完成率与 `ChangeRequest` 列表**确定性合成**非重叠 6 空间住宅拓扑（`living-dining` 客厅/餐厅、`kitchen` 厨房、`bathroom-master` 主卫、`bedroom-master` 主卧、`study-guest` 次卧/书房、`balcony` 生活阳台，`source="auto_generated"`；客户视角自动过滤企业内部 `draft` 变更）；员工在 3D 沙盘编辑阶段、选配产品库 SKU、维护 3D 锚点或切换隐蔽状态后持久化为 `source="custom"`、自动递增 `version` 并写入 `update_spatial_plan` 审计。
+   - 顶层 `summary` 汇总 `overall_progress_pct`、`active_phase`、`room_count`、`completed_rooms`、`pin_count`、`pending_changes`、`active_risks`、`estimated_budget_yuan`、`catalog_item_count`、`concealed_total_count`、`concealed_verified_count`、`concealed_issue_count` 与 `phase_counts`，供三端直接驱动进度、预算与隐蔽验收总览。
+2. **明面展示 × 隐蔽工程 X-Ray 图层（`concealed_systems`）**：
+   - 每个房间结构化承载 6 类隐蔽工程（`water_supply` 给水、`drainage` 排水、`electrical` 强弱电、`waterproofing` 防水、`gas` 燃气明装红线、`fixed_cabinetry` 固定定制柜复尺）及其规范与验收状态（`planned | in_progress | verified | issue`）。PC 3D 沙盘支持「明面实景 / 隐蔽工程透视 / 全图层」一键切换，既服务施工期验收，也沉淀为业主 5–10 年维保的数字竣工档案。
+3. **四类空间锚点标记（`SpatialPin`）**：
    - `checkpoint`（验收节点）：如主卫「48 小时闭水试验与楼下联合验收」、厨房「水管 0.8MPa 打压留底」。
-   - `risk`（施工风险）：将 AI 抽取并经人工审批的高/中风险直接投射到对应房间（如老房拆改承重墙红线、长柜门防变形拉直器）。
+   - `risk`（施工风险）：既承接 AI 审批抽取的高/中风险，也自动承接每日工地巡检 `vision_inspector.py` 识图发现的 `warning`/`critical` 现场隐患（`pin-insp-*`）。
    - `change`（设计变更）：把 `awaiting_customer` 或进行中的 `ChangeRequest` 悬浮标记到对应空间（如厨房石英石改岩板台面、客厅无主灯吊顶），一眼识别待确认堵点。
    - `material`（主材选型）：关联该空间的批次色号、主材交期与进场核对要点。
-3. **三端联动价值**：
-   - **销售与设计交底（Staff PC 3D 蓝图模式）**：员工可在 `ProjectWorkspace` 的「3D 空间沙盘」按施工阶段过滤图层、快速更新房间阶段与进度并保存，统一项目经理与设计师的现场视图。
-   - **业主透明交付（PC 业主门户 3D 沙盘 + 微信小程序交互式户型进度图）**：业主以只读视角随时旋转查看家里每个空间的当前工序、主材备注、隐蔽验收检查点与待确认变更，把抽象工单变成直观的「我的家」实时孪生视图。
+4. **三端联动与 3D → 效果图 → 巡检闭环**：
+   - **设计选品与出图（Staff PC 3D 蓝图模式 + Render Studio）**：员工在 `ProjectWorkspace` 可选配家具/家电（如双开门 ⇄ 单开门冰箱、三人沙发、摇椅、绿植）、编辑 3D 锚点、切换 X-Ray 透视，并一键截取 3D 画布底图进入 `RenderStudioPanel` 编译/生成/上传高清效果图。
+   - **每日 AI 巡检与业主透明交付（PC 业主门户 + 微信小程序）**：工长在 `SiteInspectionPanel` 上传当日照片触发 VLM 主动质检并自动联动 3D 空间进度与风险锚点；业主在 PC 与小程序实时查看 VIP 云监理状态、房间 3 子标签（施工锚点 / 硬软装清单 / 隐蔽工程）、效果图画廊（一键确认/反馈）与每日巡检直播时间线。

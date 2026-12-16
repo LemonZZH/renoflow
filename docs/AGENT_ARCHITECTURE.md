@@ -1,6 +1,6 @@
 # RenoFlow AI Agent 与 RAG 工程规格书（Agent & RAG Architecture）
 
-本文档深入拆解 RenoFlow 的有界 Agent 执行循环、混合 RAG 检索与生成忠实度闭环、多模态 VLM 视觉管道、三层纵深 AI 安全护栏、MCP 生态协议、高可用熔断与预算治理，以及原生状态机 vs LangGraph 1.x 的实测选型结论。文中所有性能与质量数据均来自仓库内可复现的评测报告与自动化测试。
+本文档深入拆解 RenoFlow 的有界 Agent 执行循环、混合 RAG 检索与生成忠实度闭环、多模态 VLM 视觉管道（**涵盖需求资料识图与主动工地巡检质检**）、3D-to-Render 跨模态编译管线、三层纵深 AI 安全护栏、MCP 生态协议、高可用熔断与预算治理，以及原生状态机 vs LangGraph 1.x 的实测选型结论。文中所有性能与质量数据均来自仓库内可复现的评测报告与自动化测试。
 
 ---
 
@@ -103,12 +103,16 @@ flowchart LR
 
 ---
 
-## 3. 多模态 VLM 视觉管道（`AI_VISION`）
+## 3. 多模态 VLM 视觉管道、主动工地巡检与 3D-to-Render 跨模态管线
+
+RenoFlow 的多模态 AI 能力**不止于被动知识库问答（RAG）与线索资料抽取**，而是横向贯穿「需求识图 → 3D 空间效果图编译生图 → 施工期每日 AI 视觉主动质检」三条工程链路：
+
+### 3.1 需求与资料视觉管道（`AI_VISION` · `parsers.py` + `agent/`）
 
 家装一线大量信息存在于图片（报价单截图、水电隐蔽照片、闭水验收表、户型草图、增项确认单、空气检测单）。RenoFlow 在 `server/app/services/parsers.py`（`prepare_image_for_vision`）与 `server/app/services/agent/` 实现受控视觉流水线：
 
 1. **安全预处理与预算控制**：
-   - EXIF 方向自动校正、RGBA/Palette 白底扁平化转 RGB、按 `AI_VISION_MAX_EDGE`（生产默认 `1280`）与 `AI_VISION_MAX_BYTES`（`450 KB`）及 `AI_VISION_JPEG_QUALITY`（`82`）自适应缩放压缩。
+   - EXIF 方向自动校正、RGBA/Palette 白底扁平化转 RGB（重编码天然剥离原始 EXIF 元数据）、按 `AI_VISION_MAX_EDGE`（生产默认 `1280`）与 `AI_VISION_MAX_BYTES`（`450 KB`）及 `AI_VISION_JPEG_QUALITY`（`82`）自适应缩放压缩。
    - 限制单次请求最多 `AI_VISION_MAX_IMAGES=4` 张图；自动跳过损坏图片并记录 `CallMetrics.vision` 遥测。
 2. **诚实降级与错误细分**：
    - 当 `AI_VISION=false` 时：纯图提交显式报错 `vision_disabled`（不再静默忽略），图文混排则写入诚实提示说明图片未参与模型识图。
@@ -122,6 +126,23 @@ flowchart LR
 | **实测 B（高清对照：`768px` / `max_tokens=850`）** | `83.3%` (`5/6`)* | `83.3%` (`5/6`)* | 已完成 5 图 **`100.0%` (`21/21`)** | 已完成 5 图 **`100.0%` (`9/9`)** | `0` | `1490` |
 
 > *诚实边界说明：实测 B 前 5 张连续 `5/5` 全通过且 `21/21` 要点全命中；第 6 张执行至 30.6s 时远端 2048 上下文 LM Studio 卸载模型返回 `HTTP 400 terminated`。生产环境建议配置 `>= 4096` 上下文窗口配合默认 `AI_VISION_MAX_EDGE=1280`。
+
+### 3.2 主动工程 Agent：每日工地巡检 AI 视觉质检（`server/app/services/vision_inspector.py`）
+
+与 RAG 问答（人工提问才响应）和需求抽取（签单前整理）并列，RenoFlow 引入了面向施工现场的 **主动多模态质检 Agent 能力**（挂载于 Router #9 `POST /api/v1/projects/{project_id}/inspections`）：
+
+1. **受控多模态质检推理（`inspect_site_photo`）**：
+   - 复用 `prepare_image_for_vision()` 控制现场实拍分辨率与体积，先通过 `guardrails.sanitize_untrusted_context()` 清洗工长备注防止间接注入，再通过紧凑 JSON Schema（`_prompt_schema_json`）约束 VLM 输出严格 `SiteInspectionAIResult`（`detected_phase`、`estimated_progress_pct`、`pass_status`、`summary`、`checklist_items`、`detected_defects`、`concealed_findings`）。
+   - **防幻觉红线**：要求照片未覆盖或看不清的检查项必须标记 `not_visible`，严禁编造不存在的施工状态；最终验收责任仍归属工长/监理签字（Human-in-the-Loop）。
+2. **闭环回写 3D 数字孪生（`sync_inspection_to_spatial_plan`）**：
+   - 当勾选 `sync_spatial_plan=true` 时，质检结果直接联动更新 `project.spatial_plan_json`：推进房间施工阶段与进度百分比、将 `warning`/`critical` 隐患自动生成确定性防重叠 3D `risk` 锚点（`pin-insp-*`），并同步更新对应 `concealed_systems` 隐蔽工程条目的状态（`verified` / `issue`）与验收备注。
+3. **诚实降级（`ai_mode="checklist_fallback"`）**：
+   - 当 `AI_VISION=false`、关闭 `run_ai_vision`、未附现场照片或上游 VLM 异常时，自动按房间（含主卫/厨房/阳台专项检查）与工序返回确定性人工核验清单，明确标注 `ai_mode="checklist_fallback"`，零伪造 AI 识图结论。
+
+### 3.3 3D-to-Render 跨模态编译与图像生成管线（`server/app/services/render_studio.py`）
+
+- **结构化 BOM 编译（`compile_room_render_spec`）**：将 3D 空间锁定后的房间净尺寸、硬装材质套装与 `catalog.py`（31 SKUs）选品清单确定性编译为建筑摄影级中英文提示词（`prompt_zh` / `prompt_en`）与结构化 `spec_json`（0 Token 零漂移）。
+- **OpenAI 兼容生图与诚实降级（`generate_room_render`）**：保存 3D 构图底图（`snapshot_b64` 经 Pillow 校验落盘）；若配置 `AI_IMAGE_BASE_URL` 与 `AI_IMAGE_MODEL`，调用 `POST /images/generations` 直出高清图（`source="ai_generated"`）；未配置密钥或上游异常时诚实回退 `source="prompt_ready"` 并保留完整双语 Prompt 与 3D 底图，支持一键复制或由设计师精修上传（`source="uploaded_render"`）。完整业务与进阶 ControlNet/IP-Adapter 架构见 [docs/RENDER_AND_INSPECTION_ARCHITECTURE.md](RENDER_AND_INSPECTION_ARCHITECTURE.md)。
 
 ---
 
@@ -163,8 +184,8 @@ RenoFlow 通过 `server/app/services/mcp_server.py` 将内部 RBAC 能力标准�
 
 ### 5.3 LLM 高可用主备降级与组织级日 Token 硬限额
 
-- **主备自动降级（`AI_FALLBACK_*`）**：主模型（`AI_BASE_URL` / `AI_MODEL`）在遭遇 `429`、`5xx` 或网络超时且指数退避重试（`AI_MAX_RETRIES`）耗尽后，同步与 SSE 流式调用均自动切换至备选模型（`AI_FALLBACK_BASE_URL` / `AI_FALLBACK_MODEL` / `AI_FALLBACK_API_KEY`），并在 `CallMetrics`、`AnalysisRun.meta_json`、`KnowledgeMessage.meta_json` 与 `/api/v1/observability/summary` 中精确记录 `fallback_used=true`、`fallback_from_model` 与 `fallback_runs`。
-- **组织级日 Token 硬限额（`DAILY_TOKEN_BUDGET_PER_ORG`）**：`deps.py` 中的 `org_tokens_used_today()` 实时汇总当日 `00:00 UTC` 起该组织在 `AnalysisRun` 与 `KnowledgeMessage` 的总 Token 消耗；达到硬限额后在调用 LLM 前返回 `HTTP 429` 并写入 `token_budget_exceeded` 审计事件。
+- **主备自动降级（`AI_FALLBACK_*`）**：主模型（`AI_BASE_URL` / `AI_MODEL`）在遭遇 `429`、`5xx` 或网络超时且指数退避重试（`AI_MAX_RETRIES`）耗尽后，同步、SSE 流式及工地视觉质检（`site_inspection_vision`）调用均自动切换至备选模型（`AI_FALLBACK_BASE_URL` / `AI_FALLBACK_MODEL` / `AI_FALLBACK_API_KEY`），并在 `CallMetrics`、`AnalysisRun.meta_json`、`KnowledgeMessage.meta_json` 与 `/api/v1/observability/summary` 中精确记录 `fallback_used=true`、`fallback_from_model` 与 `fallback_runs`。
+- **组织级日 Token 硬限额与多模态成本治理（`DAILY_TOKEN_BUDGET_PER_ORG`）**：`deps.py` 中的 `org_tokens_used_today()` 实时汇总当日 `00:00 UTC` 起该组织在 `AnalysisRun` 与 `KnowledgeMessage` 的总 Token 消耗；达到硬限额后在调用 LLM 前返回 `HTTP 429` 并写入 `token_budget_exceeded` 审计事件。视觉质检与生图计费通过 `run_ai_vision` 按需开关、图片压缩预算与 `Project.service_tier`（`standard` vs `vip_patrol`）实现分层成本治理（详见 [docs/RENDER_AND_INSPECTION_ARCHITECTURE.md](RENDER_AND_INSPECTION_ARCHITECTURE.md#64-多模态视觉与图像生成成本控制)）。
 
 ### 5.4 编排架构选型结论：原生有界状态机 vs LangGraph 1.x（`docs/LANGGRAPH_COMPARISON.md`）
 

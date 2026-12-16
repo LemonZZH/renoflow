@@ -10,8 +10,8 @@
 
 | 维度 | 已验证指标 | 证据与复现入口 |
 | --- | --- | --- |
-| **自动化测试** | **92 / 92** 核心后端 `pytest` 全绿（含 8 领域路由 / 56 条路由零冲突、3D 空间沙盘 RBAC、Prompt Injection 12 项红队、MCP 协议、LLM 主备熔断与 Token 预算）+ **2 / 2** LangGraph 可选对照测试（共 **94 / 94**） | [`scripts/verify-local.sh`](scripts/verify-local.sh) · [`server/tests/`](server/tests/) |
-| **分层后端与 3D 沙盘** | `services/rag/`（9 模块）+ `services/agent/`（5 模块）+ `core/` 清晰分层；`GET/PUT /api/v1/projects/{id}/spatial-plan`（含 Alembic 迁移 `0003` 与空间参考预算）驱动按需懒加载的 **Three.js 23×CC0 GLB 3D 沙盘**（含员工 3D 锚点编辑与 WebGL→2D SVG 降级） | [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`admin/src/components/SpatialTwin3D.tsx`](admin/src/components/SpatialTwin3D.tsx) |
+| **自动化测试** | **98 / 98** 核心后端 `pytest` 全绿（含 9 领域路由 / 68 条路由零冲突、产品库/效果图/AI 视觉巡检 RBAC、3D 空间沙盘、Prompt Injection 12 项红队、MCP 协议、主备熔断与 Token 预算）+ **2 / 2** LangGraph 可选对照测试（共 **100 / 100**） | [`scripts/verify-local.sh`](scripts/verify-local.sh) · [`server/tests/`](server/tests/) |
+| **3D 孪生、效果图与巡检** | 31 款标准家具/家电/定制柜/硬装 SKU 产品库联动 **Three.js 23×CC0 GLB 3D 沙盘** + **隐蔽工程 X-Ray 透视**（水电/防水/燃气/固定柜）+ **3D 拍板→效果图生成**（`AI_IMAGE_*`）+ **每日拍照打卡 & AI 视觉识图质检** + VIP 云监理增值服务分层 | [`docs/RENDER_AND_INSPECTION_ARCHITECTURE.md`](docs/RENDER_AND_INSPECTION_ARCHITECTURE.md) · [`admin/src/components/SpatialTwin3D.tsx`](admin/src/components/SpatialTwin3D.tsx) |
 | **双端视觉区分** | PC 员工端（**Precision Slate** 精密工程蓝）与 PC 业主端 / 微信小程序（**Warm Residential** 亚麻米白 + 赤陶 + 森绿）彻底视觉隔离，含 4 阶段装修旅程条与空间进度图 | [`docs/UI_DESIGN_SYSTEM.md`](docs/UI_DESIGN_SYSTEM.md) · [`miniprogram/`](miniprogram/) |
 | **RAG 混合检索评测** | **36 题**（18 篇 SOP / 70 切片，`pgvector` + `bge-m3` 1024d）总体 Recall@1 **97.2%** / Recall@3 **100.0%** / MRR@5 **0.986**；口语痛点 **94.4%**（vs BM25 `77.8%`，+16.6pp），均耗 **53.34 ms** | [`docs/eval/rag-eval-20261216.md`](docs/eval/rag-eval-20261216.md) · [`scripts/eval_rag.py`](scripts/eval_rag.py) |
 | **RAG 端到端生成评测** | **24 题**（14 可答 + 10 负样本，`qwen3.8-27b`）Citation Precision **100.0%**（`35/35` 零幻觉引用）、Key Fact Coverage **100.0%**（`43/43`）、Refusal Accuracy **100.0%**（`10/10`）、误拒率 **0.0%** | [`docs/eval/rag-gen-eval-20261216.md`](docs/eval/rag-gen-eval-20261216.md) |
@@ -71,6 +71,10 @@ flowchart TB
 PC 员工端（**RenoFlow Pro Studio**）采用深岩蓝精密工程视觉语言，内置程序化 **Three.js WebGL 3D 户型沙盘**（支持拖拽旋转/缩放、施工阶段图层筛选、房间与风险锚点实时编辑并同步业主端；无 WebGL 环境自动降级为交互式 2D SVG 平面图）：
 
 ![员工端 3D 空间装修孪生沙盘](docs/assets/staff-3d-spatial-twin.png)
+
+一键切换「隐蔽工程 X-Ray 透视」视图，实时呈现给排水管路、强弱电套管、1800mm 防水涂刷区、明装天然气红线与固定定制柜预留占位，并与「效果图方案工作室」「每日工地 AI 视觉巡检」形成完整交付闭环：
+
+![隐蔽工程 X-Ray 3D 透视视图](docs/assets/staff-3d-xray-concealed.png)
 
 ### 2. 业主端温暖交付门户 & 3D 新家进度漫游（`/customer/projects/:id`）
 
@@ -242,6 +246,7 @@ make help            # 查看全部快捷命令
 - **[全栈系统架构蓝图](ARCHITECTURE.md)**（多端拓扑、后端四层目录、存储索引、安全与部署）
 - **[AI Agent 与 RAG 工程规范](docs/AGENT_ARCHITECTURE.md)**（有界 Tool Loop、混合 RAG、多模态 VLM、安全护栏、MCP、主备降级与 LangGraph 对比）
 - **[家装业务规划与领域模型](docs/BUSINESS_DOMAIN.md)**（16 实体 ERD、审批与变更状态机、5 角色 RBAC 矩阵、3D 空间沙盘业务设计）
+- **[3D 拍板→效果图、隐蔽工程 X-Ray 与 AI 工地巡检架构](docs/RENDER_AND_INSPECTION_ARCHITECTURE.md)**（31 SKU 产品库 BOM、多房间风格一致性、6 大隐蔽系统 5–10 年维保档案、VIP 云监理分层与隐私脱敏）
 - **[开源 Fork 与垂直行业二开指南](docs/FORK_AND_CUSTOMIZE.md)**（6 步改造成齿科/律所/定制家具/工程监理等高信任 AI 协作系统）
 - **[双端 UI 设计系统与 3D 空间交互规范](docs/UI_DESIGN_SYSTEM.md)**（员工精密工程蓝 vs 业主温暖居住米白赤陶 + Three.js 3D 沙盘与 WebGL 降级）
 - [工程故障复盘与可观测性说明](docs/POSTMORTEM.md)（6 起真实故障闭环 + 已验证指标口径）
