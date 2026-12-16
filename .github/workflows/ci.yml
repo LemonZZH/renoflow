@@ -11,7 +11,7 @@ jobs:
       - run: pip install -r server/requirements.txt
       - run: python -m pytest -q
         working-directory: server
-      - run: python -m py_compile scripts/backup.py scripts/restore.py scripts/local-upstream-stub.py scripts/production-smoke.py scripts/manage-staff.py server/app/services/wechat.py server/app/services/passwords.py
+      - run: python -m py_compile scripts/backup.py scripts/restore.py scripts/local-upstream-stub.py scripts/production-smoke.py scripts/manage-staff.py scripts/compare_langgraph_vs_native.py scripts/demo_mcp.py server/app/mcp_stdio.py server/app/services/spatial.py server/app/services/wechat.py server/app/services/passwords.py
   frontends:
     runs-on: ubuntu-latest
     strategy:
@@ -26,6 +26,39 @@ jobs:
           cache-dependency-path: ${{ matrix.directory }}/package-lock.json
       - run: npm ci && npm run typecheck && npm run build
         working-directory: ${{ matrix.directory }}
+      - if: matrix.directory == 'admin'
+        name: Lint admin frontend
+        run: npm run lint
+        working-directory: admin
+      - if: matrix.directory == 'admin'
+        name: Verify 3D furniture manifest and dist GLB assets
+        working-directory: admin
+        run: |
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const pubDir = path.join("public", "models");
+            const distDir = path.join("dist", "models");
+            const manifest = JSON.parse(fs.readFileSync(path.join(pubDir, "manifest.json"), "utf8"));
+            if (!Array.isArray(manifest.models) || manifest.models.length === 0) {
+              throw new Error("manifest.json has no models");
+            }
+            if (manifest.model_count !== manifest.models.length) {
+              throw new Error(`model_count mismatch: ${manifest.model_count} vs ${manifest.models.length}`);
+            }
+            for (const item of manifest.models) {
+              for (const dir of [pubDir, distDir]) {
+                const p = path.join(dir, item.file);
+                if (!fs.existsSync(p) || fs.statSync(p).size === 0) {
+                  throw new Error(`Missing or empty GLB asset: ${p}`);
+                }
+              }
+            }
+            if (!fs.existsSync(path.join(distDir, "manifest.json"))) {
+              throw new Error("Missing dist/models/manifest.json");
+            }
+            console.log(`Verified ${manifest.models.length} GLB models in public/models and dist/models.`);
+          '
       - if: matrix.directory == 'miniprogram'
         run: node scripts/test-project-summary.cjs
         working-directory: miniprogram

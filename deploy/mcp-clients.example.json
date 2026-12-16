@@ -1,0 +1,27 @@
+{
+  "_notes": {
+    "description": "Copy-pasteable MCP 2025-03-26 client configurations for Claude Desktop, Cursor, Windsurf, and Antigravity.",
+    "stdio_hint": "For desktop clients launched outside the repo root, replace relative paths in command/cwd with absolute paths.",
+    "http_hint": "Replace <TOKEN> with a Bearer JWT obtained from POST /api/v1/auth/login or POST /api/v1/auth/demo-login."
+  },
+  "mcpServers": {
+    "renoflow-stdio": {
+      "command": "server/.venv/bin/python",
+      "args": ["-m", "app.mcp_stdio"],
+      "cwd": "./server",
+      "env": {
+        "PYTHONPATH": ".",
+        "RENOFLOW_MCP_LOGIN": "admin",
+        "RENOFLOW_MCP_ORG": "default"
+      }
+    },
+    "renoflow-http": {
+      "type": "streamable-http",
+      "url": "http://127.0.0.1:8011/api/v1/mcp",
+      "headers": {
+        "Authorization": "Bearer <TOKEN>",
+        "MCP-Protocol-Version": "2025-03-26"
+      }
+    }
+  }
+}

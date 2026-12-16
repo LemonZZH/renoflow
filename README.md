@@ -11,13 +11,14 @@
 | 维度 | 已验证指标 | 证据与复现入口 |
 | --- | --- | --- |
 | **自动化测试** | **92 / 92** 核心后端 `pytest` 全绿（含 8 领域路由 / 56 条路由零冲突、3D 空间沙盘 RBAC、Prompt Injection 12 项红队、MCP 协议、LLM 主备熔断与 Token 预算）+ **2 / 2** LangGraph 可选对照测试（共 **94 / 94**） | [`scripts/verify-local.sh`](scripts/verify-local.sh) · [`server/tests/`](server/tests/) |
-| **分层后端与 3D 沙盘** | `services/rag/`（8 模块）+ `services/agent/`（5 模块）+ `core/` 清晰分层；`GET/PUT /api/v1/projects/{id}/spatial-plan` 驱动 **Three.js 3D 户型施工沙盘**（含 WebGL→2D SVG 自动降级） | [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`admin/src/components/SpatialTwin3D.tsx`](admin/src/components/SpatialTwin3D.tsx) |
+| **分层后端与 3D 沙盘** | `services/rag/`（9 模块）+ `services/agent/`（5 模块）+ `core/` 清晰分层；`GET/PUT /api/v1/projects/{id}/spatial-plan`（含 Alembic 迁移 `0003` 与空间参考预算）驱动按需懒加载的 **Three.js 23×CC0 GLB 3D 沙盘**（含员工 3D 锚点编辑与 WebGL→2D SVG 降级） | [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`admin/src/components/SpatialTwin3D.tsx`](admin/src/components/SpatialTwin3D.tsx) |
 | **双端视觉区分** | PC 员工端（**Precision Slate** 精密工程蓝）与 PC 业主端 / 微信小程序（**Warm Residential** 亚麻米白 + 赤陶 + 森绿）彻底视觉隔离，含 4 阶段装修旅程条与空间进度图 | [`docs/UI_DESIGN_SYSTEM.md`](docs/UI_DESIGN_SYSTEM.md) · [`miniprogram/`](miniprogram/) |
 | **RAG 混合检索评测** | **36 题**（18 篇 SOP / 70 切片，`pgvector` + `bge-m3` 1024d）总体 Recall@1 **97.2%** / Recall@3 **100.0%** / MRR@5 **0.986**；口语痛点 **94.4%**（vs BM25 `77.8%`，+16.6pp），均耗 **53.34 ms** | [`docs/eval/rag-eval-20261216.md`](docs/eval/rag-eval-20261216.md) · [`scripts/eval_rag.py`](scripts/eval_rag.py) |
 | **RAG 端到端生成评测** | **24 题**（14 可答 + 10 负样本，`qwen3.8-27b`）Citation Precision **100.0%**（`35/35` 零幻觉引用）、Key Fact Coverage **100.0%**（`43/43`）、Refusal Accuracy **100.0%**（`10/10`）、误拒率 **0.0%** | [`docs/eval/rag-gen-eval-20261216.md`](docs/eval/rag-gen-eval-20261216.md) |
 | **多模态视觉实测** | **6 张**真实家装图文样本（报价单/水电隐患/闭水表/户型图/变更单/验收单，`AI_VISION=true`）：`640px` 结构化解析 **100% (6/6)**，`768px` 已完成 5 图关键要点 **100% (21/21)** | [`docs/eval/vision-eval-20261216.md`](docs/eval/vision-eval-20261216.md) · [`scripts/eval_vision.py`](scripts/eval_vision.py) |
 | **Agent 基线与编排对比** | **18 / 18** 真实模型基线通过（Schema 压缩降 **21.5%** Prompt Token）；**100 轮**原生状态机 vs LangGraph 1.3.3 HITL 实测对照（`2.08 ms` vs `2.05 ms` p50，0 vs +24 依赖） | [`docs/AGENT_ARCHITECTURE.md`](docs/AGENT_ARCHITECTURE.md) · [`docs/LANGGRAPH_COMPARISON.md`](docs/LANGGRAPH_COMPARISON.md) |
 | **安全护栏与 MCP 生态** | 输入 Prompt Injection 拦截 + 附件/RAG 间接注入清洗 + 输出 RBAC PII 二次脱敏；标准 **MCP 2025-03-26**（Streamable HTTP `POST /api/v1/mcp` + `stdio`）5 工具 + 知识库 Resource | [`server/app/services/guardrails.py`](server/app/services/guardrails.py) · [`server/app/services/mcp_server.py`](server/app/services/mcp_server.py) |
+| **并发压测与开源 DX** | 单 Worker 异步并发实测（**2,000 次请求 / 0 失败**，`c=50`：`spatial-plan` **495 QPS** / `MCP` **62 QPS** / `RAG 检索` **58 QPS**）；配备根目录 `Makefile`、`scripts/demo_mcp.py` 与 `deploy/mcp-clients.example.json` | [`docs/eval/concurrency-bench-20261217.md`](docs/eval/concurrency-bench-20261217.md) · [`Makefile`](Makefile) |
 | **开源与二开文档体系** | 完整全栈架构、AI Agent 工程规范、家装业务域模型、6 步行业 Fork 指南、双端设计系统与开源治理（`ROADMAP` / `SECURITY` / `CODE_OF_CONDUCT` / Issue & PR 模板） | [`docs/FORK_AND_CUSTOMIZE.md`](docs/FORK_AND_CUSTOMIZE.md) · [`docs/BUSINESS_DOMAIN.md`](docs/BUSINESS_DOMAIN.md) |
 
 ## 系统架构
@@ -219,15 +220,20 @@ Docker 访问本机 Ollama 通常使用 `http://host.docker.internal:11434/v1`�
   - **RAG 端到端生成质量与多模态视觉实测**：落地确定性引用核验（`verify_citations`）与双层拒答护栏（`assess_retrieval_grounding` + 受控拒答），24 题端到端生成评测达成 Citation Precision `100.0%`、Key Fact Coverage `100.0%`、Refusal Accuracy `100.0%`（见 [RAG 生成评测报告](docs/eval/rag-gen-eval-20261216.md)）；打通 `AI_VISION` 图片压缩预处理与 VLM 多模态需求分析，完成 6 张家装图文样本实测（见 [AI_VISION 实测报告](docs/eval/vision-eval-20261216.md)）。
   - **AI 安全护栏、MCP Server、高可用降级与 LangGraph 对比**：新增输入 Prompt Injection 阻断 + 附件/切片间接注入清洗 + 输出 RBAC PII 脱敏及 12 项红队测试；暴露遵循 `MCP 2025-03-26` 的 Streamable HTTP（`GET/POST /api/v1/mcp`）与独立 `stdio`（`python -m app.mcp_stdio`）RBAC MCP Server；实现同步/流式 `AI_FALLBACK_*` 主备自动降级与 `DAILY_TOKEN_BUDGET_PER_ORG` 组织级日 Token 硬限额；并完成 100 轮原生状态机 vs LangGraph 1.3.3 HITL 实测对照（见 [LangGraph 对比实验报告](docs/LANGGRAPH_COMPARISON.md)）。
   - **公开演示模式与全链路可观测性**：支持 `DEMO_MODE=true` 独立沙箱隔离、单 IP 频控与每日 AI 额度上限（见 `deploy/docker-compose.demo.yml` 与 [部署说明](deploy/README.md)）；实现全链路 `X-Trace-Id` 传播、分阶段耗时（`prepare/tool/llm/validate/repair/total`）、错误分类统计、`/api/v1/observability/{summary,traces/{id}}` 接口（含 `fallback_runs` 与当日组织 Token 预算水位）、后台 `/audit` 链路追踪面板，以及真实问题闭环记录（见 [工程故障复盘与可观测性说明](docs/POSTMORTEM.md)）。
-- **尚未完成（边界）**：**尚未完成公网自有域名 HTTPS 与真实云端商业密钥长期生产部署验收、高并发压测、外部独立 Rerank 服务实测以及微信小程序真机/审核验收**。
+- **尚未完成（边界）**：**尚未完成公网自有域名 HTTPS 与真实云端商业密钥长期生产部署验收、多节点 PostgreSQL 分布式高并发压测（已完成单 Worker SQLite 50 并发实测）、外部独立 Rerank 服务实测以及微信小程序真机/审核验收**。
 
 ## 验证与贡献
 
-从仓库根目录运行完整的本地静态检查：
+从仓库根目录运行完整的 4 阶段本地校验（后端 `pytest`、Admin `typecheck/lint/build`、小程序 `build/typecheck/test` 与 3D `.glb` 资产/脚本完整性检查），也可直接通过 `Makefile` 一键调用：
 
 ```bash
-./scripts/verify-local.sh
+make verify          # 等价于 ./scripts/verify-local.sh
+make demo-mcp        # 隔离端到端验证 MCP 2025-03-26 (stdio + 7 项协议与防注入检查)
+make bench           # 运行 10/30/50 并发压测 (scripts/bench_concurrency.py)
+make help            # 查看全部快捷命令
 ```
+
+外部 MCP 客户端（Claude Desktop / Cursor / Antigravity）接入模板见 [`deploy/mcp-clients.example.json`](deploy/mcp-clients.example.json)。
 
 该命令依次执行后端测试、公司后台类型检查/生产构建，以及微信小程序构建、类型检查和纯逻辑测试。它不会启动 Docker，也不会连接真实模型或微信账号。
 
