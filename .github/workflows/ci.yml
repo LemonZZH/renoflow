@@ -35,7 +35,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Start local OpenAI/WeChat upstream stub
         run: |
-          nohup python3 scripts/local-upstream-stub.py --host 0.0.0.0 --port 18770 >/tmp/upstream-stub.log 2>&1 &
+          nohup python3 scripts/local-upstream-stub.py --host 0.0.0.0 --port 18770 </dev/null >/tmp/upstream-stub.log 2>&1 &
           echo $! >/tmp/upstream-stub.pid
           python3 - <<'PY'
           import socket, time
@@ -67,4 +67,5 @@ jobs:
       - if: always()
         run: |
           if [ -f /tmp/upstream-stub.pid ]; then kill "$(cat /tmp/upstream-stub.pid)" 2>/dev/null || true; fi
+          if [ -f /tmp/upstream-stub.log ]; then echo "=== upstream-stub.log ==="; cat /tmp/upstream-stub.log; fi
           docker compose logs && docker compose down -v
