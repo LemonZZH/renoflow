@@ -940,10 +940,10 @@ export default function Knowledge() {
                 <div>
                   <strong>知识库对话助手</strong>
                   <small>
-                    {useTools ? 'Agent 工具调用开启' : '直接检索模式'} ·{' '}
-                    {MODE_LABELS[mode]} · {useRerank ? 'Rerank 开启' : '无重排'}{' '}
-                    · Top {topK}
-                    {projectScope ? ' · 限定项目' : ''}
+                    {MODE_LABELS[mode]} · Top {topK}
+                    {useTools ? ' · Agent 工具' : ''}
+                    {useRerank ? ' · Rerank' : ''}
+                    {projectScope ? ' · 项目限定' : ''}
                   </small>
                 </div>
               </div>
@@ -1498,7 +1498,7 @@ export default function Knowledge() {
                   aria-label="向知识库提问"
                   variant="borderless"
                   autoSize={{ minRows: 1, maxRows: 4 }}
-                  placeholder="输入家装工艺、机电点位、报价口径或质保问题… 支持连续追问与工具调用"
+                  placeholder="输入工艺规范、机电点位、报价口径或项目问题…"
                   value={draft}
                   disabled={sending}
                   onChange={(e) => setDraft(e.target.value)}
@@ -1515,7 +1515,7 @@ export default function Knowledge() {
                 />
                 <div className="rag-composer-bar">
                   <span className="rag-composer-hint">
-                    已索引 {docs.length} 篇文档 · {totalChunks} 个切片
+                    {docs.length} 篇文档 · {totalChunks} 切片
                   </span>
                   <Button
                     type="primary"

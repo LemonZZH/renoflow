@@ -1,5 +1,6 @@
 import {
   ArrowRightOutlined,
+  CompassOutlined,
   FileTextOutlined,
   HighlightOutlined,
   PlusOutlined,
@@ -23,6 +24,7 @@ import {
   ProjectOverview,
   TaskPanel,
 } from '@/components/ProjectPanels';
+import SpatialTwin3D from '@/components/SpatialTwin3D';
 import {
   type Detail,
   type Draft,
@@ -33,6 +35,7 @@ import {
 
 const tabs = [
   { key: 'overview', tab: '项目概览' },
+  { key: 'spatial', tab: '3D 空间沙盘' },
   { key: 'materials', tab: '沟通与资料' },
   { key: 'tasks', tab: '任务与变更' },
   { key: 'reports', tab: '客户汇报' },
@@ -69,6 +72,15 @@ export default function ProjectWorkspace() {
       header={{ onBack: () => history.push('/projects') }}
       extra={[
         <Status key="status" value={d.project.status} />,
+        section !== 'spatial' && (
+          <Button
+            key="spatial-jump"
+            icon={<CompassOutlined aria-hidden="true" />}
+            onClick={() => go('spatial')}
+          >
+            3D 空间沙盘
+          </Button>
+        ),
         <IntakeModal
           key="intake"
           projectId={id}
@@ -116,6 +128,17 @@ export default function ProjectWorkspace() {
       <div hidden={section !== 'overview'}>
         <ProjectOverview d={d} go={go} />
       </div>
+      {section === 'spatial' && (
+        <SpatialTwin3D
+          projectId={id || d.project.id}
+          projectName={d.project.name}
+          theme="staff"
+          editable
+          token={initialState?.token || ''}
+          detail={d}
+          onSaved={() => reload()}
+        />
+      )}
       <div hidden={section !== 'materials'}>
         <Materials d={d} reload={reload} />
       </div>

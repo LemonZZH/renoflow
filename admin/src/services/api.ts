@@ -148,6 +148,8 @@ export type AnalysisMeta = {
   total_tokens?: number;
   estimated_cost?: number;
   streamed?: boolean;
+  fallback_used?: boolean;
+  fallback_from_model?: string | null;
   tool_rounds?: number;
   tool_calls?: ToolCallTrace[];
   error_type?: string | null;
@@ -223,6 +225,8 @@ export type RecentTraceItem = {
   attempts: number;
   repaired: boolean;
   streamed: boolean;
+  fallback_used?: boolean;
+  fallback_from_model?: string | null;
   tool_calls_count: number;
   error_category: string | null;
   created_at: string;
@@ -240,6 +244,9 @@ export type ObservabilitySummary = {
   repaired_runs: number;
   streamed_runs: number;
   tool_assisted_runs: number;
+  fallback_runs?: number;
+  daily_token_budget_limit?: number;
+  today_tokens_used?: number;
   total_prompt_tokens: number;
   total_completion_tokens: number;
   total_reasoning_tokens: number;
@@ -443,6 +450,74 @@ export type KnowledgeSessionDetail = {
   messages: PersistedKnowledgeMessage[];
 };
 
+export type SpatialPinCategory = 'checkpoint' | 'risk' | 'change' | 'material';
+export type SpatialPinSeverity = 'info' | 'warning' | 'critical';
+export type SpatialPin = {
+  id: string;
+  label: string;
+  category: SpatialPinCategory;
+  severity: SpatialPinSeverity;
+  x: number;
+  y: number;
+  z: number;
+  detail: string;
+};
+export type SpatialRoomType =
+  | 'living'
+  | 'kitchen'
+  | 'bathroom'
+  | 'bedroom'
+  | 'balcony'
+  | 'study';
+export type SpatialPhase =
+  | 'demolition'
+  | 'mep'
+  | 'waterproof'
+  | 'carpentry'
+  | 'finishing'
+  | 'done';
+export type SpatialRoom = {
+  id: string;
+  name: string;
+  room_type: SpatialRoomType;
+  x: number;
+  z: number;
+  width: number;
+  depth: number;
+  height: number;
+  area_sqm: number;
+  phase: SpatialPhase;
+  progress_pct: number;
+  material_note: string;
+  color_hint?: string | null;
+  pins: SpatialPin[];
+};
+export type SpatialPlanSummary = {
+  overall_progress_pct?: number;
+  active_phase?: string;
+  room_count?: number;
+  pin_count?: number;
+  risk_count?: number;
+  change_count?: number;
+  [key: string]: unknown;
+};
+export type SpatialPlan = {
+  project_id: string;
+  version: number;
+  source: 'custom' | 'auto_generated' | string;
+  unit: string;
+  total_area_sqm: number;
+  style: string;
+  rooms: SpatialRoom[];
+  summary?: SpatialPlanSummary;
+};
+export type SpatialPlanUpdatePayload = {
+  style?: string;
+  total_area_sqm?: number;
+  unit?: string;
+  rooms: SpatialRoom[];
+};
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -526,8 +601,25 @@ export const setStaffStatus = (token: string, id: string, is_active: boolean) =>
   patch<Staff>('/staff/' + id + '/status', token, { active: is_active });
 export const post = <T>(path: string, token: string, data: unknown = {}) =>
   api<T>(path, token, 'POST', data);
+export const put = <T>(path: string, token: string, data: unknown = {}) =>
+  api<T>(path, token, 'PUT', data);
 export const patch = <T>(path: string, token: string, data: unknown) =>
   api<T>(path, token, 'PATCH', data);
+export const getSpatialPlan = (token: string, projectId: string) =>
+  api<SpatialPlan>(
+    '/projects/' + encodeURIComponent(projectId) + '/spatial-plan',
+    token,
+  );
+export const updateSpatialPlan = (
+  token: string,
+  projectId: string,
+  data: SpatialPlanUpdatePayload,
+) =>
+  put<SpatialPlan>(
+    '/projects/' + encodeURIComponent(projectId) + '/spatial-plan',
+    token,
+    data,
+  );
 export const listKnowledgeDocs = (token: string, projectId?: string) =>
   api<KnowledgeDoc[]>(
     '/knowledge/documents' + (projectId ? '?project_id=' + encodeURIComponent(projectId) : ''),
@@ -776,6 +868,15 @@ export const label = (value: string) =>
     extractive: '原文摘录回答',
     no_match: '无匹配依据',
     refused: '安全拒答',
+    demolition: '拆改砌筑',
+    mep: '水电布管',
+    waterproof: '防水隐蔽',
+    carpentry: '泥木安装',
+    finishing: '油漆软装',
+    checkpoint: '验收节点',
+    risk: '施工风险',
+    change: '待定变更',
+    material: '主材备注',
   })[value] || value;
 export const date = (value: string) =>
   new Date(

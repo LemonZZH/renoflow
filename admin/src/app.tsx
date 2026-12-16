@@ -80,7 +80,7 @@ function WorkspaceBrand() {
           <HomeOutlined aria-hidden="true" />
         </span>
         <strong>
-          RenoFlow<small>AI STUDIO</small>
+          RenoFlow<small>PRO STUDIO</small>
         </strong>
       </Link>
     </div>
@@ -266,7 +266,7 @@ export const layout: RunTimeLayoutConfig = ({
   actionsRender: () => [<HeaderActions key="actions" />],
   footerRender: () => (
     <div className="app-footer">
-      <span>RenoFlow AI Studio</span>
+      <span>RenoFlow Pro Studio · 企业协作与 AI 运营工作台</span>
     </div>
   ),
   unAccessible: (

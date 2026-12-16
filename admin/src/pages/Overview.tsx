@@ -40,15 +40,23 @@ export default function Overview() {
         <div className="pulse-left">
           <span className="pulse-status">
             <i />
-            AI 协作工作台运行中
+            RenoFlow Pro Studio · 企业协作与 AI 运营工作台
           </span>
           <span className="pulse-date">
             {new Intl.DateTimeFormat('zh-CN', { dateStyle: 'full' }).format(
               new Date(),
             )}
+            {' · '}任务完成率{' '}
+            <b>
+              {active.length ? Math.round((done / active.length) * 100) : 0}%
+            </b>
+            {' · '}待核对线索 <b>{fresh.length}</b> 条
           </span>
         </div>
         <div className="pulse-links">
+          <Link to="/leads">
+            <TeamOutlined aria-hidden="true" /> 客户线索
+          </Link>
           <Link to="/knowledge">
             <BookOutlined aria-hidden="true" /> 知识库 RAG
           </Link>
@@ -101,6 +109,7 @@ export default function Overview() {
               <ArrowUpOutlined aria-hidden="true" className="metric-arrow" />
             </div>
             <Statistic title={x.title} value={x.value} loading={w.loading} />
+            <span className="metric-note">{x.note}</span>
           </Link>
         ))}
       </div>

@@ -19,11 +19,13 @@
   "dependencies": {
     "@ant-design/icons": "^6.3.2",
     "@ant-design/pro-components": "^3.1.14-2",
+    "@types/three": "^0.187.0",
     "antd": "^6.6.0",
     "antd-style": "^4.1.0",
     "dayjs": "^1.11.21",
     "react": "^19.2.7",
-    "react-dom": "^19.2.7"
+    "react-dom": "^19.2.7",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@ant-design/cli": "^6.6.0",
@@ -33,8 +35,8 @@
     "@types/react-dom": "^19.2.3",
     "@umijs/max": "^4.7.3",
     "cross-env": "^10.1.0",
-    "typescript": "^7.0.2",
-    "playwright": "^1.64.1"
+    "playwright": "^1.64.1",
+    "typescript": "^7.0.2"
   },
   "overrides": {
     "@umijs/plugins": {

@@ -6,7 +6,7 @@ import routes from './routes';
 export default defineConfig({
   hash: true,
   routes,
-  title: 'RenoFlow AI Studio',
+  title: 'RenoFlow Pro Studio',
   model: {},
   initialState: {},
   access: {},

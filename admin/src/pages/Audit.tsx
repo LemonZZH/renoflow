@@ -10,6 +10,7 @@ import {
   Descriptions,
   Drawer,
   Empty,
+  Progress,
   Segmented,
   Space,
   Spin,
@@ -65,6 +66,7 @@ const names: Record<string, string> = {
   upload_knowledge_doc: '上传知识库文件',
   delete_knowledge_doc: '删除知识库文档',
   delete_knowledge_session: '删除历史对话',
+  update_spatial_plan: '更新 3D 空间沙盘',
 };
 
 const entityLabels: Record<string, string> = {
@@ -196,6 +198,13 @@ export default function AuditPage() {
   );
 
   const errorEntries = Object.entries(summary?.error_breakdown || {});
+  const dailyBudgetLimit = summary?.daily_token_budget_limit ?? 0;
+  const todayTokensUsed = summary?.today_tokens_used ?? 0;
+  const fallbackRuns = summary?.fallback_runs ?? 0;
+  const budgetPct =
+    dailyBudgetLimit > 0
+      ? Math.min(100, Math.round((todayTokensUsed / dailyBudgetLimit) * 100))
+      : 0;
 
   return (
     <PageContainer
@@ -274,19 +283,55 @@ export default function AuditPage() {
                 </Typography.Text>
               </div>
               <div className="obs-metric-tile">
-                <div className="ant-statistic-title">失败 / 降级分布</div>
+                <div className="ant-statistic-title">今日 Token 预算配额</div>
+                <div className="obs-budget-value">
+                  <strong>{todayTokensUsed.toLocaleString()}</strong>
+                  <span>
+                    {' / '}
+                    {dailyBudgetLimit > 0
+                      ? dailyBudgetLimit.toLocaleString()
+                      : '不限额'}
+                  </span>
+                </div>
+                {dailyBudgetLimit > 0 ? (
+                  <Progress
+                    percent={budgetPct}
+                    size="small"
+                    showInfo={false}
+                    strokeColor={
+                      budgetPct >= 90
+                        ? '#DC2626'
+                        : budgetPct >= 70
+                          ? '#D97706'
+                          : '#2563EB'
+                    }
+                    trailColor="#E2E8F0"
+                    style={{ margin: '6px 0 4px' }}
+                  />
+                ) : null}
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  {dailyBudgetLimit > 0
+                    ? `今日已用 ${budgetPct}% · 组织级日限额保护`
+                    : '未设置每日限额（可在服务端配置）'}
+                </Typography.Text>
+              </div>
+              <div className="obs-metric-tile">
+                <div className="ant-statistic-title">容灾降级 / 异常分布</div>
                 <div style={{ marginTop: 6 }}>
-                  {errorEntries.length ? (
-                    <Space size={4} wrap>
-                      {errorEntries.map(([cat, count]) => (
+                  <Space size={4} wrap>
+                    <Tag color={fallbackRuns > 0 ? 'orange' : 'blue'}>
+                      主备切换: {fallbackRuns} 次
+                    </Tag>
+                    {errorEntries.length ? (
+                      errorEntries.map(([cat, count]) => (
                         <Tag key={cat} color="red">
                           {errorLabels[cat] || cat}: {count}
                         </Tag>
-                      ))}
-                    </Space>
-                  ) : (
-                    <Tag color="green">无异常降级</Tag>
-                  )}
+                      ))
+                    ) : (
+                      <Tag color="green">无异常降级</Tag>
+                    )}
+                  </Space>
                 </div>
               </div>
             </div>
@@ -320,6 +365,11 @@ export default function AuditPage() {
                           >
                             {item.latency_ms}ms
                           </Tag>
+                          {item.fallback_used && (
+                            <Tag color="orange" style={{ marginInlineEnd: 0 }}>
+                              备模
+                            </Tag>
+                          )}
                         </Space>
                       </Button>
                     ))}
