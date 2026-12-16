@@ -11,7 +11,7 @@
 | 维度 | 已验证指标 | 证据与复现入口 |
 | --- | --- | --- |
 | **自动化测试** | **103 / 103** 核心后端 `pytest` 全绿（含 9 领域路由 / 69 条路由零冲突、Whisper ASR、3D 图生图与风格锁定、外部 Cross-Encoder Rerank、语义护栏、产品库/效果图/巡检、Prompt Injection 12 项红队、MCP 与主备熔断）+ **2 / 2** LangGraph 可选对照测试（共 **105 / 105**） | [`scripts/verify-local.sh`](scripts/verify-local.sh) · [`server/tests/`](server/tests/) |
-| **多模态模型矩阵** | 文本推理（主备降级）+ 中文 `bge-m3` 向量 + 外部 `bge-reranker-v2-m3` 协议重排 + 多模态 VLM 现场质检 + **Whisper ASR 语音录入**（已实测直连 Windows 4070 Ti Super `large-v3-turbo`）+ **3D 构图锁定图生图（`/images/edits`）** + 可选语义护栏 | [`docs/RENDER_AND_INSPECTION_ARCHITECTURE.md`](docs/RENDER_AND_INSPECTION_ARCHITECTURE.md) · [`server/tests/test_model_capabilities.py`](server/tests/test_model_capabilities.py) |
+| **多模态模型实测矩阵** | **Whisper ASR**（`large-v3-turbo` 5 场景热加载 `468ms / 0.042x RTF`，领域词表热词令术语命中率 `81.2% → 93.8%`、字准 `97.7%`）；**工地 VLM 质检**（`qwen2.5-vl-7b` 3/3 `vision_vlm` 均耗 `2.51s`，检出 `强弱电间距不足` 并自动落点 3D 风险锚点）；**二阶段语义护栏**（20 题召回 `41.7% → 91.7%`、良性误杀 `0%`、F1 `95.7%`，P50 仅 `+156ms`） | [`asr-eval`](docs/eval/asr-eval-20261217.md) · [`site-vision-eval`](docs/eval/site-vision-eval-20261217.md) · [`semantic-guardrail-eval`](docs/eval/semantic-guardrail-eval-20261217.md) |
 | **双端视觉区分** | PC 员工端（**Precision Slate** 精密工程蓝）与 PC 业主端 / 微信小程序（**Warm Residential** 亚麻米白 + 赤陶 + 森绿）彻底视觉隔离，含 4 阶段装修旅程条与空间进度图 | [`docs/UI_DESIGN_SYSTEM.md`](docs/UI_DESIGN_SYSTEM.md) · [`miniprogram/`](miniprogram/) |
 | **RAG 混合检索评测** | **36 题**（18 篇 SOP / 70 切片，`pgvector` + `bge-m3` 1024d）总体 Recall@1 **97.2%** / Recall@3 **100.0%** / MRR@5 **0.986**；口语痛点 **94.4%**（vs BM25 `77.8%`，+16.6pp），均耗 **53.34 ms** | [`docs/eval/rag-eval-20261216.md`](docs/eval/rag-eval-20261216.md) · [`scripts/eval_rag.py`](scripts/eval_rag.py) |
 | **RAG 端到端生成评测** | **24 题**（14 可答 + 10 负样本，`qwen3.8-27b`）Citation Precision **100.0%**（`35/35` 零幻觉引用）、Key Fact Coverage **100.0%**（`43/43`）、Refusal Accuracy **100.0%**（`10/10`）、误拒率 **0.0%** | [`docs/eval/rag-gen-eval-20261216.md`](docs/eval/rag-gen-eval-20261216.md) |
@@ -259,7 +259,7 @@ make help            # 查看全部快捷命令
 - **[双端 UI 设计系统与 3D 空间交互规范](docs/UI_DESIGN_SYSTEM.md)**（员工精密工程蓝 vs 业主温暖居住米白赤陶 + Three.js 3D 沙盘与 WebGL 降级）
 - [工程故障复盘与可观测性说明](docs/POSTMORTEM.md)（6 起真实故障闭环 + 已验证指标口径）
 - [LangGraph 1.x HITL 审批流对比实验](docs/LANGGRAPH_COMPARISON.md)（原生状态机 vs LangGraph 100 轮基准与选型矩阵）
-- [Agent 与 RAG 评测基线](docs/eval/README.md)（[Agent 基线](docs/eval/agent-eval-20261201.md) / [RAG 检索评测](docs/eval/rag-eval-20261216.md) / [RAG 生成评测](docs/eval/rag-gen-eval-20261216.md) / [AI_VISION 多模态实测](docs/eval/vision-eval-20261216.md)）
+- [Agent、RAG 与多模态评测基线](docs/eval/README.md)（[Agent 基线](docs/eval/agent-eval-20261201.md) / [RAG 检索](docs/eval/rag-eval-20261216.md) / [RAG 生成](docs/eval/rag-gen-eval-20261216.md) / [图文 VLM](docs/eval/vision-eval-20261216.md) / [工地视觉巡检](docs/eval/site-vision-eval-20261217.md) / [Whisper ASR](docs/eval/asr-eval-20261217.md) / [二阶段语义护栏](docs/eval/semantic-guardrail-eval-20261217.md) / [50 并发压测](docs/eval/concurrency-bench-20261217.md)）
 - [接口与状态约定](docs/API.md)；运行后的 `/docs`、`/openapi.json` 为完整接口文档
 - [开源路线图](ROADMAP.md) · [安全披露策略](SECURITY.md) · [行为准则](CODE_OF_CONDUCT.md) · [贡献说明](CONTRIBUTING.md)
 - [后台框架迁移计划](docs/ADMIN_FRAMEWORK_PLAN.md) · [实际验收记录](docs/VERIFICATION.md) · [隐私与部署限制](docs/PRIVACY.md) · [真实试运行部署准备](deploy/README.md)
