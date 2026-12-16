@@ -8,13 +8,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import models as m, schemas as s
+from .catalog import get_catalog_item
 
 _AREA_NUM_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(?:平米|平方米|平方|㎡|sqm|m2|m²)", re.IGNORECASE)
 _BUDGET_WAN_RANGE_RE = re.compile(r"(\d+(?:\.\d+)?)\s*[-~至到]\s*(\d+(?:\.\d+)?)\s*万")
 _BUDGET_WAN_RE = re.compile(r"(\d+(?:\.\d+)?)\s*万")
 _BUDGET_YUAN_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(?:元|rmb|cny|块)?", re.IGNORECASE)
 
-# Typical residential renovation reference unit costs (CNY / sqm) by room type.
+# Typical residential renovation reference unit costs (CNY / sqm) by room type (fallback when no catalog BOM).
 _ROOM_UNIT_BUDGET_YUAN: dict[str, int] = {
     "kitchen": 3100,   # 橱柜、台面、烟机止逆阀与水电专线
     "bathroom": 2950,  # 柔韧/刚性防水、闭水、门槛石与洁具五金
@@ -22,6 +23,16 @@ _ROOM_UNIT_BUDGET_YUAN: dict[str, int] = {
     "bedroom": 1750,   # ENF 级实木地板、一门到顶衣柜、静音木门
     "study": 1650,     # 地板、榻榻米书桌一体柜与弱电点位
     "balcony": 1200,   # 系统封窗、洗烘柜体与防水地漏
+}
+
+# Pure hard-finish baseline unit costs (CNY / sqm) when catalog_items are itemized separately.
+_HARD_FINISH_UNIT_YUAN: dict[str, int] = {
+    "kitchen": 1850,
+    "bathroom": 1850,
+    "living": 1380,
+    "bedroom": 1380,
+    "study": 1180,
+    "balcony": 980,
 }
 
 # Clean non-overlapping 6-room residential apartment blueprint centered around (0, 0) in meters.
@@ -46,6 +57,36 @@ _BASE_ROOMS: tuple[dict[str, Any], ...] = (
         "default_progress": 45,
         "material_note": "750×1500 柔光砖通铺 · 环保乳胶漆 · 无主灯双眼皮吊顶",
         "color_hint": "#E8DFD3",
+        "hard_finish_preset": "finish-warm-wood-cream",
+        "default_catalog": (
+            {"id": "item-living-sofa", "sku_id": "sofa-3seat", "quantity": 1, "x": 0.6, "z": 2.5, "rotation_y": 3.14},
+            {"id": "item-living-armchair", "sku_id": "sofa-single", "quantity": 1, "x": -0.9, "z": 1.5, "rotation_y": 1.57},
+            {"id": "item-living-coffee", "sku_id": "coffee-table-slate", "quantity": 1, "x": 0.6, "z": 1.45, "rotation_y": 0.0},
+            {"id": "item-living-tvcab", "sku_id": "tv-cabinet-oak", "quantity": 1, "x": 0.6, "z": 0.0, "rotation_y": 0.0},
+            {"id": "item-living-tv", "sku_id": "tv-65inch", "quantity": 1, "x": 0.6, "z": -0.12, "rotation_y": 0.0},
+            {"id": "item-living-dining", "sku_id": "dining-table-oak", "quantity": 1, "x": 3.6, "z": 1.5, "rotation_y": 0.0},
+            {"id": "item-living-chairs", "sku_id": "dining-chair-oak", "quantity": 4, "x": 3.6, "z": 0.85, "rotation_y": 0.0},
+            {"id": "item-living-lamp", "sku_id": "floor-lamp-arc", "quantity": 1, "x": -0.9, "z": 2.8, "rotation_y": 0.0},
+            {"id": "item-living-plant", "sku_id": "plant-fiddle", "quantity": 1, "x": 4.6, "z": 2.9, "rotation_y": 0.0},
+        ),
+        "default_concealed": (
+            {
+                "id": "cs-living-elec-main",
+                "system_type": "electrical",
+                "label": "客厅强弱电分管与屏蔽",
+                "spec": "强弱电线管间距 ≥300mm，交叉处锡箔纸包覆屏蔽；全屋 2.5mm² 照明与 4mm² 空调专线分路",
+                "status": "in_progress",
+                "checkpoint_note": "水电验收须拍照留存全屋开槽与管线走向 VR/照片底档。",
+            },
+            {
+                "id": "cs-living-elec-ceiling",
+                "system_type": "electrical",
+                "label": "无主灯吊顶预埋与电视穿线管",
+                "spec": "磁吸轨道 24V 变压器预留检修口；电视墙暗埋 50mm PVC 穿线管直通电视柜",
+                "status": "planned",
+                "checkpoint_note": "封板前核对射灯开孔避开龙骨，确认双控回路通断正常。",
+            },
+        ),
         "default_pin": {
             "id": "pin-living-mep",
             "label": "客厅强弱电与吊顶验收",
@@ -71,6 +112,48 @@ _BASE_ROOMS: tuple[dict[str, Any], ...] = (
         "default_progress": 40,
         "material_note": "防滑哑光砖 · 岩板台面 · 定制地柜与烟机止逆阀",
         "color_hint": "#DCE4E8",
+        "hard_finish_preset": "finish-wet-microcement",
+        "default_catalog": (
+            {"id": "item-kitchen-cab", "sku_id": "cab-kitchen-l", "quantity": 1, "x": 3.5, "z": -3.55, "rotation_y": 0.0},
+            {"id": "item-kitchen-sink", "sku_id": "cab-kitchen-sink", "quantity": 1, "x": 4.65, "z": -2.1, "rotation_y": -1.57},
+            {"id": "item-kitchen-stove", "sku_id": "gas-stove-set", "quantity": 1, "x": 3.3, "z": -3.55, "rotation_y": 0.0},
+            {"id": "item-kitchen-dw", "sku_id": "dishwasher-builtin", "quantity": 1, "x": 4.65, "z": -1.15, "rotation_y": -1.57},
+            {"id": "item-kitchen-fridge", "sku_id": "fridge-double", "quantity": 1, "x": 1.95, "z": -3.45, "rotation_y": 0.0},
+        ),
+        "default_concealed": (
+            {
+                "id": "cs-kitchen-gas",
+                "system_type": "gas",
+                "label": "天然气管道明装红线",
+                "spec": "严禁暗埋封死燃气立管与表具，全段不锈钢波纹管明装并预留燃气报警器电源",
+                "status": "verified",
+                "checkpoint_note": "由燃气公司专业人员改管并做肥皂水保压检漏，留存验收单。",
+            },
+            {
+                "id": "cs-kitchen-water",
+                "system_type": "water_supply",
+                "label": "厨房冷热水与净水/洗碗机水路",
+                "spec": "PPR 抗菌管走顶布设，左热右冷，0.8MPa 打压 30 分钟压降 ≤0.05MPa",
+                "status": "in_progress",
+                "checkpoint_note": "水槽柜内预留净水器与嵌入式洗碗机独立角阀及三通。",
+            },
+            {
+                "id": "cs-kitchen-elec",
+                "system_type": "electrical",
+                "label": "厨房 4mm² 大功率独立专线",
+                "spec": "冰箱单独一路不停电，烟灶/洗碗机/蒸烤箱走 4mm² 铜芯专线并配漏电保护",
+                "status": "in_progress",
+                "checkpoint_note": "水槽下插座加装防溅盒，烟机插座距地 2.2m 避开烟管。",
+            },
+            {
+                "id": "cs-kitchen-cab",
+                "system_type": "fixed_cabinetry",
+                "label": "L型橱柜复尺与烟道止逆阀",
+                "spec": "贴砖后二次复尺锁定零嵌冰箱 920mm 洞口、洗碗机与水槽开孔尺寸",
+                "status": "planned",
+                "checkpoint_note": "烟道口加装金属防回烟止逆阀并密封打胶。",
+            },
+        ),
         "default_pin": {
             "id": "pin-kitchen-cabinet",
             "label": "厨房水电点位与橱柜复尺",
@@ -96,6 +179,46 @@ _BASE_ROOMS: tuple[dict[str, Any], ...] = (
         "default_progress": 55,
         "material_note": "地面柔韧型+墙面刚性防水（淋浴区 1.8m）· 门槛石止水墩",
         "color_hint": "#D5E5E2",
+        "hard_finish_preset": "finish-wet-microcement",
+        "default_catalog": (
+            {"id": "item-bath-vanity", "sku_id": "cab-vanity", "quantity": 1, "x": -0.45, "z": -1.1, "rotation_y": 1.57},
+            {"id": "item-bath-toilet", "sku_id": "smart-toilet", "quantity": 1, "x": 0.95, "z": -1.35, "rotation_y": -1.57},
+            {"id": "item-bath-tub", "sku_id": "bathtub-set", "quantity": 1, "x": 0.2, "z": -3.45, "rotation_y": 0.0},
+        ),
+        "default_concealed": (
+            {
+                "id": "cs-bath-waterproof",
+                "system_type": "waterproofing",
+                "label": "1800mm 双层防水与 48h 闭水试验",
+                "spec": "地面柔韧型+墙面刚性防水，淋浴区涂刷高度 ≥1800mm，门槛石下做湿区止水墩",
+                "status": "in_progress",
+                "checkpoint_note": "须满水闭水 48 小时并联合楼下业主确认顶面无渗水签字归档。",
+            },
+            {
+                "id": "cs-bath-water",
+                "system_type": "water_supply",
+                "label": "卫浴左热右冷打压给水管",
+                "spec": "花洒内丝弯头中心距 150mm 水平齐平出墙面，0.8MPa 打压验收无渗漏",
+                "status": "verified",
+                "checkpoint_note": "热水管全程套保温棉，冷热水管平行间距 ≥150mm。",
+            },
+            {
+                "id": "cs-bath-drain",
+                "system_type": "drainage",
+                "label": "二次排水与深水封防臭排污",
+                "spec": "沉箱找坡设二次排水口；台盆墙排下水与马桶 305mm 坑距复核准确",
+                "status": "verified",
+                "checkpoint_note": "所有排污管做通球及满水坡度放水测试，严防反味积水。",
+            },
+            {
+                "id": "cs-bath-elec",
+                "system_type": "electrical",
+                "label": "卫浴防溅插座与等电位联结",
+                "spec": "智能马桶、除雾镜柜、风暖浴霸独立配电并装防溅盒，局部等电位端子可靠接地",
+                "status": "in_progress",
+                "checkpoint_note": "严禁封死等电位检修盖板，镜柜插座避开给水管垂直下方。",
+            },
+        ),
         "default_pin": {
             "id": "pin-bath-waterproof",
             "label": "48h 闭水试验与防水节点",
@@ -121,6 +244,31 @@ _BASE_ROOMS: tuple[dict[str, Any], ...] = (
         "default_progress": 60,
         "material_note": "ENF 级多层实木地板 · 一门到顶衣柜 · 静音磁吸木门",
         "color_hint": "#EFE5D8",
+        "hard_finish_preset": "finish-warm-wood-cream",
+        "default_catalog": (
+            {"id": "item-bed-main", "sku_id": "bed-180", "quantity": 1, "x": -3.5, "z": -2.35, "rotation_y": 0.0},
+            {"id": "item-bed-ns", "sku_id": "nightstand-oak", "quantity": 2, "x": -4.75, "z": -3.35, "rotation_y": 0.0},
+            {"id": "item-bed-wardrobe", "sku_id": "cab-wardrobe-full", "quantity": 1, "x": -1.4, "z": -2.2, "rotation_y": -1.57},
+            {"id": "item-bed-lamp", "sku_id": "floor-lamp-arc", "quantity": 1, "x": -4.7, "z": -1.0, "rotation_y": 0.0},
+        ),
+        "default_concealed": (
+            {
+                "id": "cs-master-elec",
+                "system_type": "electrical",
+                "label": "床头双控回路与衣柜灯带预埋",
+                "spec": "1.8m 床两侧对称预留双控+USB-C 插座（距地 650mm），衣柜顶预埋 12V 感应灯电源",
+                "status": "verified",
+                "checkpoint_note": "避开床头软包宽度，确保插座外沿距床中心 ≥1.15m。",
+            },
+            {
+                "id": "cs-master-cab",
+                "system_type": "fixed_cabinetry",
+                "label": "通顶定制衣柜垂平锁位",
+                "spec": "衣柜靠墙阴角垂平找方误差 ≤3mm，顶部平顶收口无缝隙",
+                "status": "in_progress",
+                "checkpoint_note": "复核床头柜与衣柜门开启避让尺寸。",
+            },
+        ),
         "default_pin": {
             "id": "pin-master-wardrobe",
             "label": "衣柜收口与床头双控核对",
@@ -146,6 +294,32 @@ _BASE_ROOMS: tuple[dict[str, Any], ...] = (
         "default_progress": 55,
         "material_note": "原木色地板 · 榻榻米书桌一体定制柜 · 预留千兆网口",
         "color_hint": "#E6E1D6",
+        "hard_finish_preset": "finish-nordic-oak",
+        "default_catalog": (
+            {"id": "item-study-desk", "sku_id": "study-desk", "quantity": 1, "x": -4.0, "z": 0.2, "rotation_y": 0.0},
+            {"id": "item-study-chair", "sku_id": "ergo-chair", "quantity": 1, "x": -4.0, "z": 0.95, "rotation_y": 3.14},
+            {"id": "item-study-bookcase", "sku_id": "cab-bookcase-full", "quantity": 1, "x": -2.0, "z": 1.6, "rotation_y": -1.57},
+            {"id": "item-study-rocking", "sku_id": "rocking-chair", "quantity": 1, "x": -4.2, "z": 2.7, "rotation_y": 0.78},
+            {"id": "item-study-plant", "sku_id": "plant-desk", "quantity": 1, "x": -4.55, "z": 0.05, "rotation_y": 0.0},
+        ),
+        "default_concealed": (
+            {
+                "id": "cs-study-elec",
+                "system_type": "electrical",
+                "label": "书桌强弱电与超六类千兆网口",
+                "spec": "桌下预留 2 组五孔插座 + 超六类非屏蔽网线直通弱电箱，强弱电间距 ≥300mm",
+                "status": "verified",
+                "checkpoint_note": "弱电箱至书桌网线须经测线仪 8 芯全通验证。",
+            },
+            {
+                "id": "cs-study-cab",
+                "system_type": "fixed_cabinetry",
+                "label": "通顶书柜与洗墙灯变压器检修位",
+                "spec": "书柜顶板预留可拆卸变压器检修口，背板避开墙面原有暗盒",
+                "status": "in_progress",
+                "checkpoint_note": "油漆腻子完成后复核书柜洞口净宽与对角线偏差。",
+            },
+        ),
         "default_pin": {
             "id": "pin-study-network",
             "label": "书桌位插座与六类网线复核",
@@ -171,6 +345,38 @@ _BASE_ROOMS: tuple[dict[str, Any], ...] = (
         "default_progress": 70,
         "material_note": "断桥铝系统封窗 · 洗衣烘干一体柜 · 阳台地漏防水",
         "color_hint": "#E3EAE5",
+        "hard_finish_preset": "finish-wet-microcement",
+        "hard_finish_unit_override": 980,
+        "default_catalog": (
+            {"id": "item-balcony-washer", "sku_id": "washer-tower", "quantity": 1, "x": -1.1, "z": 4.35, "rotation_y": 1.57},
+            {"id": "item-balcony-plant", "sku_id": "plant-fiddle", "quantity": 1, "x": 4.6, "z": 4.4, "rotation_y": 0.0},
+        ),
+        "default_concealed": (
+            {
+                "id": "cs-balcony-water",
+                "system_type": "water_supply",
+                "label": "洗烘给水与独立检修角阀",
+                "spec": "PPR 给水管入阳台做保温包裹，设洗衣机与小台盆双冷水角阀",
+                "status": "verified",
+                "checkpoint_note": "进水口避开洗烘机背板深度，便于日常开关检修。",
+            },
+            {
+                "id": "cs-balcony-drain",
+                "system_type": "drainage",
+                "label": "洗衣机防溢双地漏与雨污分流",
+                "spec": "独立接入污水立管并配防溢直排地漏，严禁混接雨水立管导致泡沫反溢",
+                "status": "verified",
+                "checkpoint_note": "倒水测试排水坡度 ≥1%，地漏芯畅通无建筑残渣。",
+            },
+            {
+                "id": "cs-balcony-waterproof",
+                "system_type": "waterproofing",
+                "label": "阳台地面防水与封窗耐候密封",
+                "spec": "洗烘区地面及墙根上翻 300mm 涂刷柔韧防水；封窗外框打足耐候硅酮密封胶",
+                "status": "verified",
+                "checkpoint_note": "雨天或淋水测试窗台与窗框周边无渗漏。",
+            },
+        ),
         "default_pin": {
             "id": "pin-balcony-window",
             "label": "封窗打胶与洗烘下水验收",
@@ -242,6 +448,80 @@ def _estimate_room_budget(room_type: str, area_sqm: float, scale: float = 1.0) -
     return int(round(raw / 100.0) * 100)
 
 
+def _build_hard_finish_dict(preset_id: str, *, unit_override: int | None = None) -> dict[str, Any]:
+    preset = get_catalog_item(preset_id) or {}
+    unit_price = int(unit_override if unit_override is not None else (preset.get("unit_price_per_sqm") or 1380))
+    return {
+        "preset_id": preset.get("sku_id", preset_id),
+        "preset_name": preset.get("name", "现代原木奶油套装"),
+        "floor_material": preset.get("floor_material", "柔光砖 / 实木复合地板"),
+        "wall_finish": preset.get("wall_finish", "环保低 VOC 哑光乳胶漆"),
+        "ceiling_type": preset.get("ceiling_type", "极简边吊 + 无主灯预留"),
+        "style_palette": preset.get("style_palette", "奶油白 · 浅橡木 · 暖灰"),
+        "unit_price_per_sqm": unit_price,
+    }
+
+
+def _build_room_catalog_items(entries: tuple[dict[str, Any], ...]) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = []
+    for entry in entries:
+        sku = get_catalog_item(entry["sku_id"])
+        if not sku:
+            continue
+        items.append({
+            "id": entry["id"],
+            "sku_id": sku["sku_id"],
+            "name": sku["name"],
+            "category": sku["category"],
+            "glb_model": sku.get("glb_model") or "sofa",
+            "variant": sku.get("variant") or "",
+            "quantity": int(entry.get("quantity") or 1),
+            "unit_price_yuan": int(sku.get("unit_price_yuan") or 0),
+            "width_m": float(sku.get("width_m") or 0.6),
+            "depth_m": float(sku.get("depth_m") or 0.6),
+            "height_m": float(sku.get("height_m") or 0.8),
+            "x": float(entry.get("x") or 0.0),
+            "z": float(entry.get("z") or 0.0),
+            "rotation_y": float(entry.get("rotation_y") or 0.0),
+        })
+    return items
+
+
+def compute_room_budget_yuan(
+    room_type: str,
+    area_sqm: float,
+    hard_finish: dict[str, Any] | None,
+    catalog_items: list[dict[str, Any]] | None,
+    *,
+    scale: float = 1.0,
+) -> int:
+    """Compute room budget: hard-finish base (area * unit_price_per_sqm) + itemized catalog SKU sum."""
+    if not catalog_items:
+        return _estimate_room_budget(room_type, area_sqm, scale=scale)
+    hf = hard_finish if isinstance(hard_finish, dict) else {}
+    raw_unit = hf.get("unit_price_per_sqm")
+    try:
+        hard_unit = float(raw_unit) if raw_unit and float(raw_unit) > 0 else float(_HARD_FINISH_UNIT_YUAN.get(room_type, 1380))
+    except (TypeError, ValueError):
+        hard_unit = float(_HARD_FINISH_UNIT_YUAN.get(room_type, 1380))
+    catalog_sum = 0
+    for item in catalog_items:
+        if not isinstance(item, dict):
+            continue
+        try:
+            qty = max(1, int(item.get("quantity") or 1))
+            price = max(0, int(item.get("unit_price_yuan") or 0))
+            if price == 0 and item.get("sku_id"):
+                sku = get_catalog_item(str(item["sku_id"]))
+                if sku:
+                    price = int(sku.get("unit_price_yuan") or 0)
+            catalog_sum += qty * price
+        except (TypeError, ValueError):
+            continue
+    raw = max(1000.0, area_sqm * hard_unit * scale + catalog_sum)
+    return int(round(raw / 100.0) * 100)
+
+
 def _extract_area_style_and_budget(
     lead: m.Lead | None,
     runs: list[m.AnalysisRun],
@@ -301,6 +581,10 @@ def compute_spatial_summary(rooms: list[s.SpatialRoom]) -> dict[str, Any]:
             "risk_count": 0,
             "active_risks": 0,
             "estimated_budget_yuan": 0,
+            "concealed_total_count": 0,
+            "concealed_verified_count": 0,
+            "concealed_issue_count": 0,
+            "catalog_item_count": 0,
             "phase_counts": {},
         }
     total_area = sum(r.area_sqm for r in rooms) or 1.0
@@ -311,6 +595,17 @@ def compute_spatial_summary(rooms: list[s.SpatialRoom]) -> dict[str, Any]:
     all_changes = sum(1 for p in all_pins if p.category == "change")
     active_risks = sum(1 for p in all_pins if p.category == "risk")
     estimated_budget_yuan = int(sum(max(0, int(r.budget_estimate_yuan or 0)) for r in rooms))
+
+    all_concealed = [cs for r in rooms for cs in (r.concealed_systems or []) if isinstance(cs, dict)]
+    concealed_verified = sum(1 for cs in all_concealed if cs.get("status") == "verified")
+    concealed_issues = sum(1 for cs in all_concealed if cs.get("status") == "issue")
+    catalog_item_count = sum(
+        max(1, int(it.get("quantity") or 1))
+        for r in rooms
+        for it in (r.catalog_items or [])
+        if isinstance(it, dict)
+    )
+
     phase_counts: dict[str, int] = {}
     for r in rooms:
         phase_counts[r.phase] = phase_counts.get(r.phase, 0) + 1
@@ -333,6 +628,10 @@ def compute_spatial_summary(rooms: list[s.SpatialRoom]) -> dict[str, Any]:
         "risk_count": active_risks,
         "active_risks": active_risks,
         "estimated_budget_yuan": estimated_budget_yuan,
+        "concealed_total_count": len(all_concealed),
+        "concealed_verified_count": concealed_verified,
+        "concealed_issue_count": concealed_issues,
+        "catalog_item_count": catalog_item_count,
         "phase_counts": phase_counts,
     }
 
@@ -360,7 +659,7 @@ def build_default_spatial_plan(
     *,
     include_draft_changes: bool = True,
 ) -> s.SpatialPlanOut:
-    """Deterministically synthesize a 6-room 3D spatial twin enriched with project tasks, changes, and risks."""
+    """Deterministically synthesize a 6-room 3D spatial twin enriched with catalog BOM, concealed systems, tasks, changes, and risks."""
     lead = db.get(m.Lead, project.lead_id) if project.lead_id else None
     runs = list(db.scalars(
         select(m.AnalysisRun)
@@ -389,15 +688,32 @@ def build_default_spatial_plan(
     target_area, style, parsed_budget_yuan = _extract_area_style_and_budget(lead, active_runs)
     base_total = sum(r["base_area"] for r in _BASE_ROOMS)
     area_scale = target_area / base_total if base_total > 0 else 1.0
-    raw_budget_total = sum(
-        round(r["base_area"] * area_scale, 1) * _ROOM_UNIT_BUDGET_YUAN.get(r["room_type"], 1750)
-        for r in _BASE_ROOMS
-    )
-    budget_scale = (
-        max(0.65, min(1.85, parsed_budget_yuan / raw_budget_total))
-        if parsed_budget_yuan and raw_budget_total > 0
-        else 1.0
-    )
+
+    # Pre-build per-room hard finish and catalog items so budget calibration aligns smoothly with customer budget
+    room_hard_finishes: dict[str, dict[str, Any]] = {}
+    room_catalogs: dict[str, list[dict[str, Any]]] = {}
+    raw_hard_total = 0.0
+    raw_catalog_total = 0.0
+    for base in _BASE_ROOMS:
+        rid = base["id"]
+        hf = _build_hard_finish_dict(
+            base["hard_finish_preset"],
+            unit_override=base.get("hard_finish_unit_override"),
+        )
+        items = _build_room_catalog_items(base.get("default_catalog", ()))
+        room_hard_finishes[rid] = hf
+        room_catalogs[rid] = items
+        room_area = round(base["base_area"] * area_scale, 1)
+        raw_hard_total += room_area * float(hf["unit_price_per_sqm"])
+        raw_catalog_total += sum(int(it["unit_price_yuan"]) * int(it["quantity"]) for it in items)
+
+    hard_scale = 1.0
+    if parsed_budget_yuan and raw_hard_total > 0:
+        target_hard = parsed_budget_yuan - raw_catalog_total
+        if target_hard > 0:
+            hard_scale = max(0.65, min(1.85, target_hard / raw_hard_total))
+        else:
+            hard_scale = 0.65
 
     # Group tasks by matched room
     active_tasks = [t for t in tasks if t.status != "cancelled"]
@@ -520,7 +836,25 @@ def build_default_spatial_plan(
                 + (f" · 截止：{task.due_date}" if task.due_date else ""),
             ))
 
+        concealed_systems = [
+            {
+                **cs,
+                "status": "verified" if phase == "done" else cs["status"],
+            }
+            for cs in base.get("default_concealed", ())
+        ]
+
         room_area = round(base["base_area"] * area_scale, 1)
+        hf = room_hard_finishes[rid]
+        cat_items = room_catalogs[rid]
+        budget_est = compute_room_budget_yuan(
+            base["room_type"],
+            room_area,
+            hf,
+            cat_items,
+            scale=hard_scale,
+        )
+
         rooms.append(s.SpatialRoom(
             id=rid,
             name=base["name"],
@@ -533,10 +867,13 @@ def build_default_spatial_plan(
             area_sqm=room_area,
             phase=phase,
             progress_pct=progress_pct,
-            budget_estimate_yuan=_estimate_room_budget(base["room_type"], room_area, scale=budget_scale),
+            budget_estimate_yuan=budget_est,
             material_note=base["material_note"],
             color_hint=base["color_hint"],
             pins=pins,
+            hard_finish=hf,
+            catalog_items=cat_items,
+            concealed_systems=concealed_systems,
         ))
 
     total_area_sqm = round(sum(r.area_sqm for r in rooms), 1)
@@ -584,20 +921,35 @@ def save_project_spatial_plan(
     prev = project.spatial_plan_json if isinstance(project.spatial_plan_json, dict) else {}
     prev_version = int(prev.get("version") or 0)
     next_version = body.version if body.version is not None else (prev_version + 1 if prev_version > 0 else 1)
+
+    normalized_rooms: list[s.SpatialRoom] = []
+    for room in body.rooms:
+        if room.catalog_items:
+            recomputed = compute_room_budget_yuan(
+                room.room_type,
+                room.area_sqm,
+                room.hard_finish,
+                room.catalog_items,
+                scale=1.0,
+            )
+            normalized_rooms.append(room.model_copy(update={"budget_estimate_yuan": recomputed}))
+        else:
+            normalized_rooms.append(room)
+
     total_area = (
         round(body.total_area_sqm, 1)
         if body.total_area_sqm is not None
-        else round(sum(r.area_sqm for r in body.rooms), 1)
+        else round(sum(r.area_sqm for r in normalized_rooms), 1)
     )
     style = (body.style or "").strip() or str(prev.get("style") or "现代原木简约")
-    summary = compute_spatial_summary(body.rooms)
+    summary = compute_spatial_summary(normalized_rooms)
 
     payload = {
         "version": next_version,
         "unit": body.unit,
         "total_area_sqm": total_area,
         "style": style,
-        "rooms": [r.model_dump(mode="json") for r in body.rooms],
+        "rooms": [r.model_dump(mode="json") for r in normalized_rooms],
     }
     project.spatial_plan_json = payload
     return s.SpatialPlanOut(
@@ -607,6 +959,6 @@ def save_project_spatial_plan(
         unit=body.unit,
         total_area_sqm=total_area,
         style=style,
-        rooms=body.rooms,
+        rooms=normalized_rooms,
         summary=summary,
     )

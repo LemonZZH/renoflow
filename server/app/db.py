@@ -69,13 +69,31 @@ def ensure_compat_schema() -> None:
                 proj_columns = {column["name"] for column in inspector.get_columns("projects")}
                 if "spatial_plan_json" not in proj_columns:
                     connection.execute(text("ALTER TABLE projects ADD COLUMN spatial_plan_json JSON"))
+                if "service_tier" not in proj_columns:
+                    connection.execute(text("ALTER TABLE projects ADD COLUMN service_tier VARCHAR(40) NOT NULL DEFAULT 'standard'"))
+        if "projects" in tables and hasattr(engine, "_run_ddl_visitor"):
+            missing_studio = [name for name in ("room_renders", "site_inspections") if name not in tables]
+            if missing_studio:
+                from . import models as _models  # noqa: F401
+                target_tables = [Base.metadata.tables[name] for name in missing_studio if name in Base.metadata.tables]
+                if target_tables:
+                    Base.metadata.create_all(bind=engine, tables=target_tables)
         return
 
     if IS_POSTGRES and "projects" in tables:
         proj_columns = {column["name"] for column in inspector.get_columns("projects")}
-        if "spatial_plan_json" not in proj_columns:
-            with engine.begin() as connection:
+        with engine.begin() as connection:
+            if "spatial_plan_json" not in proj_columns:
                 connection.execute(text("ALTER TABLE projects ADD COLUMN spatial_plan_json JSON"))
+            if "service_tier" not in proj_columns:
+                connection.execute(text("ALTER TABLE projects ADD COLUMN service_tier VARCHAR(40) NOT NULL DEFAULT 'standard'"))
+        if hasattr(engine, "_run_ddl_visitor"):
+            missing_studio = [name for name in ("room_renders", "site_inspections") if name not in tables]
+            if missing_studio:
+                from . import models as _models  # noqa: F401
+                target_tables = [Base.metadata.tables[name] for name in missing_studio if name in Base.metadata.tables]
+                if target_tables:
+                    Base.metadata.create_all(bind=engine, tables=target_tables)
 
     if IS_POSTGRES and "knowledge_chunks" in tables:
         dim = max(64, int(settings.ai_embedding_dim))

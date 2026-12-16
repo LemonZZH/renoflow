@@ -50,8 +50,9 @@ def delete_my_data(user: CurrentUser = Depends(get_current_user), db: Session = 
     project_ids = list(db.scalars(select(m.Project.id).where(m.Project.lead_id.in_(lead_ids))))
     intake_ids = list(db.scalars(select(m.Intake.id).where(m.Intake.lead_id.in_(lead_ids))))
     assets = db.scalars(select(m.Asset).where((m.Asset.lead_id.in_(lead_ids)) | (m.Asset.uploaded_by == user.id))).all()
-    paths = [a.path for a in assets]
-    for model in (m.MarketingDraft, m.ClientUpdate, m.Task, m.ChangeRequest):
+    renders = db.scalars(select(m.RoomRender).where(m.RoomRender.project_id.in_(project_ids))).all() if project_ids else []
+    paths = [a.path for a in assets] + [p for r in renders for p in (r.image_path, r.snapshot_path) if p]
+    for model in (m.SiteInspection, m.RoomRender, m.MarketingDraft, m.ClientUpdate, m.Task, m.ChangeRequest):
         db.execute(delete(model).where(model.project_id.in_(project_ids)))
     delete_documents_for_assets(db, [a.id for a in assets], lead_ids, project_ids)
     db.execute(delete(m.KnowledgeMessage).where(m.KnowledgeMessage.user_id == user.id))

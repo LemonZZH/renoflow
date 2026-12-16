@@ -41,6 +41,10 @@ class Settings(BaseSettings):
     ai_vision_max_edge: int = 1280
     ai_vision_max_bytes: int = 450_000
     ai_vision_jpeg_quality: int = 82
+    ai_image_base_url: str = ""
+    ai_image_api_key: str = ""
+    ai_image_model: str = ""
+    ai_image_size: str = "1536x1024"
     ai_input_cost_per_1m: float = 0.0
     ai_output_cost_per_1m: float = 0.0
     cors_origins: str = "http://localhost:4188,http://localhost:5174,http://localhost:5173"

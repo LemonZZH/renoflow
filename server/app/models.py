@@ -64,6 +64,7 @@ class Project(Base):
     name: Mapped[str] = mapped_column(String(160))
     address: Mapped[str | None] = mapped_column(String(240), nullable=True)
     status: Mapped[str] = mapped_column(String(40), default="planning")
+    service_tier: Mapped[str] = mapped_column(String(40), default="standard")
     spatial_plan_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
 
@@ -260,4 +261,48 @@ class KnowledgeMessage(Base):
     estimated_cost: Mapped[float] = mapped_column(Float, default=0.0)
     tool_calls_count: Mapped[int] = mapped_column(Integer, default=0)
     meta_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+
+
+class RoomRender(Base):
+    __tablename__ = "room_renders"
+    __table_args__ = (Index("ix_room_renders_proj_room", "project_id", "room_id"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id"), index=True)
+    room_id: Mapped[str] = mapped_column(String(64), index=True)
+    room_name: Mapped[str] = mapped_column(String(120))
+    style: Mapped[str] = mapped_column(String(80), default="现代原木简约")
+    prompt_zh: Mapped[str] = mapped_column(Text, default="")
+    prompt_en: Mapped[str] = mapped_column(Text, default="")
+    spec_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    source: Mapped[str] = mapped_column(String(32), default="prompt_ready")
+    status: Mapped[str] = mapped_column(String(32), default="draft")
+    image_path: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    snapshot_path: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    model: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    latency_ms: Mapped[int] = mapped_column(Integer, default=0)
+    customer_feedback: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+
+
+class SiteInspection(Base):
+    __tablename__ = "site_inspections"
+    __table_args__ = (Index("ix_site_inspections_proj_created", "project_id", "created_at"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id"), index=True)
+    room_id: Mapped[str] = mapped_column(String(64), index=True)
+    room_name: Mapped[str] = mapped_column(String(120))
+    phase: Mapped[str] = mapped_column(String(40), default="mep")
+    inspector_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
+    inspector_name: Mapped[str] = mapped_column(String(120), default="项目巡检员")
+    asset_id: Mapped[str | None] = mapped_column(ForeignKey("assets.id"), nullable=True, index=True)
+    notes: Mapped[str] = mapped_column(Text, default="")
+    ai_vision_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    pass_status: Mapped[str] = mapped_column(String(32), default="pending")
+    published_to_customer: Mapped[bool] = mapped_column(Boolean, default=False)
+    service_tier: Mapped[str] = mapped_column(String(40), default="standard")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)

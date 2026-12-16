@@ -1,4 +1,4 @@
-from . import auth, intakes, knowledge, marketing, mcp, observability, projects, system
+from . import auth, intakes, knowledge, marketing, mcp, observability, projects, studio, system
 
 ROUTERS = (
     system.router,
@@ -9,6 +9,7 @@ ROUTERS = (
     knowledge.router,
     observability.router,
     mcp.router,
+    studio.router,
 )
 
 __all__ = [
@@ -21,4 +22,5 @@ __all__ = [
     "knowledge",
     "observability",
     "mcp",
+    "studio",
 ]

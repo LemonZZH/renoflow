@@ -199,6 +199,7 @@ class ProjectOut(ORMModel):
     name: str
     address: str | None
     status: str
+    service_tier: str = "standard"
     created_at: datetime
 
 
@@ -377,6 +378,9 @@ class SpatialRoom(Input):
     material_note: str | None = Field(default="", max_length=300)
     color_hint: str | None = Field(default="#E8DFD3", max_length=32)
     pins: list[SpatialPinIn] = Field(default_factory=list, max_length=20)
+    hard_finish: dict[str, Any] = Field(default_factory=dict)
+    catalog_items: list[dict[str, Any]] = Field(default_factory=list, max_length=40)
+    concealed_systems: list[dict[str, Any]] = Field(default_factory=list, max_length=20)
 
 
 class SpatialPlanOut(BaseModel):
@@ -396,3 +400,132 @@ class SpatialPlanUpdate(Input):
     total_area_sqm: float | None = Field(default=None, gt=0, le=2000)
     style: str | None = Field(default=None, max_length=80)
     rooms: list[SpatialRoom] = Field(min_length=1, max_length=24)
+
+
+ServiceTier = Literal["standard", "vip_patrol"]
+RenderSource = Literal["ai_generated", "prompt_ready", "uploaded_render"]
+RenderStatus = Literal["draft", "published", "approved", "revision_requested"]
+InspectionPassStatus = Literal["pending", "pass", "warning", "fail"]
+ConcealedSystemType = Literal[
+    "water_supply", "drainage", "electrical", "waterproofing", "gas", "fixed_cabinetry"
+]
+ConcealedSystemStatus = Literal["planned", "in_progress", "verified", "issue"]
+
+
+class ServicePackageOut(BaseModel):
+    project_id: str
+    service_tier: ServiceTier = "standard"
+    label: str
+    description: str
+    inspection_cadence: str
+    features: list[str] = Field(default_factory=list)
+    inspection_count: int = 0
+    published_inspection_count: int = 0
+    render_count: int = 0
+    published_render_count: int = 0
+
+
+class ServicePackageUpdate(Input):
+    service_tier: ServiceTier
+
+
+class RoomRenderGenerateRequest(Input):
+    room_id: str = Field(min_length=1, max_length=64)
+    style: str | None = Field(default=None, max_length=80)
+    extra_notes: str = Field(default="", max_length=1000)
+    snapshot_b64: str | None = Field(default=None, max_length=12_000_000)
+    publish_to_customer: bool = False
+
+
+class RoomRenderPatch(Input):
+    status: RenderStatus | None = None
+    style: str | None = Field(default=None, max_length=80)
+    prompt_zh: str | None = Field(default=None, max_length=4000)
+    prompt_en: str | None = Field(default=None, max_length=4000)
+    customer_feedback: str | None = Field(default=None, max_length=1000)
+
+
+class RoomRenderOut(ORMModel):
+    id: str
+    project_id: str
+    room_id: str
+    room_name: str
+    style: str
+    prompt_zh: str
+    prompt_en: str
+    spec_json: dict[str, Any] = Field(default_factory=dict)
+    source: str
+    status: str
+    has_image: bool = False
+    has_snapshot: bool = False
+    image_url: str | None = None
+    snapshot_url: str | None = None
+    model: str | None = None
+    latency_ms: int = 0
+    customer_feedback: str | None = None
+    created_by: str | None = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class SiteInspectionChecklistItem(BaseModel):
+    item: str = Field(min_length=1, max_length=200)
+    status: Literal["pass", "warning", "fail", "not_visible"] = "pass"
+    note: str = Field(default="", max_length=400)
+
+
+class SiteInspectionDefect(BaseModel):
+    title: str = Field(min_length=1, max_length=160)
+    severity: SpatialPinSeverity = "warning"
+    detail: str = Field(default="", max_length=500)
+
+
+class SiteInspectionConcealedFinding(BaseModel):
+    system_type: ConcealedSystemType
+    status: ConcealedSystemStatus
+    note: str = Field(default="", max_length=400)
+
+
+class SiteInspectionAIResult(BaseModel):
+    ai_mode: Literal["vision_vlm", "checklist_fallback"] = "checklist_fallback"
+    detected_phase: SpatialPhase = "mep"
+    estimated_progress_pct: int = Field(default=50, ge=0, le=100)
+    pass_status: InspectionPassStatus = "pending"
+    summary: str = Field(min_length=1, max_length=1500)
+    checklist_items: list[SiteInspectionChecklistItem] = Field(default_factory=list, max_length=20)
+    detected_defects: list[SiteInspectionDefect] = Field(default_factory=list, max_length=12)
+    concealed_findings: list[SiteInspectionConcealedFinding] = Field(default_factory=list, max_length=10)
+    notice: str | None = Field(default=None, max_length=400)
+
+
+class SiteInspectionCreate(Input):
+    room_id: str = Field(min_length=1, max_length=64)
+    phase: SpatialPhase | None = None
+    asset_id: str | None = None
+    notes: str = Field(default="", max_length=2000)
+    run_ai_vision: bool = True
+    publish_to_customer: bool = False
+    sync_spatial_plan: bool = False
+
+
+class SiteInspectionPatch(Input):
+    published_to_customer: bool | None = None
+    notes: str | None = Field(default=None, max_length=2000)
+    pass_status: InspectionPassStatus | None = None
+
+
+class SiteInspectionOut(ORMModel):
+    id: str
+    project_id: str
+    room_id: str
+    room_name: str
+    phase: str
+    inspector_user_id: str | None = None
+    inspector_name: str
+    asset_id: str | None = None
+    notes: str
+    ai_vision_json: dict[str, Any] = Field(default_factory=dict)
+    pass_status: str
+    published_to_customer: bool
+    service_tier: str
+    created_at: datetime
