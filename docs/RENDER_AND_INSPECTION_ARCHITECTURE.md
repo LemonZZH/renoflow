@@ -235,7 +235,7 @@ sequenceDiagram
 
 ## 7. 接口、数据表与多端模块速查表
 
-### 7.1 Router #9（`server/app/routers/studio.py`，共 12 条注册路由）
+### 7.1 Router #9（`server/app/routers/studio.py`，共 13 条注册路由）
 
 | 方法与路径 | 访问权限 | 核心职责 |
 | --- | --- | --- |
@@ -243,18 +243,25 @@ sequenceDiagram
 | `GET /api/v1/projects/{project_id}/service-package` | 员工 + 所属业主 | 查询项目 `service_tier`（`standard` / `vip_patrol`）与已发布效果图/巡检统计 |
 | `PATCH /api/v1/projects/{project_id}/service-package` | 仅员工 | 切换项目增值服务档位并写入 `update_service_package` 审计 |
 | `GET /api/v1/projects/{project_id}/renders` | 员工（全量）/ 业主（非草稿） | 列出项目或指定房间的效果图方案记录 |
-| `POST /api/v1/projects/{project_id}/renders/generate` | 仅员工 | 编译硬软装 Prompt、存 3D 底图并按配置调用 `AI_IMAGE_*` 或诚实降级 `prompt_ready` |
+| `POST /api/v1/projects/{project_id}/renders/generate` | 仅员工 | 编译硬软装 Prompt + 可选 `reference_render_id` 跨房间风格锁；有 3D 底图时优先调 `/images/edits` 图生图并自动回退 `/images/generations` |
 | `POST /api/v1/projects/{project_id}/renders/upload` | 仅员工 | Multipart 上传设计师精修效果图（`source="uploaded_render"`） |
 | `PATCH / POST /api/v1/renders/{render_id}` | 员工编辑发布 / 业主确认反馈 | 员工发布或编辑 Prompt；业主执行 `approved` / `revision_requested`（含 `POST` 微信别名） |
 | `GET /api/v1/renders/{render_id}/image` | 员工 + 所属业主（禁草稿） | 受 RBAC 保护的 `FileResponse`（`?kind=render\|snapshot`） |
 | `GET /api/v1/projects/{project_id}/inspections` | 员工（全量）/ 业主（仅已发布） | 按时间倒序查询项目或指定房间的工地巡检记录 |
 | `POST /api/v1/projects/{project_id}/inspections` | 仅员工 | 创建巡检打卡、按需触发 `vision_inspector.py` VLM 质检并可选同步 3D 空间沙盘 |
 | `PATCH /api/v1/inspections/{inspection_id}` | 仅员工 | 切换 `published_to_customer` 发布态、补充备注或人工复核 `pass_status` |
+| `POST /api/v1/audio/transcriptions` | 员工 + 业主 | OpenAI 兼容 Whisper ASR 语音转文字（`AI_ASR_BASE_URL` / `large-v3-turbo`），支持工地巡检速记、PC 与小程序语音提需求 |
 
 ### 7.2 数据模型与三端实现索引
 
 - **数据层**：`server/app/models.py` 新增 `RoomRender`（`room_renders`）、`SiteInspection`（`site_inspections`）与 `Project.service_tier`；Alembic 迁移链升级至 `20261217_0004_studio_renders_inspections.py`（SQLite/PostgreSQL 双兼容）。
 - **PC Web（`admin/src/`）**：
   - 3D 与选品：`components/SpatialTwin3D.tsx` + `components/spatial/{types.ts, textures.ts, glbLoader.ts, sceneBuilder.ts, Floorplan2D.tsx, RoomInspector.tsx, CatalogPickerDrawer.tsx}`
-  - Studio 面板：`components/studio/{RenderStudioPanel.tsx, SiteInspectionPanel.tsx, AuthImage.tsx}`（`React.lazy` 按需拆包接入 `pages/ProjectWorkspace.tsx` 8 分区与 `pages/Customer.tsx` 业主门户）
-- **微信小程序（`miniprogram/`）**：`utils/api.ts`、`utils/project.ts` 与 `pages/project/` 完整接入 VIP 云监理标识条、3 子标签房间检查器（施工与锚点 / 硬软装清单 / 隐蔽工程）、空间效果图画廊（Bearer 安全拉图与一键确认）以及每日工地巡检直播时间线。
+  - Studio 与语音面板：`components/studio/{RenderStudioPanel.tsx, SiteInspectionPanel.tsx, AuthImage.tsx, VoiceInputButton.tsx}`（`React.lazy` 按需拆包接入 `pages/ProjectWorkspace.tsx` 8 分区与 `pages/Customer.tsx` 业主门户；语音录入同步嵌入巡检表单、需求弹窗与 RAG 问答框）
+- **微信小程序（`miniprogram/`）**：`utils/api.ts`、`utils/project.ts`、`pages/intake/`（`wx.getRecorderManager()` 语音说需求）与 `pages/project/` 完整接入 VIP 云监理标识条、3 子标签房间检查器（施工与锚点 / 硬软装清单 / 隐蔽工程）、空间效果图画廊（Bearer 安全拉图与一键确认）以及每日工地巡检直播时间线。
+
+### 7.3 多模态能力实测记录（Whisper ASR + 4 空间样板效果图）
+
+- **Whisper ASR 真机实测**：直连局域网 RTX 4070 Ti Super `GPU Hub`（`POST http://192.168.1.253:18081/v1/audio/transcriptions`，`model=large-v3-turbo`）通过 `POST /api/v1/audio/transcriptions` 上传 8.73s 中文家装口述音频，返回 HTTP `200`，完整零误差转写为「`主卫淋浴区防水涂刷完毕 / 明早开始48小时闭水试验 / 厨房台面确认换成岩板`」（冷启动首次载入含推理耗时 `20.7s`）。
+- **同套「现代原木奶油风」4 空间样板效果图**（匹配 31-SKU 产品库双开门零嵌冰箱、三人沙发、实木摇椅、琴叶榕、洗烘一体塔）：
+  - [客餐厅效果图样板](assets/renders/living-room-render.jpg) · [厨房效果图样板](assets/renders/kitchen-render.jpg) · [主卧效果图样板](assets/renders/bedroom-render.jpg) · [生活阳台效果图样板](assets/renders/balcony-render.jpg)

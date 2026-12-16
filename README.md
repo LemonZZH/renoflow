@@ -10,8 +10,8 @@
 
 | 维度 | 已验证指标 | 证据与复现入口 |
 | --- | --- | --- |
-| **自动化测试** | **98 / 98** 核心后端 `pytest` 全绿（含 9 领域路由 / 68 条路由零冲突、产品库/效果图/AI 视觉巡检 RBAC、3D 空间沙盘、Prompt Injection 12 项红队、MCP 协议、主备熔断与 Token 预算）+ **2 / 2** LangGraph 可选对照测试（共 **100 / 100**） | [`scripts/verify-local.sh`](scripts/verify-local.sh) · [`server/tests/`](server/tests/) |
-| **3D 孪生、效果图与巡检** | 31 款标准家具/家电/定制柜/硬装 SKU 产品库联动 **Three.js 23×CC0 GLB 3D 沙盘** + **隐蔽工程 X-Ray 透视**（水电/防水/燃气/固定柜）+ **3D 拍板→效果图生成**（`AI_IMAGE_*`）+ **每日拍照打卡 & AI 视觉识图质检** + VIP 云监理增值服务分层 | [`docs/RENDER_AND_INSPECTION_ARCHITECTURE.md`](docs/RENDER_AND_INSPECTION_ARCHITECTURE.md) · [`admin/src/components/SpatialTwin3D.tsx`](admin/src/components/SpatialTwin3D.tsx) |
+| **自动化测试** | **103 / 103** 核心后端 `pytest` 全绿（含 9 领域路由 / 69 条路由零冲突、Whisper ASR、3D 图生图与风格锁定、外部 Cross-Encoder Rerank、语义护栏、产品库/效果图/巡检、Prompt Injection 12 项红队、MCP 与主备熔断）+ **2 / 2** LangGraph 可选对照测试（共 **105 / 105**） | [`scripts/verify-local.sh`](scripts/verify-local.sh) · [`server/tests/`](server/tests/) |
+| **多模态模型矩阵** | 文本推理（主备降级）+ 中文 `bge-m3` 向量 + 外部 `bge-reranker-v2-m3` 协议重排 + 多模态 VLM 现场质检 + **Whisper ASR 语音录入**（已实测直连 Windows 4070 Ti Super `large-v3-turbo`）+ **3D 构图锁定图生图（`/images/edits`）** + 可选语义护栏 | [`docs/RENDER_AND_INSPECTION_ARCHITECTURE.md`](docs/RENDER_AND_INSPECTION_ARCHITECTURE.md) · [`server/tests/test_model_capabilities.py`](server/tests/test_model_capabilities.py) |
 | **双端视觉区分** | PC 员工端（**Precision Slate** 精密工程蓝）与 PC 业主端 / 微信小程序（**Warm Residential** 亚麻米白 + 赤陶 + 森绿）彻底视觉隔离，含 4 阶段装修旅程条与空间进度图 | [`docs/UI_DESIGN_SYSTEM.md`](docs/UI_DESIGN_SYSTEM.md) · [`miniprogram/`](miniprogram/) |
 | **RAG 混合检索评测** | **36 题**（18 篇 SOP / 70 切片，`pgvector` + `bge-m3` 1024d）总体 Recall@1 **97.2%** / Recall@3 **100.0%** / MRR@5 **0.986**；口语痛点 **94.4%**（vs BM25 `77.8%`，+16.6pp），均耗 **53.34 ms** | [`docs/eval/rag-eval-20261216.md`](docs/eval/rag-eval-20261216.md) · [`scripts/eval_rag.py`](scripts/eval_rag.py) |
 | **RAG 端到端生成评测** | **24 题**（14 可答 + 10 负样本，`qwen3.8-27b`）Citation Precision **100.0%**（`35/35` 零幻觉引用）、Key Fact Coverage **100.0%**（`43/43`）、Refusal Accuracy **100.0%**（`10/10`）、误拒率 **0.0%** | [`docs/eval/rag-gen-eval-20261216.md`](docs/eval/rag-gen-eval-20261216.md) |
@@ -75,6 +75,14 @@ PC 员工端（**RenoFlow Pro Studio**）采用深岩蓝精密工程视觉语言
 一键切换「隐蔽工程 X-Ray 透视」视图，实时呈现给排水管路、强弱电套管、1800mm 防水涂刷区、明装天然气红线与固定定制柜预留占位，并与「效果图方案工作室」「每日工地 AI 视觉巡检」形成完整交付闭环：
 
 ![隐蔽工程 X-Ray 3D 透视视图](docs/assets/staff-3d-xray-concealed.png)
+
+3D 布局与 31-SKU 产品库硬软装拍板后，经 Render Studio 编译建筑摄影级提示词与跨房间风格锁（`reference_render_id`）生成可落地的写实空间效果图（下为同套「现代原木奶油风」客餐厅 / 双开门零嵌冰箱厨房 / 主卧 / 洗烘塔阳台 4 空间样板效果图）：
+
+| 客餐厅（三人沙发 + 单椅 + 琴叶榕） | 厨房（L 型橱柜 + 双开门零嵌冰箱） |
+| :---: | :---: |
+| ![客餐厅效果图样板](docs/assets/renders/living-room-render.jpg) | ![厨房效果图样板](docs/assets/renders/kitchen-render.jpg) |
+| **主卧（1.8m 原木床 + 通顶衣柜）** | **生活阳台（洗烘一体塔 + 实木摇椅）** |
+| ![主卧效果图样板](docs/assets/renders/bedroom-render.jpg) | ![生活阳台效果图样板](docs/assets/renders/balcony-render.jpg) |
 
 ### 2. 业主端温暖交付门户 & 3D 新家进度漫游（`/customer/projects/:id`）
 
