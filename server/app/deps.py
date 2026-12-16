@@ -232,7 +232,13 @@ def run_analysis(intake, user: CurrentUser, db: Session, provider):
         run.meta_json = failure_metrics(provider, exc, started, streamed=False)
         if tool_executor.trace:
             run.meta_json["tool_calls"] = list(tool_executor.trace)
-        run.error = "模型调用或格式校验失败，请检查模型/视觉配置、缩短资料或手动填写分析。未生成任何任务。"
+        err_cat = run.meta_json.get("error_category")
+        if err_cat in {"vision_disabled", "invalid_image"}:
+            run.error = str(exc) + " 未生成任何任务。"
+        elif err_cat == "vision_unsupported":
+            run.error = "当前配置的模型不支持图片输入，请切换支持多模态视觉的模型或关闭 AI_VISION 并补充文字。未生成任何任务。"
+        else:
+            run.error = "模型调用或格式校验失败，请检查模型/视觉配置、缩短资料或手动填写分析。未生成任何任务。"
         intake.status = "needs_review"
     db.add(run)
     db.flush()

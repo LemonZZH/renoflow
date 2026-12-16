@@ -19,7 +19,7 @@
 
 ---
 
-## 2. 真实故障复盘（6 起典型工程问题）
+## 2. 真实故障复盘（8 起典型工程问题）
 
 ### 故障 1：推理模型思考 Token 挤占输出配额，导致 JSON 静默截断
 - **现象**：接入本地 Qwen 27B 推理模型联调时，部分长需求返回空结果或半截 JSON，最终触发解析失败并降级为 `needs_review`。
@@ -75,14 +75,34 @@
   - 在 `event_stream()` 内部避免跨 `yield` 调用 `ContextVar.reset(token)`，改为在每次恢复执行处显式 `set_trace_id(stream_trace_id)` 并在 `finally` 置空，同时在 `done` 帧与 `AnalysisRun.meta_json` / `AuditEvent` 显式持久化 `stream_trace_id`。
   - 补充 `test_trace_id_propagation_stage_timings_and_sse` 回归测试覆盖同步 + SSE 两条链路。
 
+### 故障 7：RAG 生成层缺少确定性引用核验与双层拒答守卫（已通过引用核验 + 原始分门控 + 24 题实测闭环）
+- **现象**：早期 RAG 链路仅在回答中简单判断 `any(hit["citation"] in answer)`，无法识别模型编造不存在的页码或文档标题（甚至跨租户/内部文档名），且检索 `_rerank_candidates()` 在候选池内做 min-max 归一化后，跨领域无关问题（如医疗用药、Python 编程）的 Top-1 `rerank_score` 仍高达 `~0.9`，直接送入 LLM 易诱发脱离知识库的幻觉回答或被诱导编造违约金/报价。
+- **根因**：
+  1. 缺少对模型输出中全部 `[文档标题 p.页码]` 标记的逐条解析与本轮权限内召回切片交叉比对；
+  2. 不能用候选池内相对归一化分数（`rerank_score`）做拒答门控，必须基于未归一化的原始 `vector_score` / `bm25_score`（实测 `text-embedding-bge-m3` 上 36 道正样本最低 `vector_score = 0.601`，无关领域负样本为 `0.31–0.45`）；
+  3. 域内无答案题（如索要具体 110㎡ 精确总报价、未收录地方政策或提示词注入编造违约金）天然命中家装关键词（`vector_score = 0.50–0.75`），仅靠检索门控无法拦截，需要 Prompt 约束 + 后置确定性拒答识别协同兜底。
+- **修复与防回归**：
+  - 在 `server/app/services/rag.py` 新增 `verify_citations()`（逐条核验文档名与页码是否命中本轮权限过滤后的召回切片，区分 `verified_citations` 与 `ungrounded_citations`，检出幻觉引用时输出结构化告警日志 `rag_ungrounded_citation` 与步骤警告，并持久化至 `KnowledgeMessage.meta_json`、`AuditEvent` 与 `/observability/traces/{trace_id}`）。
+  - 实现双层拒答守卫：Layer 1 `assess_retrieval_grounding()` 基于原始 `vector_score`（默认 `>=0.48`）/ `bm25_score` 在调 LLM 前拦截无关查询；Layer 2 通过严格防注入 System Prompt + `detect_refusal()` 拦截域内无答案与诱导编造请求，标记 `refused=True` 且不再强制拼接无关出处。
+  - 新增 7 个专项单测（`server/tests/test_rag_generation_guard.py`）并完成 24 题真实端到端实测（`text-embedding-bge-m3` + `qwen/qwen3.8-27b`）：Citation Precision **`100.0%` (`35/35`)**、Key Fact Coverage **`100.0%` (`43/43`)**、Refusal Accuracy **`100.0%` (`10/10`，Layer 1 5 题均耗 `56 ms`/0 Token + Layer 2 5 题)**、误拒率 **`0.0%`**（见 [`docs/eval/rag-gen-eval-20261216.md`](eval/rag-gen-eval-20261216.md)）。
+
+### 故障 8：`AI_VISION` 原始大图直传风险与本地 2048 窗口 VLM `repair()` 溢出 / Speculative Decoding 异常
+- **现象**：在开启 `AI_VISION=true` 接入 Windows LM Studio 的 `qwen/qwen3.8-27b`（`type=vlm`，`loaded_context_length=2048`）做 6 张家装图文实测时：
+  1. 旧版 `_collect_images()` 直接将磁盘原图无限制 Base64 拼接，既存在超大/多图 413 风险，关闭 `AI_VISION` 时也会静默忽略图片附件；
+  2. 初始实测（`max_edge=960` / `max_tokens=5000`）相继暴露三类真实故障：`finish_reason=length`（`tok=2048`）、模型按提示词输出 `lead_profile: {"budget": null}` 触发 `repair()` 时因传入未压缩全量 Schema 溢出 2048 报 `HTTP 400 Context size has been exceeded`，以及 `max_tokens > 剩余窗口` 触发 LM Studio `llama.cpp` 引擎报错 `speculative batch index 4 is not inside the current sub-batch [0, 4)`。
+- **修复与防回归**：
+  - 在 `server/app/services/parsers.py` 新增 `prepare_image_for_vision()`（EXIF 校正、RGBA 白底转 RGB、按 `AI_VISION_MAX_EDGE`/`AI_VISION_MAX_BYTES` 缩放压缩），在 `server/app/services/agent.py` 限制单次图片数量（`AI_VISION_MAX_IMAGES=4`）、容错跳过损坏图片、关闭 `AI_VISION` 时对纯图请求明确报错 `vision_disabled`、对图文请求写入诚实降级提示并记录 `CallMetrics.vision` 遥测。
+  - 在 `server/app/schemas.py` 为 `AnalysisResult.lead_profile` 增加前置清洗校验器自动忽略 `null`/空值；在 `server/app/services/agent.py` 新增 `_prompt_schema_json()` 同步压缩 `analyze` 与 `repair` 阶段 Schema 并截断 Pydantic 文档 URL（实测 Prompt Token 由 `1160 → 864`，减少 **25.5%**）；在 `server/app/tracing.py` 细化 `vision_disabled` / `invalid_image` / `payload_too_large` / `vision_unsupported` 错误分类。
+  - 新增 5 个多模态专项单测（`server/tests/test_vision_pipeline.py`）并完成 6 张家装图文真实 VLM 实测：稳态全量（`640px`, `max_tokens=900`）**`6/6 (100.0%)`** 通过严格 Schema 校验（含 1 次紧凑 `repair` 成功）、**`11/11`** 线索画像全命中；高清对照（`768px`, `max_tokens=850`）前 5 图连续 **`5/5`（`21/21` 要点 `100.0%` 命中、0 修复）**（第 6 图因远端 LM Studio 卸载返回 `HTTP 400 terminated`，如实记录于 [`docs/eval/vision-eval-20261216.md`](eval/vision-eval-20261216.md)）。
+
 ---
 
 ## 3. 已验证工程指标与边界（可用于简历 / 面试复述）
 
 | 能力维度 | 已验证事实与数据 | 对应证据文件 | 明确未完成边界 |
 | --- | --- | --- | --- |
-| **工程基线 & 质量门禁** | 后端 `pytest` **51/51** 通过（含 7 个领域路由模块注册完整性与零冲突校验）；Admin Biome + TypeScript 0 报错并通过生产构建；微信小程序 7 页 TS/构建/纯逻辑单测通过 | `scripts/verify-local.sh`、`server/tests/test_workflow.py`、`server/tests/test_router_registry.py` | 微信小程序未完成真机登录/隐私弹窗/审核验收；CI 尚未在远端确认执行 |
-| **模型工程化 & 评测** | OpenAI 兼容协议 + 指数退避重试 + SSE 流式输出 + Token/成本记录 + `finish_reason=length` 截断拦截 + Pydantic 校验/自动修复 1 次 + 置信度上限校准；18/18 Agent 评测基线通过 | `docs/eval/agent-eval-20261201.md`、`server/app/services/agent.py` | 未做 `AI_VISION=true` 真实视觉模型实测；未做高并发压测 |
-| **Function Calling & 审批流** | 4 个业务工具（3 只读 + 1 带 `idempotency_key` 写提案），写动作经人工 `/approve` 后物化；Prompt Schema 压缩减少 **21.5%** Token（2042→1604）；实测 2 轮 5 次工具调用落库；覆盖 4 类失败单测 | `server/app/services/tools.py`、`server/tests/test_workflow.py` | 未接入 LangGraph 编排或外部 MCP Server |
-| **RAG + PostgreSQL/pgvector** | SQLite / PostgreSQL 16 + `pgvector`（HNSW + GIN 索引 + Alembic `768→1024` 维迁移）双引擎切换；18 篇 / 70 切片 / 36 题（18 术语 + 18 口语）实测 `text-embedding-bge-m3`（1024 维）：`bm25_only` Recall@1 `88.9%`（口语 `77.8%`）→ `hybrid_rrf_rerank` Recall@1 **`97.2%`** / Recall@3 **`100.0%`** / MRR@5 **`0.986`**（口语 **`94.4%`**，+16.6pp；同语料 `nomic` 纯向量仅 `36.1%`）；含 `EXPLAIN (ANALYZE, BUFFERS)` HNSW 验证、严格租户/角色隔离与 `/me/data` 级联清理 | `docs/eval/rag-eval-20261216.md`、`docs/eval/rag-eval-20261210.md`、`server/app/services/rag.py`、`admin/src/pages/Knowledge.tsx` | 尚未对接外部独立 Cross-Encoder Rerank API（当前支持外部接口配置 + 已校准的内置多特征 Rerank） |
-| **公开演示隔离 & 可观测性** | `DEMO_MODE=true` 独立 `demo-*` 沙箱、IP 频控与每日 AI 额度；全链路 `X-Trace-Id`、分阶段耗时 `stage_timings_ms`、错误分类统计与 `/audit` 链路追踪 Drawer | `server/app/tracing.py`、`admin/src/pages/Audit.tsx`、`deploy/README.md` | 尚未部署到公网域名 HTTPS + 云端商业密钥做线上真实流量验收 |
+| **工程基线 & 质量门禁** | 后端 `pytest` **63/63** 通过（含 7 个领域路由模块注册完整性与零冲突校验、RAG 引用核验/拒答 7 项单测、AI_VISION 多模态预处理/降级 5 项单测）；Admin TypeScript 0 报错并通过生产构建；微信小程序 7 页 TS/构建/纯逻辑单测通过 | `scripts/verify-local.sh`、`server/tests/test_workflow.py`、`server/tests/test_router_registry.py`、`server/tests/test_rag_generation_guard.py`、`server/tests/test_vision_pipeline.py` | 微信小程序未完成真机登录/隐私弹窗/审核验收 |
+| **模型工程化 & 多模态闭环** | OpenAI 兼容协议 + 指数退避重试 + SSE 流式输出 + Token/成本记录 + `finish_reason=length` 截断拦截 + 紧凑 Schema 校验/自动修复 + 置信度上限校准；18/18 Agent 文本评测通过；`AI_VISION=true` 真实 VLM（`qwen/qwen3.8-27b`）6 张家装图文实测 `6/6`（`640px`）Schema 全通过 / `768px` 前 5 图 `21/21` 关键视觉要点全命中 | `docs/eval/agent-eval-20261201.md`、`docs/eval/vision-eval-20261216.md`、`server/app/services/agent.py`、`server/app/services/parsers.py` | 本地 LM Studio 2048 上下文下连续多图 VLM 稳定性受显存与 speculative decoding 限制（生产建议 ≥4096 上下文）；未做高并发压测 |
+| **Function Calling & 审批流** | 4 个业务工具（3 只读 + 1 带 `idempotency_key` 写提案），写动作经人工 `/approve` 后物化；Prompt Schema 压缩减少 **21.5%–25.5%** Token；实测 2 轮 5 次工具调用落库；覆盖 4 类失败单测 | `server/app/services/tools.py`、`server/tests/test_workflow.py` | 未接入 LangGraph 编排或外部 MCP Server |
+| **RAG 检索 + 生成忠实度闭环** | SQLite / PostgreSQL 16 + `pgvector`（HNSW + GIN + `768→1024` 迁移）；检索层 36 题实测 `text-embedding-bge-m3`：`hybrid_rrf_rerank` Recall@1 **`97.2%`** / Recall@3 **`100.0%`** / MRR@5 **`0.986`**（口语 **`94.4%`**，+16.6pp）；生成层确定性引用核验 + 双层拒答守卫 24 题实测（`bge-m3` + `qwen/qwen3.8-27b`）：Citation Precision **`100.0%` (`35/35`)**、Key Fact Coverage **`100.0%` (`43/43`)**、Refusal Accuracy **`100.0%` (`10/10`)**、误拒率 **`0.0%`** | `docs/eval/rag-eval-20261216.md`、`docs/eval/rag-gen-eval-20261216.md`、`server/app/services/rag.py`、`scripts/eval_rag_generation.py` | 尚未对接外部独立 Cross-Encoder Rerank API（当前支持外部接口配置 + 已校准的内置多特征 Rerank） |
+| **公开演示隔离 & 可观测性** | `DEMO_MODE=true` 独立 `demo-*` 沙箱、IP 频控与每日 AI 额度；全链路 `X-Trace-Id`、分阶段耗时 `stage_timings_ms`、细粒度错误分类（含多模态错误类）、RAG 引用核验/拒答 Trace 落库与 `/audit` 链路追踪 Drawer | `server/app/tracing.py`、`server/app/routers/observability.py`、`admin/src/pages/Audit.tsx`、`deploy/README.md` | 尚未部署到公网域名 HTTPS + 云端商业密钥做线上真实流量验收 |

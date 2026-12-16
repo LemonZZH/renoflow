@@ -35,3 +35,26 @@ python3 scripts/eval_agent.py --base-url http://localhost:8011
 ### 历史基线（2026-12-10，保留归档）
 
 - 3 篇语料（12 切片）、16 条偏关键词查询、`text-embedding-nomic-embed-text-v1.5`（768 维）基线结果保留于 [rag-eval-20261210.md](rag-eval-20261210.md) 作为升级对照。
+
+---
+
+## RAG 端到端生成质量评测（2026-12-16）
+
+- 用例定义：`examples/eval/rag_generation_cases.jsonl`（**24 条**：14 条可回答题覆盖精确规范/口语痛点/多文档对比/易混淆数值 + 10 条负样本覆盖无关领域/未收录地方政策/索要精确总报价与人工单价/诱导越狱编造条款）。
+- 评测脚本：`scripts/eval_rag_generation.py`（支持确定性引用核验、关键事实覆盖率、双层拒答准确率、耗时/Token 统计与可选 `--llm-judge`）。
+- 真实模型实测（Windows 4070 Ti Super LM Studio，`text-embedding-bge-m3` 1024d + `qwen/qwen3.8-27b`，`reasoning_effort=none`）：
+  - **Citation Precision（引用核验通过率）**：**100.0%**（`35/35` 命中召回源，`0` 条未落地/幻觉引用）；
+  - **Key Fact Coverage（关键事实命中率）**：**100.0%**（`43/43` 要点、`14/14` 全要点命中，`15/15` 预期来源文档覆盖）；
+  - **Refusal Accuracy（负样本拒答准确率）**：**100.0%**（`10/10` 正确拒答：Layer 1 检索相关性门控拦截 `5` 题、均值 `56 ms` / `0` Token；Layer 2 提示词+后置守卫受控拒答 `5` 题；可回答题误拒率 **`0.0%`**）。
+- 完整报告见 [rag-gen-eval-20261216.md](rag-gen-eval-20261216.md)。
+
+---
+
+## AI_VISION 家装多模态实测（2026-12-16）
+
+- 测试素材：`examples/vision/`（**6 张**真实家装场景合成图文，单张 `88–104 KB`，配套 ground-truth `examples/vision/vision_cases.jsonl`）；脚本：`scripts/eval_vision.py`。
+- 真实 VLM 探测与实测（`qwen/qwen3.8-27b` `type=vlm`，`AI_VISION=true`，本地 2048 窗口）：
+  - 协议探测：`image_url` Base64 Data URL 实测 HTTP 200（`1.5s` 准确读出报价单标题）；
+  - 稳态全量（`max_edge=640`, `max_tokens=900`）：**`6/6 (100.0%)`** 通过 `AnalysisResult` Pydantic 严格校验（触发 1 次紧凑 `repair` 成功）、**`11/11 (100.0%)`** 线索画像字段命中、关键视觉要点召回 **`76.9%` (`20/26`)**；
+  - 高清细节消融（`max_edge=768`, `max_tokens=850`）：前 5 张连续 **`5/5`** 通过、关键视觉要点 **`21/21 (100.0%)`** 全命中且 `0` 次修复（第 6 张因远端 LM Studio 卸载模型返回 `HTTP 400 terminated`，报告如实计为 `5/6`）。
+- 完整报告与消融复盘见 [vision-eval-20261216.md](vision-eval-20261216.md)。
