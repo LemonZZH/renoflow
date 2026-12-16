@@ -25,10 +25,12 @@ import {
   Layout,
   Progress,
   Segmented,
+  Skeleton,
   Space,
+  Spin,
   Tag,
 } from 'antd';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import {
   Blank,
   LoadError,
@@ -39,7 +41,6 @@ import {
 } from '@/components/common';
 import { ReportEditor } from '@/components/Editors';
 import IntakeModal from '@/components/IntakeModal';
-import SpatialTwin3D from '@/components/SpatialTwin3D';
 import {
   type Analysis,
   analyzeIntakeStream,
@@ -52,6 +53,26 @@ import {
   patch,
   post,
 } from '@/services/api';
+
+const SpatialTwin3D = lazy(() => import('@/components/SpatialTwin3D'));
+
+function CustomerSpatialFallback() {
+  return (
+    <div
+      className="spatial-twin-shell is-customer"
+      style={{ padding: 24, minHeight: 500 }}
+      aria-busy="true"
+    >
+      <Space style={{ marginBottom: 18 }}>
+        <Spin size="small" />
+        <span style={{ fontWeight: 600, color: '#2C241E' }}>
+          正在加载您的 3D 新家实景沙盘…
+        </span>
+      </Space>
+      <Skeleton active paragraph={{ rows: 8 }} />
+    </div>
+  );
+}
 import { changeMode, logout } from '@/services/session';
 import Forbidden from './Forbidden';
 
@@ -582,14 +603,16 @@ function CustomerProject({ id }: { id: string }) {
 
       {/* Interactive 3D Renovation Spatial Twin (Warm Sunlit Homeowner Theme) */}
       <section className="rf-customer-spatial-section">
-        <SpatialTwin3D
-          projectId={id}
-          projectName={d.project.name}
-          theme="customer"
-          editable={false}
-          token={token}
-          detail={d}
-        />
+        <Suspense fallback={<CustomerSpatialFallback />}>
+          <SpatialTwin3D
+            projectId={id}
+            projectName={d.project.name}
+            theme="customer"
+            editable={false}
+            token={token}
+            detail={d}
+          />
+        </Suspense>
       </section>
 
       <div className="customer-detail-grid">

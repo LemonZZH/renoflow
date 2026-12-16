@@ -1,36 +1,16 @@
 import {
-  BookOutlined,
-  CheckCircleFilled,
   ClearOutlined,
-  CloseCircleFilled,
-  DatabaseOutlined,
   DeleteOutlined,
   DownOutlined,
-  FileTextOutlined,
   HistoryOutlined,
-  InboxOutlined,
-  LoadingOutlined,
-  MessageOutlined,
-  PlusOutlined,
   ReloadOutlined,
   RobotOutlined,
-  SafetyCertificateOutlined,
-  SearchOutlined,
   SendOutlined,
   SettingOutlined,
-  ToolOutlined,
-  UploadOutlined,
   UpOutlined,
   UserOutlined,
 } from '@ant-design/icons';
-import {
-  ModalForm,
-  PageContainer,
-  ProCard,
-  ProFormSelect,
-  ProFormText,
-  ProFormTextArea,
-} from '@ant-design/pro-components';
+import { PageContainer } from '@ant-design/pro-components';
 import { useModel } from '@umijs/max';
 import {
   Alert,
@@ -45,18 +25,21 @@ import {
   Switch,
   Tag,
   Tooltip,
-  Upload,
-  type UploadFile,
 } from 'antd';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Blank, LoadError, Loading, useJob } from '@/components/common';
+import DocManagerDrawer, {
+  DocManagerActions,
+} from '@/components/knowledge/DocManagerDrawer';
+import { renderFormattedAnswer } from '@/components/knowledge/markdownRender';
+import TraceStepsPanel, {
+  EvidenceHitsDrawer,
+  upsertStep,
+} from '@/components/knowledge/TraceStepsPanel';
 import UserProfileDrawer from '@/components/UserProfileDrawer';
 import {
-  createKnowledgeDoc,
   date,
-  deleteKnowledgeDoc,
   deleteKnowledgeSession,
-  type DirectoryUser,
   getKnowledgeSession,
   type KnowledgeChatTurn,
   type KnowledgeDoc,
@@ -68,8 +51,6 @@ import {
   listKnowledgeSessions,
   type PersistedKnowledgeMessage,
   queryKnowledgeStream,
-  seedKnowledge,
-  uploadKnowledgeDoc,
 } from '@/services/api';
 
 type StarterPrompt = {
@@ -108,23 +89,10 @@ const STARTER_PROMPTS: StarterPrompt[] = [
   },
 ];
 
-const VISIBILITY_OPTIONS = [
-  { label: '组织共享（企业与客户均可见）', value: 'org_shared' },
-  { label: '项目范围（仅关联项目可见）', value: 'project_scoped' },
-  { label: '仅企业内部（客户不可检索）', value: 'staff_internal' },
-];
-
 const MODE_LABELS: Record<'hybrid' | 'bm25' | 'vector', string> = {
   hybrid: '混合 RRF',
   bm25: 'BM25 词法',
   vector: '向量语义',
-};
-
-const TOOL_LABELS: Record<string, string> = {
-  search_knowledge_base: '检索知识库切片',
-  lookup_renovation_standard: '查询标准工序与工期',
-  list_workspace_knowledge_docs: '列出已授权文档清单',
-  lookup_workspace_directory: '查询角色与成员名录',
 };
 
 function formatClock(d: Date): string {
@@ -135,368 +103,11 @@ function formatClock(d: Date): string {
   });
 }
 
-function summarizeArgs(args?: Record<string, unknown>): string {
-  if (!args || !Object.keys(args).length) return '无参数';
-  return Object.entries(args)
-    .map(([k, v]) => `${k}=${typeof v === 'string' ? `"${v}"` : JSON.stringify(v)}`)
-    .join(' · ');
-}
-
-function upsertStep(
-  list: KnowledgeExecutionStep[],
-  next: KnowledgeExecutionStep,
-): KnowledgeExecutionStep[] {
-  const idx = list.findIndex((item) => item.id === next.id);
-  if (idx === -1) return [...list, next];
-  const copy = [...list];
-  copy[idx] = next;
-  return copy;
-}
-
-function escapeRegExp(str: string): string {
-  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-function renderUserMentionsOnly(
-  text: string,
-  userLookup: Map<string, DirectoryUser>,
-  nameRegex: RegExp | null,
-  onSelectUser: (userId: string) => void,
-  keyPrefix: string,
-): ReactNode[] {
-  if (!nameRegex) return [text];
-  const parts = text.split(nameRegex);
-  return parts.map((part, idx) => {
-    if (!part) return null;
-    const matched = userLookup.get(part);
-    if (matched) {
-      return (
-        <button
-          key={`${keyPrefix}-u-${idx}`}
-          type="button"
-          className="rag-inline-user"
-          onClick={() => onSelectUser(matched.id)}
-        >
-          <UserOutlined aria-hidden="true" />
-          <span>{part}</span>
-        </button>
-      );
-    }
-    return <span key={`${keyPrefix}-t-${idx}`}>{part}</span>;
-  });
-}
-
-function renderInlineRichText(
-  text: string,
-  mentionedUsers: DirectoryUser[],
-  onSelectUser: (userId: string) => void,
-): ReactNode[] {
-  const userLookup = new Map<string, DirectoryUser>();
-  const names: string[] = [];
-  for (const u of mentionedUsers) {
-    if (u.name && u.name.length >= 2) {
-      userLookup.set(u.name, u);
-      names.push(u.name);
-    }
-    if (u.real_name && u.real_name.length >= 2) {
-      userLookup.set(u.real_name, u);
-      names.push(u.real_name);
-    }
-  }
-  const uniqueNames = Array.from(new Set(names)).sort(
-    (a, b) => b.length - a.length,
-  );
-  const nameRegex = uniqueNames.length
-    ? new RegExp(`(${uniqueNames.map(escapeRegExp).join('|')})`, 'g')
-    : null;
-  const tokenRegex = /(\*\*[^*]+\*\*|\*[^*\n]+\*|`[^`]+`|\[[^\]]+\sp\.\d+\])/g;
-  const parts = text.split(tokenRegex);
-  return parts.map((part, idx) => {
-    if (!part) return null;
-    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
-      return (
-        <strong key={`b-${idx}`}>
-          {renderUserMentionsOnly(
-            part.slice(2, -2),
-            userLookup,
-            nameRegex,
-            onSelectUser,
-            `b${idx}`,
-          )}
-        </strong>
-      );
-    }
-    if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
-      return (
-        <em key={`em-${idx}`} className="rag-inline-em">
-          {renderUserMentionsOnly(
-            part.slice(1, -1),
-            userLookup,
-            nameRegex,
-            onSelectUser,
-            `em${idx}`,
-          )}
-        </em>
-      );
-    }
-    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
-      return (
-        <code key={`code-${idx}`} className="rag-inline-code">
-          {part.slice(1, -1)}
-        </code>
-      );
-    }
-    if (/^\[[^\]]+\sp\.\d+\]$/.test(part)) {
-      return (
-        <span key={`c-${idx}`} className="rag-inline-cite">
-          {part}
-        </span>
-      );
-    }
-    return (
-      <span key={`s-${idx}`}>
-        {renderUserMentionsOnly(
-          part,
-          userLookup,
-          nameRegex,
-          onSelectUser,
-          `s${idx}`,
-        )}
-      </span>
-    );
-  });
-}
-
-function isTableSeparator(line: string): boolean {
-  const t = line.trim();
-  if (!t.includes('-')) return false;
-  return /^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?$/.test(t);
-}
-
-function isTableRow(line: string): boolean {
-  const t = line.trim();
-  if (!t || !t.includes('|')) return false;
-  const cells = splitTableCells(t);
-  return cells.length >= 2;
-}
-
-function splitTableCells(line: string): string[] {
-  let trimmed = line.trim();
-  if (trimmed.startsWith('|')) trimmed = trimmed.slice(1);
-  if (trimmed.endsWith('|') && !trimmed.endsWith('\\|')) {
-    trimmed = trimmed.slice(0, -1);
-  }
-  return trimmed
-    .split(/(?<!\\)\|/)
-    .map((cell) => cell.replace(/\\\|/g, '|').trim());
-}
-
-function parseTableAlignments(sepLine: string): ('left' | 'center' | 'right')[] {
-  return splitTableCells(sepLine).map((cell) => {
-    const c = cell.trim();
-    if (c.startsWith(':') && c.endsWith(':')) return 'center';
-    if (c.endsWith(':')) return 'right';
-    return 'left';
-  });
-}
-
-function renderFormattedAnswer(
-  text: string,
-  mentionedUsers: DirectoryUser[],
-  onSelectUser: (userId: string) => void,
-): ReactNode {
-  const lines = text.replace(/\r\n/g, '\n').split('\n');
-  const blocks: ReactNode[] = [];
-  let i = 0;
-
-  while (i < lines.length) {
-    const rawLine = lines[i];
-    const trimmed = rawLine.trim();
-
-    if (!trimmed) {
-      if (blocks.length > 0) {
-        blocks.push(<div key={`sp-${i}`} className="rag-msg-gap" />);
-      }
-      i += 1;
-      continue;
-    }
-
-    // GFM Markdown Table: header row + separator row (allow an optional blank line between them)
-    if (isTableRow(trimmed)) {
-      let sepIdx = i + 1;
-      if (sepIdx < lines.length && !lines[sepIdx].trim()) {
-        sepIdx += 1;
-      }
-      if (sepIdx < lines.length && isTableSeparator(lines[sepIdx])) {
-        const headers = splitTableCells(trimmed);
-        const aligns = parseTableAlignments(lines[sepIdx]);
-        const bodyRows: string[][] = [];
-        let j = sepIdx + 1;
-        while (j < lines.length) {
-          const nextTrim = lines[j].trim();
-          if (!nextTrim) {
-            if (j + 1 < lines.length && isTableRow(lines[j + 1])) {
-              j += 1;
-              continue;
-            }
-            break;
-          }
-          if (!isTableRow(nextTrim) || isTableSeparator(nextTrim)) break;
-          bodyRows.push(splitTableCells(nextTrim));
-          j += 1;
-        }
-        blocks.push(
-          <div key={`tbl-${i}`} className="rag-md-table-wrap">
-            <table className="rag-md-table">
-              <thead>
-                <tr>
-                  {headers.map((h, colIdx) => (
-                    <th
-                      key={`th-${colIdx}`}
-                      style={{ textAlign: aligns[colIdx] || 'left' }}
-                    >
-                      {renderInlineRichText(h, mentionedUsers, onSelectUser)}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              {bodyRows.length > 0 && (
-                <tbody>
-                  {bodyRows.map((row, rowIdx) => (
-                    <tr key={`tr-${rowIdx}`}>
-                      {headers.map((_, colIdx) => (
-                        <td
-                          key={`td-${rowIdx}-${colIdx}`}
-                          style={{ textAlign: aligns[colIdx] || 'left' }}
-                        >
-                          {renderInlineRichText(
-                            row[colIdx] || '',
-                            mentionedUsers,
-                            onSelectUser,
-                          )}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              )}
-            </table>
-          </div>,
-        );
-        i = j;
-        continue;
-      }
-    }
-
-    // Markdown heading
-    const headingMatch = /^(#{1,4})\s+(.+)$/.exec(trimmed);
-    if (headingMatch) {
-      blocks.push(
-        <div
-          key={`h-${i}`}
-          className={`rag-md-heading level-${headingMatch[1].length}`}
-        >
-          {renderInlineRichText(headingMatch[2], mentionedUsers, onSelectUser)}
-        </div>,
-      );
-      i += 1;
-      continue;
-    }
-
-    // Horizontal rule
-    if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
-      blocks.push(<hr key={`hr-${i}`} className="rag-md-hr" />);
-      i += 1;
-      continue;
-    }
-
-    // Blockquote
-    if (trimmed.startsWith('> ')) {
-      blocks.push(
-        <blockquote key={`bq-${i}`} className="rag-md-quote">
-          {renderInlineRichText(trimmed.slice(2), mentionedUsers, onSelectUser)}
-        </blockquote>,
-      );
-      i += 1;
-      continue;
-    }
-
-    // Unordered list item
-    if (
-      trimmed.startsWith('- ') ||
-      trimmed.startsWith('* ') ||
-      trimmed.startsWith('• ')
-    ) {
-      blocks.push(
-        <div key={`li-${i}`} className="rag-msg-bullet">
-          <span className="rag-msg-dot" aria-hidden="true" />
-          <div>
-            {renderInlineRichText(
-              trimmed.slice(2),
-              mentionedUsers,
-              onSelectUser,
-            )}
-          </div>
-        </div>,
-      );
-      i += 1;
-      continue;
-    }
-
-    // Ordered list item
-    const orderedMatch = /^(\d+)\.\s+(.+)$/.exec(trimmed);
-    if (orderedMatch) {
-      blocks.push(
-        <div key={`ol-${i}`} className="rag-msg-ordered">
-          <span className="rag-msg-ord-num">{orderedMatch[1]}.</span>
-          <div>
-            {renderInlineRichText(
-              orderedMatch[2],
-              mentionedUsers,
-              onSelectUser,
-            )}
-          </div>
-        </div>,
-      );
-      i += 1;
-      continue;
-    }
-
-    blocks.push(
-      <p key={`p-${i}`} className="rag-msg-para">
-        {renderInlineRichText(rawLine, mentionedUsers, onSelectUser)}
-      </p>,
-    );
-    i += 1;
-  }
-
-  return blocks;
-}
-
-function renderStepIcon(step: KnowledgeExecutionStep): ReactNode {
-  if (step.status === 'running') {
-    return <LoadingOutlined className="rag-step-ico is-running" spin />;
-  }
-  if (step.status === 'error') {
-    return <CloseCircleFilled className="rag-step-ico is-error" />;
-  }
-  if (step.kind === 'tool_call') {
-    return <ToolOutlined className="rag-step-ico is-tool" />;
-  }
-  if (step.kind === 'retrieval') {
-    return <SearchOutlined className="rag-step-ico is-done" />;
-  }
-  if (step.kind === 'prepare') {
-    return <SafetyCertificateOutlined className="rag-step-ico is-done" />;
-  }
-  return <CheckCircleFilled className="rag-step-ico is-done" />;
-}
-
 export default function Knowledge() {
   const { initialState } = useModel('@@initialState');
   const workspace = useModel('workspace');
   const token = initialState?.token || '';
-  const { message, modal } = App.useApp();
+  const { message } = App.useApp();
   const { run, busy } = useJob();
 
   const [docs, setDocs] = useState<KnowledgeDoc[]>([]);
@@ -505,7 +116,6 @@ export default function Knowledge() {
   const [version, setVersion] = useState(0);
   const [inspectUserId, setInspectUserId] = useState<string | null>(null);
 
-  const [visFilter, setVisFilter] = useState<string>('all');
   const [draft, setDraft] = useState<string>('');
   const [mode, setMode] = useState<'hybrid' | 'bm25' | 'vector'>('hybrid');
   const [useRerank, setUseRerank] = useState<boolean>(true);
@@ -532,7 +142,6 @@ export default function Knowledge() {
   const [expandedEvidence, setExpandedEvidence] = useState<
     Record<string, boolean>
   >({});
-  const [uploadFiles, setUploadFiles] = useState<UploadFile[]>([]);
 
   const isAdmin = initialState?.currentUser?.role === 'company_admin';
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
@@ -778,10 +387,6 @@ export default function Knowledge() {
     (sum, item) => sum + (item.response?.tool_calls?.length || 0),
     0,
   );
-
-  const filteredDocs = docs.filter(
-    (d) => visFilter === 'all' || d.visibility === visFilter,
-  );
   const totalChunks = docs.reduce((acc, d) => acc + d.chunk_count, 0);
   const projectOptions = workspace.projects.map((p) => ({
     label: p.name,
@@ -792,139 +397,14 @@ export default function Knowledge() {
     <PageContainer
       title="知识库与 RAG 对话"
       extra={[
-        <Button
-          key="seed"
-          icon={<DatabaseOutlined aria-hidden="true" />}
-          loading={busy}
-          onClick={() =>
-            run(async () => {
-              const seeded = await seedKnowledge(token);
-              reload();
-              message.success(`内置家装知识库已就绪（共 ${seeded.length} 篇）`);
-            })
-          }
-        >
-          导入内置家装知识库
-        </Button>,
-        <ModalForm
-          key="upload"
-          title="上传文件到知识库"
-          width={560}
-          trigger={
-            <Button icon={<UploadOutlined aria-hidden="true" />}>
-              上传文件入库
-            </Button>
-          }
-          onOpenChange={(open) => {
-            if (!open) setUploadFiles([]);
-          }}
-          onFinish={async (values) => {
-            const file = uploadFiles[0]?.originFileObj;
-            if (!file) {
-              message.warning('请先选择要上传的 TXT、MD、PDF 或 DOCX 文件');
-              return false;
-            }
-            return run(async () => {
-              const form = new FormData();
-              form.set('file', file);
-              if (values.title) form.set('title', values.title);
-              form.set('visibility', values.visibility || 'org_shared');
-              if (values.project_id) form.set('project_id', values.project_id);
-              await uploadKnowledgeDoc(token, form);
-              setUploadFiles([]);
-              reload();
-            }, '文档已切片并写入知识库索引。');
-          }}
-        >
-          <Upload.Dragger
-            maxCount={1}
-            accept=".txt,.md,.pdf,.docx"
-            fileList={uploadFiles}
-            beforeUpload={() => false}
-            onChange={({ fileList }) => setUploadFiles(fileList.slice(-1))}
-            style={{ marginBottom: 16 }}
-          >
-            <p className="ant-upload-drag-icon">
-              <InboxOutlined aria-hidden="true" />
-            </p>
-            <p className="ant-upload-text">点击或拖拽上传知识库文件</p>
-            <p className="ant-upload-hint">
-              支持 TXT、MD、PDF（自动保留页码）、DOCX（自动拆分正文与表格）
-            </p>
-          </Upload.Dragger>
-          <ProFormText
-            name="title"
-            label="文档标题（选填）"
-            placeholder="留空默认使用文件名"
-            fieldProps={{ maxLength: 240 }}
-          />
-          <ProFormSelect
-            name="visibility"
-            label="可见与权限范围"
-            initialValue="org_shared"
-            options={VISIBILITY_OPTIONS}
-            fieldProps={{ virtual: false }}
-            rules={[{ required: true }]}
-          />
-          <ProFormSelect
-            name="project_id"
-            label="关联项目（仅项目范围文档选填）"
-            options={projectOptions}
-            placeholder="留空表示不限定具体项目"
-            fieldProps={{ virtual: false, allowClear: true }}
-          />
-        </ModalForm>,
-        <ModalForm
-          key="paste"
-          title="粘贴 Markdown / 文本入库"
-          width={620}
-          trigger={
-            <Button type="primary" icon={<PlusOutlined aria-hidden="true" />}>
-              新建文档
-            </Button>
-          }
-          onFinish={async (values) =>
-            run(async () => {
-              await createKnowledgeDoc(token, {
-                title: values.title,
-                content: values.content,
-                visibility: values.visibility || 'org_shared',
-                project_id: values.project_id || null,
-              });
-              reload();
-            }, '知识库文档已切片入库。')
-          }
-        >
-          <ProFormText
-            name="title"
-            label="文档标题"
-            placeholder="例如：深圳旧房水电改造验收标准"
-            rules={[{ required: true, message: '请填写文档标题' }]}
-            fieldProps={{ maxLength: 240 }}
-          />
-          <ProFormSelect
-            name="visibility"
-            label="可见与权限范围"
-            initialValue="org_shared"
-            options={VISIBILITY_OPTIONS}
-            fieldProps={{ virtual: false }}
-            rules={[{ required: true }]}
-          />
-          <ProFormSelect
-            name="project_id"
-            label="关联项目（选填）"
-            options={projectOptions}
-            placeholder="留空表示不限定具体项目"
-            fieldProps={{ virtual: false, allowClear: true }}
-          />
-          <ProFormTextArea
-            name="content"
-            label="文档正文（支持 Markdown 标题分节）"
-            placeholder="# 章节标题&#10;输入工艺规范、报价口径或项目补充说明..."
-            rules={[{ required: true, message: '请填写文档内容' }]}
-            fieldProps={{ rows: 8, maxLength: 60000 }}
-          />
-        </ModalForm>,
+        <DocManagerActions
+          key="doc-actions"
+          token={token}
+          busy={busy}
+          run={run}
+          projectOptions={projectOptions}
+          onReload={reload}
+        />,
       ]}
     >
       {loadError && <LoadError error={loadError} reload={reload} />}
@@ -1092,9 +572,6 @@ export default function Knowledge() {
                 messages.map((msg) => {
                   const res = msg.response;
                   const steps = msg.steps || res?.steps || [];
-                  const toolCount = steps.filter(
-                    (s) => s.kind === 'tool_call',
-                  ).length;
                   const traceHidden = !!collapsedTrace[msg.id];
                   const isOpen = !!expandedEvidence[msg.id];
 
@@ -1118,159 +595,16 @@ export default function Knowledge() {
                         <RobotOutlined />
                       </span>
                       <div className="rag-msg-bubble-ai">
-                        {steps.length > 0 && (
-                          <div className="rag-trace-panel">
-                            <button
-                              type="button"
-                              className="rag-trace-head"
-                              onClick={() => toggleTrace(msg.id)}
-                            >
-                              <span className="rag-trace-head-left">
-                                {msg.pending ? (
-                                  <LoadingOutlined
-                                    className="rag-step-ico is-running"
-                                    spin
-                                  />
-                                ) : (
-                                  <ToolOutlined className="rag-step-ico is-tool" />
-                                )}
-                                <strong>
-                                  {msg.pending
-                                    ? 'Agent 正在执行检索与工具调用'
-                                    : '执行轨迹与工具调用'}
-                                </strong>
-                                <span className="rag-trace-counts">
-                                  {steps.length} 步
-                                  {toolCount > 0
-                                    ? ` · ${toolCount} 次工具调用`
-                                    : ''}
-                                </span>
-                              </span>
-                              <span className="rag-trace-chevron">
-                                {traceHidden ? (
-                                  <DownOutlined aria-hidden="true" />
-                                ) : (
-                                  <UpOutlined aria-hidden="true" />
-                                )}
-                              </span>
-                            </button>
-
-                            {!traceHidden && (
-                              <div className="rag-trace-list">
-                                {steps.map((step) => {
-                                  const toolKey = `${msg.id}:${step.id}`;
-                                  const toolOpen = !!expandedTools[toolKey];
-                                  if (step.kind === 'tool_call') {
-                                    return (
-                                      <div
-                                        key={step.id}
-                                        className={`rag-tool-card is-${step.status}`}
-                                      >
-                                        <button
-                                          type="button"
-                                          className="rag-tool-card-head"
-                                          onClick={() =>
-                                            toggleToolDetail(toolKey)
-                                          }
-                                        >
-                                          <span className="rag-tool-card-main">
-                                            {renderStepIcon(step)}
-                                            <code className="rag-tool-name">
-                                              {step.tool_name}
-                                            </code>
-                                            <span className="rag-tool-alias">
-                                              {TOOL_LABELS[
-                                                step.tool_name || ''
-                                              ] || step.title}
-                                            </span>
-                                            <span className="rag-tool-mode-pill">
-                                              {step.tool_mode ===
-                                              'write_proposal'
-                                                ? '待审批写入'
-                                                : '只读'}
-                                            </span>
-                                          </span>
-                                          <span className="rag-tool-card-right">
-                                            {step.status !== 'running' && (
-                                              <span className="rag-step-ms">
-                                                {step.latency_ms} ms
-                                              </span>
-                                            )}
-                                            {toolOpen ? (
-                                              <UpOutlined aria-hidden="true" />
-                                            ) : (
-                                              <DownOutlined aria-hidden="true" />
-                                            )}
-                                          </span>
-                                        </button>
-
-                                        <div className="rag-tool-card-sub">
-                                          <span className="rag-tool-args-inline">
-                                            参数：{summarizeArgs(step.arguments)}
-                                          </span>
-                                          <span className="rag-tool-summary-inline">
-                                            {step.result_summary || step.detail}
-                                          </span>
-                                        </div>
-
-                                        {toolOpen && (
-                                          <div className="rag-tool-io">
-                                            <div>
-                                              <span className="rag-tool-io-label">
-                                                输入参数 (Arguments)
-                                              </span>
-                                              <pre>
-                                                {JSON.stringify(
-                                                  step.arguments || {},
-                                                  null,
-                                                  2,
-                                                )}
-                                              </pre>
-                                            </div>
-                                            {step.result_preview && (
-                                              <div>
-                                                <span className="rag-tool-io-label">
-                                                  返回摘要 (Result)
-                                                </span>
-                                                <pre>
-                                                  {JSON.stringify(
-                                                    step.result_preview,
-                                                    null,
-                                                    2,
-                                                  )}
-                                                </pre>
-                                              </div>
-                                            )}
-                                          </div>
-                                        )}
-                                      </div>
-                                    );
-                                  }
-
-                                  return (
-                                    <div
-                                      key={step.id}
-                                      className={`rag-trace-step is-${step.status}`}
-                                    >
-                                      {renderStepIcon(step)}
-                                      <span className="rag-step-title">
-                                        {step.title}
-                                      </span>
-                                      <span className="rag-step-detail">
-                                        {step.detail}
-                                      </span>
-                                      {step.status !== 'running' && (
-                                        <span className="rag-step-ms">
-                                          {step.latency_ms} ms
-                                        </span>
-                                      )}
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            )}
-                          </div>
-                        )}
+                        <TraceStepsPanel
+                          messageId={msg.id}
+                          steps={steps}
+                          pending={msg.pending}
+                          response={res}
+                          collapsed={traceHidden}
+                          expandedTools={expandedTools}
+                          onToggleCollapse={() => toggleTrace(msg.id)}
+                          onToggleToolDetail={toggleToolDetail}
+                        />
 
                         {msg.pending && steps.length === 0 ? (
                           <div className="rag-typing">
@@ -1414,73 +748,7 @@ export default function Knowledge() {
                             )}
 
                             {res && isOpen && (
-                              <div className="rag-evidence-drawer">
-                                {res.retrieval_query &&
-                                  res.retrieval_query !== res.query && (
-                                    <div className="rag-rewrite-note">
-                                      上下文补全检索词：{res.retrieval_query}
-                                    </div>
-                                  )}
-                                {res.hits.length ? (
-                                  <div className="rag-hits-list">
-                                    {res.hits.map((hit, idx) => (
-                                      <article
-                                        className="rag-hit-card"
-                                        key={hit.chunk_id}
-                                      >
-                                        <div className="rag-hit-head">
-                                          <Space wrap size={6}>
-                                            <Tag color="processing">
-                                              #{idx + 1}
-                                            </Tag>
-                                            <strong>{hit.citation}</strong>
-                                            {hit.section && (
-                                              <Tag>{hit.section}</Tag>
-                                            )}
-                                            <Tag
-                                              color={
-                                                hit.visibility ===
-                                                'staff_internal'
-                                                  ? 'red'
-                                                  : hit.visibility ===
-                                                      'customer_private'
-                                                    ? 'purple'
-                                                    : 'default'
-                                              }
-                                            >
-                                              {label(hit.visibility)}
-                                            </Tag>
-                                          </Space>
-                                          <Space
-                                            wrap
-                                            size={4}
-                                            className="rag-score-pills"
-                                          >
-                                            <Tag>
-                                              Rerank{' '}
-                                              {hit.rerank_score.toFixed(3)}
-                                            </Tag>
-                                            <Tag>
-                                              RRF {hit.rrf_score.toFixed(4)}
-                                            </Tag>
-                                            <Tag>
-                                              BM25 {hit.bm25_score.toFixed(2)}
-                                            </Tag>
-                                            <Tag>
-                                              Vec {hit.vector_score.toFixed(3)}
-                                            </Tag>
-                                          </Space>
-                                        </div>
-                                        <p className="rag-hit-content">
-                                          {hit.content}
-                                        </p>
-                                      </article>
-                                    ))}
-                                  </div>
-                                ) : (
-                                  <Blank text="当前权限范围内未命中相关切片。" />
-                                )}
-                              </div>
+                              <EvidenceHitsDrawer response={res} />
                             )}
                           </>
                         ) : null}
@@ -1533,129 +801,19 @@ export default function Knowledge() {
           </div>
         </div>
 
-        <div className="rag-side-column">
-          <ProCard
-            variant="outlined"
-            title={
-              <Space>
-                <BookOutlined aria-hidden="true" />
-                已索引文档库
-              </Space>
-            }
-            extra={<Tag>{filteredDocs.length} 篇</Tag>}
-          >
-            <div style={{ marginBottom: 12 }}>
-              <Select
-                virtual={false}
-                aria-label="按可见范围筛选文档"
-                style={{ width: '100%' }}
-                value={visFilter}
-                onChange={setVisFilter}
-                options={[
-                  { label: '全部可见文档', value: 'all' },
-                  { label: '组织共享', value: 'org_shared' },
-                  { label: '项目范围', value: 'project_scoped' },
-                  { label: '仅企业内部', value: 'staff_internal' },
-                  { label: '客户私有附件', value: 'customer_private' },
-                ]}
-              />
-            </div>
-
-            {loadingDocs ? (
-              <Loading />
-            ) : filteredDocs.length ? (
-              <div className="rag-doc-list rag-doc-list-scroll">
-                {filteredDocs.map((doc) => (
-                  <div className="rag-doc-row" key={doc.id}>
-                    <FileTextOutlined
-                      aria-hidden="true"
-                      className="rag-doc-icon"
-                    />
-                    <div className="rag-doc-meta">
-                      <strong>{doc.title}</strong>
-                      <Space wrap size={4} style={{ marginTop: 4 }}>
-                        <Tag>{label(doc.source_type)}</Tag>
-                        <Tag
-                          color={
-                            doc.visibility === 'staff_internal'
-                              ? 'red'
-                              : doc.visibility === 'org_shared'
-                                ? 'green'
-                                : 'default'
-                          }
-                        >
-                          {label(doc.visibility)}
-                        </Tag>
-                        <Tag>{doc.chunk_count} 切片</Tag>
-                      </Space>
-                      <small>{date(doc.created_at)}</small>
-                    </div>
-                    <div className="rag-doc-actions">
-                      <Tooltip title="针对此文档提问">
-                        <Button
-                          type="text"
-                          size="small"
-                          aria-label={`询问 ${doc.title}`}
-                          icon={<MessageOutlined aria-hidden="true" />}
-                          disabled={sending}
-                          onClick={() =>
-                            sendQuestion(
-                              `请结合原文总结《${doc.title}》的核心规范与关键注意事项。`,
-                            )
-                          }
-                        />
-                      </Tooltip>
-                      {doc.source_type === 'kb' && (
-                        <Button
-                          type="text"
-                          danger
-                          size="small"
-                          aria-label={`删除 ${doc.title}`}
-                          icon={<DeleteOutlined aria-hidden="true" />}
-                          loading={busy}
-                          onClick={() =>
-                            modal.confirm({
-                              title: `删除知识库文档「${doc.title}」？`,
-                              content:
-                                '将同时删除该文档生成的全部向量与文本切片，无法恢复。',
-                              okText: '确认删除',
-                              cancelText: '取消',
-                              okButtonProps: { danger: true },
-                              onOk: () =>
-                                run(async () => {
-                                  await deleteKnowledgeDoc(token, doc.id);
-                                  reload();
-                                }, '文档已删除。'),
-                            })
-                          }
-                        />
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <Blank
-                text="暂无已索引文档"
-                action={
-                  <Button
-                    type="primary"
-                    loading={busy}
-                    onClick={() =>
-                      run(async () => {
-                        await seedKnowledge(token);
-                        reload();
-                      }, '已导入内置家装知识库。')
-                    }
-                  >
-                    一键导入内置知识库
-                  </Button>
-                }
-              />
-            )}
-          </ProCard>
-        </div>
+        <DocManagerDrawer
+          token={token}
+          docs={docs}
+          loadingDocs={loadingDocs}
+          sending={sending}
+          busy={busy}
+          run={run}
+          projectOptions={projectOptions}
+          onReload={reload}
+          onAskDocument={(q) => void sendQuestion(q)}
+        />
       </div>
+
       <Drawer
         title="历史对话与 Token 记录"
         open={historyOpen}

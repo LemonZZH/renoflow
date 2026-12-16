@@ -486,6 +486,7 @@ export type SpatialRoom = {
   depth: number;
   height: number;
   area_sqm: number;
+  budget_estimate_yuan?: number;
   phase: SpatialPhase;
   progress_pct: number;
   material_note: string;

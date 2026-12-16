@@ -7,8 +7,8 @@ import {
 } from '@ant-design/icons';
 import { PageContainer, ProCard } from '@ant-design/pro-components';
 import { history, useModel, useParams } from '@umijs/max';
-import { Alert, Button, Select, Space, Tag } from 'antd';
-import { useState } from 'react';
+import { Alert, Button, Select, Skeleton, Space, Spin, Tag } from 'antd';
+import { lazy, Suspense, useState } from 'react';
 import {
   Blank,
   LoadError,
@@ -24,7 +24,6 @@ import {
   ProjectOverview,
   TaskPanel,
 } from '@/components/ProjectPanels';
-import SpatialTwin3D from '@/components/SpatialTwin3D';
 import {
   type Detail,
   type Draft,
@@ -32,6 +31,26 @@ import {
   post,
   type Update,
 } from '@/services/api';
+
+const SpatialTwin3D = lazy(() => import('@/components/SpatialTwin3D'));
+
+function SpatialTwinFallback() {
+  return (
+    <div
+      className="spatial-twin-shell is-staff"
+      style={{ padding: 24, minHeight: 520 }}
+      aria-busy="true"
+    >
+      <Space style={{ marginBottom: 18 }}>
+        <Spin size="small" />
+        <span style={{ fontWeight: 600, color: 'var(--ink)' }}>
+          正在按需加载 Three.js 3D 空间沙盘引擎…
+        </span>
+      </Space>
+      <Skeleton active paragraph={{ rows: 9 }} />
+    </div>
+  );
+}
 
 const tabs = [
   { key: 'overview', tab: '项目概览' },
@@ -129,15 +148,17 @@ export default function ProjectWorkspace() {
         <ProjectOverview d={d} go={go} />
       </div>
       {section === 'spatial' && (
-        <SpatialTwin3D
-          projectId={id || d.project.id}
-          projectName={d.project.name}
-          theme="staff"
-          editable
-          token={initialState?.token || ''}
-          detail={d}
-          onSaved={() => reload()}
-        />
+        <Suspense fallback={<SpatialTwinFallback />}>
+          <SpatialTwin3D
+            projectId={id || d.project.id}
+            projectName={d.project.name}
+            theme="staff"
+            editable
+            token={initialState?.token || ''}
+            detail={d}
+            onSaved={() => reload()}
+          />
+        </Suspense>
       )}
       <div hidden={section !== 'materials'}>
         <Materials d={d} reload={reload} />
