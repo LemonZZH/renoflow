@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import type { SpatialRoom } from '@/services/api';
+import type { RoomCatalogItem, SpatialRoom } from '@/services/api';
 import {
   type Disposable,
   FLOOR_TOP_Y,
   type ModelId,
   type NormalizedGlbAsset,
   type PlacementSpec,
+  toModelId,
 } from './types';
 
 // ============================================================================
@@ -169,7 +170,7 @@ export function tuneGlbMaterial(
 // Room Furniture Layout Plans (Mapped to Verified Kenney CC0 .glb Manifest)
 // ============================================================================
 
-export function getRoomFurniturePlan(room: SpatialRoom): PlacementSpec[] {
+export function getDefaultRoomFurniturePlan(room: SpatialRoom): PlacementSpec[] {
   const innerW = Math.max(1.2, room.width - 0.36);
   const innerD = Math.max(1.0, room.depth - 0.36);
   const items: PlacementSpec[] = [];
@@ -572,6 +573,153 @@ export function getRoomFurniturePlan(room: SpatialRoom): PlacementSpec[] {
   }
 
   return items;
+}
+
+/**
+ * Build PlacementSpecs from a room's dynamic catalog_items when configured,
+ * matching curated anchor slots from the room's architectural layout so items
+ * snap naturally against walls while reflecting exact SKU model & dimensions
+ * (e.g. double-door vs single-door fridge, rocking chair, extra plants).
+ */
+export function getRoomFurniturePlan(room: SpatialRoom): PlacementSpec[] {
+  const defaults = getDefaultRoomFurniturePlan(room);
+  const catalogItems = room.catalog_items;
+  if (!catalogItems || catalogItems.length === 0) {
+    return defaults;
+  }
+
+  const innerW = Math.max(1.2, room.width - 0.36);
+  const innerD = Math.max(1.0, room.depth - 0.36);
+  const maxX = Math.max(0.25, innerW / 2 - 0.32);
+  const maxZ = Math.max(0.25, innerD / 2 - 0.32);
+
+  // Pool of curated default slots keyed by modelId
+  const slotQueues = new Map<ModelId, PlacementSpec[]>();
+  for (const spec of defaults) {
+    const queue = slotQueues.get(spec.modelId) || [];
+    queue.push(spec);
+    slotQueues.set(spec.modelId, queue);
+  }
+
+  // Track which stackKeys exist in the resulting plan
+  const specs: PlacementSpec[] = [];
+  const presentStackKeys = new Set<string>();
+  let overflowIdx = 0;
+
+  const overflowCoords = (idx: number): [number, number] => {
+    const ring: [number, number][] = [
+      [-maxX * 0.55, maxZ * 0.52],
+      [maxX * 0.55, maxZ * 0.52],
+      [-maxX * 0.55, -maxZ * 0.52],
+      [maxX * 0.55, -maxZ * 0.52],
+      [0, maxZ * 0.55],
+      [0, -maxZ * 0.55],
+      [-maxX * 0.25, 0],
+      [maxX * 0.25, 0],
+    ];
+    const [ox, oz] = ring[idx % ring.length];
+    return [ox, oz];
+  };
+
+  const pushInstance = (item: RoomCatalogItem, instanceIdx: number) => {
+    const modelId = toModelId(item.glb_model);
+    const queue = slotQueues.get(modelId);
+    const anchor = queue && queue.length > 0 ? queue.shift() : undefined;
+
+    const hasExplicitPos =
+      instanceIdx === 0 &&
+      typeof item.x === 'number' &&
+      Number.isFinite(item.x) &&
+      typeof item.z === 'number' &&
+      Number.isFinite(item.z) &&
+      (Math.abs(item.x) > 0.001 || Math.abs(item.z) > 0.001);
+
+    const clampWidth = (rawW: number) =>
+      Math.max(0.22, Math.min(rawW, Math.max(0.55, innerW * 0.62)));
+
+    const desiredWidth =
+      typeof item.width_m === 'number' &&
+      Number.isFinite(item.width_m) &&
+      item.width_m > 0.15
+        ? clampWidth(item.width_m)
+        : anchor?.width || 0.72;
+
+    let px: number;
+    let pz: number;
+    let rotY: number;
+
+    if (hasExplicitPos) {
+      px = Math.max(-maxX, Math.min(maxX, item.x as number));
+      pz = Math.max(-maxZ, Math.min(maxZ, item.z as number));
+      rotY =
+        typeof item.rotation_y === 'number' && Number.isFinite(item.rotation_y)
+          ? item.rotation_y
+          : anchor?.rotY || 0;
+    } else if (anchor) {
+      px = anchor.x;
+      pz = anchor.z;
+      rotY =
+        typeof item.rotation_y === 'number' && Number.isFinite(item.rotation_y)
+          ? item.rotation_y
+          : anchor.rotY || 0;
+    } else {
+      const [ox, oz] = overflowCoords(overflowIdx++);
+      px = ox;
+      pz = oz;
+      rotY =
+        typeof item.rotation_y === 'number' && Number.isFinite(item.rotation_y)
+          ? item.rotation_y
+          : 0;
+    }
+
+    const fbH =
+      typeof item.height_m === 'number' && item.height_m > 0.1
+        ? item.height_m
+        : anchor?.fallbackSize?.[1] || 0.85;
+    const fbD =
+      typeof item.depth_m === 'number' && item.depth_m > 0.1
+        ? item.depth_m
+        : anchor?.fallbackSize?.[2] || desiredWidth * 0.75;
+
+    const spec: PlacementSpec = {
+      modelId,
+      x: px,
+      z: pz,
+      width: desiredWidth,
+      rotY,
+      stackKey: anchor?.stackKey,
+      stackOn: anchor?.stackOn,
+      stackOffsetY: anchor?.stackOffsetY,
+      fallbackSize: [desiredWidth, fbH, fbD],
+    };
+
+    if (spec.stackKey) presentStackKeys.add(spec.stackKey);
+    specs.push(spec);
+  };
+
+  for (const item of catalogItems) {
+    // Skip bedroom wardrobe bookcase if accent wall-wardrobe handles it? Actually let bookcase render when explicitly in catalog!
+    const count = Math.max(1, Math.min(4, Math.round(item.quantity || 1)));
+    for (let i = 0; i < count; i++) {
+      pushInstance(item, i);
+    }
+  }
+
+  // Ensure any stackOn target actually exists; otherwise ground cleanly
+  for (const spec of specs) {
+    if (spec.stackOn && !presentStackKeys.has(spec.stackOn)) {
+      spec.stackOn = undefined;
+    }
+  }
+
+  // Sort so stack parents always come before stacked children
+  specs.sort((a, b) => {
+    const aChild = a.stackOn ? 1 : 0;
+    const bChild = b.stackOn ? 1 : 0;
+    return aChild - bChild;
+  });
+
+  return specs;
 }
 
 export function createProceduralFallbackItem(

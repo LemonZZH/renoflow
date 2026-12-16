@@ -24,6 +24,7 @@ import {
   ProjectOverview,
   TaskPanel,
 } from '@/components/ProjectPanels';
+import type { SpatialSnapshotPayload } from '@/components/SpatialTwin3D';
 import {
   type Detail,
   type Draft,
@@ -33,6 +34,12 @@ import {
 } from '@/services/api';
 
 const SpatialTwin3D = lazy(() => import('@/components/SpatialTwin3D'));
+const RenderStudioPanel = lazy(
+  () => import('@/components/studio/RenderStudioPanel'),
+);
+const SiteInspectionPanel = lazy(
+  () => import('@/components/studio/SiteInspectionPanel'),
+);
 
 function SpatialTwinFallback() {
   return (
@@ -52,9 +59,23 @@ function SpatialTwinFallback() {
   );
 }
 
+function StudioPanelFallback({ text }: { text: string }) {
+  return (
+    <ProCard variant="outlined" style={{ minHeight: 360 }} aria-busy="true">
+      <Space style={{ marginBottom: 16 }}>
+        <Spin size="small" />
+        <span style={{ fontWeight: 600, color: 'var(--ink)' }}>{text}</span>
+      </Space>
+      <Skeleton active paragraph={{ rows: 6 }} />
+    </ProCard>
+  );
+}
+
 const tabs = [
   { key: 'overview', tab: '项目概览' },
   { key: 'spatial', tab: '3D 空间沙盘' },
+  { key: 'renders', tab: '效果图方案' },
+  { key: 'inspections', tab: '工地巡检' },
   { key: 'materials', tab: '沟通与资料' },
   { key: 'tasks', tab: '任务与变更' },
   { key: 'reports', tab: '客户汇报' },
@@ -66,7 +87,9 @@ export default function ProjectWorkspace() {
   const { data: d, error, reload } = useRecord<Detail>('/projects/' + id);
   const { run, busy } = useJob();
   const [selectedReport, setReport] = useState(''),
-    [selectedDraft, setDraft] = useState('');
+    [selectedDraft, setDraft] = useState(''),
+    [pendingRenderCapture, setPendingRenderCapture] =
+      useState<SpatialSnapshotPayload | null>(null);
   const go = (part: string) => history.push('/projects/' + id + '/' + part);
   if (!tabs.some((t) => t.key === section))
     return (
@@ -157,6 +180,39 @@ export default function ProjectWorkspace() {
             token={initialState?.token || ''}
             detail={d}
             onSaved={() => reload()}
+            onCaptureForRender={(payload) => {
+              setPendingRenderCapture(payload);
+              go('renders');
+            }}
+          />
+        </Suspense>
+      )}
+      {section === 'renders' && (
+        <Suspense
+          fallback={<StudioPanelFallback text="正在加载空间效果图工作室…" />}
+        >
+          <RenderStudioPanel
+            projectId={id || d.project.id}
+            token={initialState?.token || ''}
+            theme="staff"
+            detail={d}
+            initialRoomId={pendingRenderCapture?.roomId}
+            initialSnapshotDataUrl={pendingRenderCapture?.snapshotDataUrl}
+            onClearSnapshot={() => setPendingRenderCapture(null)}
+            onJumpToSpatial={() => go('spatial')}
+          />
+        </Suspense>
+      )}
+      {section === 'inspections' && (
+        <Suspense
+          fallback={<StudioPanelFallback text="正在加载每日工地巡检与 AI 质检面板…" />}
+        >
+          <SiteInspectionPanel
+            projectId={id || d.project.id}
+            token={initialState?.token || ''}
+            theme="staff"
+            detail={d}
+            onSpatialSynced={() => reload()}
           />
         </Suspense>
       )}

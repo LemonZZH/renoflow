@@ -55,6 +55,12 @@ import {
 } from '@/services/api';
 
 const SpatialTwin3D = lazy(() => import('@/components/SpatialTwin3D'));
+const RenderStudioPanel = lazy(
+  () => import('@/components/studio/RenderStudioPanel'),
+);
+const SiteInspectionPanel = lazy(
+  () => import('@/components/studio/SiteInspectionPanel'),
+);
 
 function CustomerSpatialFallback() {
   return (
@@ -70,6 +76,22 @@ function CustomerSpatialFallback() {
         </span>
       </Space>
       <Skeleton active paragraph={{ rows: 8 }} />
+    </div>
+  );
+}
+
+function CustomerStudioFallback({ text }: { text: string }) {
+  return (
+    <div
+      className="studio-panel-shell is-customer"
+      style={{ padding: 22, minHeight: 260 }}
+      aria-busy="true"
+    >
+      <Space style={{ marginBottom: 14 }}>
+        <Spin size="small" />
+        <span style={{ fontWeight: 600, color: '#2C241E' }}>{text}</span>
+      </Space>
+      <Skeleton active paragraph={{ rows: 4 }} />
     </div>
   );
 }
@@ -610,6 +632,44 @@ function CustomerProject({ id }: { id: string }) {
             theme="customer"
             editable={false}
             token={token}
+            detail={d}
+          />
+        </Suspense>
+      </section>
+
+      {/* Warm Residential Room Renderings & Confirmation */}
+      <section
+        className="rf-customer-studio-section"
+        id="customer-renders-section"
+      >
+        <Suspense
+          fallback={
+            <CustomerStudioFallback text="正在加载您的空间效果图与方案确认…" />
+          }
+        >
+          <RenderStudioPanel
+            projectId={id}
+            token={token}
+            theme="customer"
+            detail={d}
+          />
+        </Suspense>
+      </section>
+
+      {/* Daily Site Inspection Live Feed & Concealed Works Digital Archive */}
+      <section
+        className="rf-customer-studio-section"
+        id="customer-inspections-section"
+      >
+        <Suspense
+          fallback={
+            <CustomerStudioFallback text="正在加载每日工地巡检直播与隐蔽工程数字档案…" />
+          }
+        >
+          <SiteInspectionPanel
+            projectId={id}
+            token={token}
+            theme="customer"
             detail={d}
           />
         </Suspense>

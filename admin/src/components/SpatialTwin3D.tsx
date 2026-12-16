@@ -1,7 +1,9 @@
 import {
   AimOutlined,
   BorderOutlined,
+  CameraOutlined,
   CompassOutlined,
+  ExperimentOutlined,
   EyeOutlined,
   HomeOutlined,
   ReloadOutlined,
@@ -23,10 +25,12 @@ import {
   computePresetCamera,
   computeRoomFocusCamera,
   createStudioEngine,
+  type StudioEngineHandle,
 } from './spatial/sceneBuilder';
 import {
   buildFallbackSpatialPlan,
   type CameraPreset,
+  CONCEALED_SYSTEM_META,
   computePlanMetrics,
   type FloatingPinRef,
   LAYER_OPTIONS,
@@ -34,7 +38,15 @@ import {
   normalizeSpatialPlan,
   PHASE_META,
   type SpatialTwinTheme,
+  VIEW_LAYER_OPTIONS,
+  type ViewLayerMode,
 } from './spatial/types';
+
+export interface SpatialSnapshotPayload {
+  roomId: string;
+  roomName: string;
+  snapshotDataUrl: string;
+}
 
 export interface SpatialTwin3DProps {
   projectId: string;
@@ -44,6 +56,7 @@ export interface SpatialTwin3DProps {
   token?: string;
   detail?: Detail;
   onSaved?: (plan: SpatialPlan) => void;
+  onCaptureForRender?: (payload: SpatialSnapshotPayload) => void;
 }
 
 export default function SpatialTwin3D({
@@ -54,6 +67,7 @@ export default function SpatialTwin3D({
   token = '',
   detail,
   onSaved,
+  onCaptureForRender,
 }: SpatialTwin3DProps) {
   const { message } = App.useApp();
   const isStaff = theme === 'staff';
@@ -65,6 +79,7 @@ export default function SpatialTwin3D({
   const [dirty, setDirty] = useState(false);
   const [selectedRoomId, setSelectedRoomId] = useState('living-dining');
   const [layerFilter, setLayerFilter] = useState<LayerFilter>('all');
+  const [viewLayer, setViewLayer] = useState<ViewLayerMode>('surface');
   const [viewMode, setViewMode] = useState<'3d' | '2d'>('3d');
   const [webglFailed, setWebglFailed] = useState(false);
   const [glbStatus, setGlbStatus] = useState<'loading' | 'ready' | 'fallback'>(
@@ -77,6 +92,7 @@ export default function SpatialTwin3D({
   const [engineEpoch, setEngineEpoch] = useState(0);
 
   const mountRef = useRef<HTMLDivElement | null>(null);
+  const engineRef = useRef<StudioEngineHandle | null>(null);
   const contentRootRef = useRef<THREE.Group | null>(null);
   const interactiveMeshesRef = useRef<THREE.Object3D[]>([]);
   const pinMeshesRef = useRef<FloatingPinRef[]>([]);
@@ -159,15 +175,17 @@ export default function SpatialTwin3D({
     });
     if (!engine) return;
 
+    engineRef.current = engine;
     contentRootRef.current = engine.contentRoot;
     setEngineEpoch((e) => e + 1);
     return () => {
       engine.dispose();
+      engineRef.current = null;
       contentRootRef.current = null;
     };
   }, [viewMode, webglFailed, isStaff]);
 
-  // Populate Cutaway Dollhouse & CC0 .glb Furniture
+  // Populate Cutaway Dollhouse, Concealed X-Ray & CC0 .glb Furniture
   useEffect(() => {
     if (viewMode !== '3d' || webglFailed || !contentRootRef.current) return;
     return buildSpatialSceneContent({
@@ -176,6 +194,7 @@ export default function SpatialTwin3D({
       planMetrics,
       isStaff,
       layerFilter,
+      viewLayer,
       selectedRoomId,
       interactiveMeshesRef,
       pinMeshesRef,
@@ -186,6 +205,7 @@ export default function SpatialTwin3D({
     planMetrics,
     isStaff,
     layerFilter,
+    viewLayer,
     selectedRoomId,
     viewMode,
     webglFailed,
@@ -248,6 +268,23 @@ export default function SpatialTwin3D({
 
   const triggerCamera = (preset: CameraPreset) =>
     setCameraSignal((s) => ({ preset, seq: s.seq + 1 }));
+
+  const handleCaptureSnapshot = () => {
+    if (!onCaptureForRender || !selectedRoom) return;
+    const dataUrl = engineRef.current?.captureSnapshot() || '';
+    if (!dataUrl) {
+      message.warning(
+        '当前未处于 3D 视图或无法抓取画布，将直接跳转至效果图工作室。',
+      );
+    } else {
+      message.success(`已锁定「${selectedRoom.name}」3D 视角构图，正在打开效果图工作室。`);
+    }
+    onCaptureForRender({
+      roomId: selectedRoom.id,
+      roomName: selectedRoom.name,
+      snapshotDataUrl: dataUrl,
+    });
+  };
 
   return (
     <div
@@ -320,6 +357,16 @@ export default function SpatialTwin3D({
               >
                 重置视角
               </Button>
+              {onCaptureForRender && selectedRoom && (
+                <Button
+                  size="small"
+                  type="primary"
+                  icon={<CameraOutlined aria-hidden="true" />}
+                  onClick={handleCaptureSnapshot}
+                >
+                  锁定 3D 视角生成效果图
+                </Button>
+              )}
             </>
           )}
           <Tooltip title="重新同步空间数据">
@@ -335,17 +382,31 @@ export default function SpatialTwin3D({
       </div>
 
       <div className="spatial-twin-toolbar">
-        <div className="spatial-layer-filter">
-          <span className="spatial-toolbar-label">
-            <EyeOutlined aria-hidden="true" /> 施工图层
-          </span>
-          <Segmented
-            size="small"
-            aria-label="施工阶段图层筛选"
-            value={layerFilter}
-            onChange={(v) => setLayerFilter(v as LayerFilter)}
-            options={LAYER_OPTIONS}
-          />
+        <div className="spatial-toolbar-controls">
+          <div className="spatial-layer-filter">
+            <span className="spatial-toolbar-label">
+              <ExperimentOutlined aria-hidden="true" /> 透视图层
+            </span>
+            <Segmented
+              size="small"
+              aria-label="明面实景与隐蔽工程透视图层切换"
+              value={viewLayer}
+              onChange={(v) => setViewLayer(v as ViewLayerMode)}
+              options={VIEW_LAYER_OPTIONS}
+            />
+          </div>
+          <div className="spatial-layer-filter">
+            <span className="spatial-toolbar-label">
+              <EyeOutlined aria-hidden="true" /> 施工阶段
+            </span>
+            <Segmented
+              size="small"
+              aria-label="施工阶段图层筛选"
+              value={layerFilter}
+              onChange={(v) => setLayerFilter(v as LayerFilter)}
+              options={LAYER_OPTIONS}
+            />
+          </div>
         </div>
         <div
           className="spatial-room-pills"
@@ -399,24 +460,35 @@ export default function SpatialTwin3D({
               <span
                 className={`spatial-viewport-dot ${glbStatus === 'ready' ? 'is-ready' : ''}`}
               />
-              {glbStatus === 'loading'
-                ? '正在加载 PBR 实景家具模型…'
-                : glbStatus === 'ready'
-                  ? 'PBR 实景家具 · 拖拽旋转 · 点击房间聚焦'
-                  : '几何兼容模式 · 拖拽旋转 · 点击房间聚焦'}
+              {viewLayer === 'concealed'
+                ? '隐蔽工程 X-Ray 透视 · 水电 / 防水 / 燃气 / 固定柜'
+                : viewLayer === 'all'
+                  ? '全图层透视 · 实景软装 + 隐蔽管线叠加'
+                  : glbStatus === 'loading'
+                    ? '正在加载 PBR 实景家具模型…'
+                    : glbStatus === 'ready'
+                      ? 'PBR 实景家具 · 拖拽旋转 · 点击房间聚焦'
+                      : '几何兼容模式 · 拖拽旋转 · 点击房间聚焦'}
             </div>
           )}
           <div className="spatial-viewport-legend">
-            {Object.entries(PHASE_META).map(([key, meta]) => (
-              <span key={key} className="spatial-legend-item">
-                <i
-                  style={{
-                    background: isStaff ? meta.staffHex : meta.customerHex,
-                  }}
-                />
-                {meta.short}
-              </span>
-            ))}
+            {viewLayer !== 'surface'
+              ? Object.entries(CONCEALED_SYSTEM_META).map(([key, meta]) => (
+                  <span key={key} className="spatial-legend-item">
+                    <i style={{ background: meta.hex }} />
+                    {meta.short}
+                  </span>
+                ))
+              : Object.entries(PHASE_META).map(([key, meta]) => (
+                  <span key={key} className="spatial-legend-item">
+                    <i
+                      style={{
+                        background: isStaff ? meta.staffHex : meta.customerHex,
+                      }}
+                    />
+                    {meta.short}
+                  </span>
+                ))}
             <span className="spatial-legend-sep">·</span>
             <span className="spatial-legend-meta">
               {webglFailed
@@ -432,8 +504,11 @@ export default function SpatialTwin3D({
           selectedRoom={selectedRoom}
           isStaff={isStaff}
           editable={editable}
+          token={token}
           dirty={dirty}
           saving={saving}
+          viewLayer={viewLayer}
+          onChangeViewLayer={setViewLayer}
           onUpdateRoom={updateSelectedRoom}
           onSave={() => void handleSave()}
         />

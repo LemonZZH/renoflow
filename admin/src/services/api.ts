@@ -83,12 +83,14 @@ export type Lead = {
   profile_json: Record<string, string>;
   created_at: string;
 };
+export type ServiceTier = 'standard' | 'vip_patrol';
 export type Project = {
   id: string;
   lead_id: string;
   name: string;
   address: string | null;
   status: string;
+  service_tier?: ServiceTier;
   created_at: string;
 };
 export type Task = {
@@ -476,6 +478,77 @@ export type SpatialPhase =
   | 'carpentry'
   | 'finishing'
   | 'done';
+export type CatalogCategory =
+  | 'appliance'
+  | 'furniture'
+  | 'fixed_cabinetry'
+  | 'hard_finish';
+export type CatalogItem = {
+  sku_id: string;
+  name: string;
+  category: CatalogCategory;
+  glb_model?: string | null;
+  variant?: string | null;
+  room_types?: SpatialRoomType[];
+  unit_price_yuan?: number;
+  unit_price_per_sqm?: number;
+  width_m?: number;
+  depth_m?: number;
+  height_m?: number;
+  floor_material?: string;
+  wall_finish?: string;
+  ceiling_type?: string;
+  style_palette?: string;
+  material_desc?: string;
+  clearance_note?: string;
+  description?: string;
+  render_prompt_en?: string;
+};
+export type RoomHardFinish = {
+  sku_id?: string;
+  name?: string;
+  floor_material?: string;
+  wall_finish?: string;
+  ceiling_type?: string;
+  style_palette?: string;
+  unit_price_per_sqm?: number;
+};
+export type RoomCatalogItem = {
+  id: string;
+  sku_id: string;
+  name: string;
+  category: Exclude<CatalogCategory, 'hard_finish'> | string;
+  glb_model: string;
+  variant?: string;
+  quantity: number;
+  unit_price_yuan: number;
+  width_m?: number;
+  depth_m?: number;
+  height_m?: number;
+  x?: number;
+  z?: number;
+  rotation_y?: number;
+};
+export type ConcealedSystemType =
+  | 'water_supply'
+  | 'drainage'
+  | 'electrical'
+  | 'waterproofing'
+  | 'gas'
+  | 'fixed_cabinetry';
+export type ConcealedSystemStatus =
+  | 'planned'
+  | 'in_progress'
+  | 'verified'
+  | 'issue';
+export type ConcealedSystem = {
+  id: string;
+  system_type: ConcealedSystemType;
+  label: string;
+  spec: string;
+  status: ConcealedSystemStatus;
+  checkpoint_note?: string;
+};
 export type SpatialRoom = {
   id: string;
   name: string;
@@ -491,6 +564,9 @@ export type SpatialRoom = {
   progress_pct: number;
   material_note: string;
   color_hint?: string | null;
+  hard_finish?: RoomHardFinish;
+  catalog_items?: RoomCatalogItem[];
+  concealed_systems?: ConcealedSystem[];
   pins: SpatialPin[];
 };
 export type SpatialPlanSummary = {
@@ -500,7 +576,97 @@ export type SpatialPlanSummary = {
   pin_count?: number;
   risk_count?: number;
   change_count?: number;
+  concealed_verified_count?: number;
+  concealed_total_count?: number;
   [key: string]: unknown;
+};
+export type RenderSource = 'ai_generated' | 'prompt_ready' | 'uploaded_render';
+export type RenderStatus =
+  | 'draft'
+  | 'published'
+  | 'approved'
+  | 'revision_requested';
+export type RoomRender = {
+  id: string;
+  project_id: string;
+  room_id: string;
+  room_name: string;
+  style: string;
+  prompt_zh: string;
+  prompt_en: string;
+  spec_json: Record<string, unknown>;
+  source: RenderSource | string;
+  status: RenderStatus | string;
+  has_image?: boolean;
+  has_snapshot?: boolean;
+  image_url?: string | null;
+  snapshot_url?: string | null;
+  model?: string | null;
+  latency_ms?: number | null;
+  customer_feedback?: string | null;
+  created_by?: string | null;
+  created_at: string;
+  updated_at?: string | null;
+};
+export type InspectionPassStatus = 'pending' | 'pass' | 'warning' | 'fail';
+export type SiteInspectionDefect = {
+  title?: string;
+  severity?: 'info' | 'warning' | 'critical' | string;
+  detail?: string;
+  suggestion?: string;
+};
+export type SiteInspectionChecklistItem = {
+  item: string;
+  status: 'pass' | 'warning' | 'fail' | 'not_visible' | 'pending' | string;
+  note?: string;
+};
+export type SiteInspectionConcealedFinding = {
+  system_type: ConcealedSystemType | string;
+  status: ConcealedSystemStatus | string;
+  note?: string;
+};
+export type SiteInspectionAIResult = {
+  ai_mode?: 'vision_vlm' | 'checklist_fallback' | string;
+  detected_phase?: string;
+  estimated_progress_pct?: number;
+  pass_status?: InspectionPassStatus | string;
+  summary?: string;
+  checklist_items?: (SiteInspectionChecklistItem | string)[];
+  detected_defects?: (SiteInspectionDefect | string)[];
+  concealed_findings?: (SiteInspectionConcealedFinding | string)[];
+  model?: string | null;
+  notice?: string | null;
+  [key: string]: unknown;
+};
+export type SiteInspection = {
+  id: string;
+  project_id: string;
+  room_id: string;
+  room_name: string;
+  phase: SpatialPhase | string;
+  inspector_user_id?: string | null;
+  inspector_name?: string | null;
+  asset_id?: string | null;
+  asset_filename?: string | null;
+  notes: string;
+  ai_vision_json?: SiteInspectionAIResult | null;
+  pass_status: InspectionPassStatus | string;
+  published_to_customer: boolean;
+  service_tier?: ServiceTier | string;
+  spatial_synced?: boolean;
+  created_at: string;
+};
+export type ServicePackage = {
+  project_id: string;
+  service_tier: ServiceTier;
+  label?: string;
+  description?: string;
+  inspection_cadence?: string;
+  features?: string[];
+  inspection_count?: number;
+  published_inspection_count?: number;
+  render_count?: number;
+  published_render_count?: number;
 };
 export type SpatialPlan = {
   project_id: string;
@@ -618,6 +784,129 @@ export const updateSpatialPlan = (
 ) =>
   put<SpatialPlan>(
     '/projects/' + encodeURIComponent(projectId) + '/spatial-plan',
+    token,
+    data,
+  );
+export type CatalogItemsResponse = {
+  items: CatalogItem[];
+  total: number;
+  categories?: string[];
+};
+export const getCatalogItems = async (
+  token: string,
+  params?: { category?: string; room_type?: string; q?: string },
+): Promise<CatalogItem[]> => {
+  const qs = new URLSearchParams();
+  if (params?.category) qs.set('category', params.category);
+  if (params?.room_type) qs.set('room_type', params.room_type);
+  if (params?.q) qs.set('q', params.q);
+  const query = qs.toString();
+  const res = await api<CatalogItemsResponse | CatalogItem[]>(
+    '/catalog/items' + (query ? '?' + query : ''),
+    token,
+  );
+  return Array.isArray(res) ? res : Array.isArray(res?.items) ? res.items : [];
+};
+export const getServicePackage = (token: string, projectId: string) =>
+  api<ServicePackage>(
+    '/projects/' + encodeURIComponent(projectId) + '/service-package',
+    token,
+  );
+export const updateServicePackage = (
+  token: string,
+  projectId: string,
+  data: { service_tier: ServiceTier },
+) =>
+  patch<ServicePackage>(
+    '/projects/' + encodeURIComponent(projectId) + '/service-package',
+    token,
+    data,
+  );
+export const getProjectRenders = (token: string, projectId: string) =>
+  api<RoomRender[]>(
+    '/projects/' + encodeURIComponent(projectId) + '/renders',
+    token,
+  );
+export const generateRoomRender = (
+  token: string,
+  projectId: string,
+  data: {
+    room_id: string;
+    snapshot_b64?: string | null;
+    extra_notes?: string;
+    style?: string;
+  },
+) =>
+  post<RoomRender>(
+    '/projects/' + encodeURIComponent(projectId) + '/renders/generate',
+    token,
+    data,
+  );
+export const uploadRoomRender = (
+  token: string,
+  projectId: string,
+  formData: FormData,
+) =>
+  post<RoomRender>(
+    '/projects/' + encodeURIComponent(projectId) + '/renders/upload',
+    token,
+    formData,
+  );
+export const patchRoomRender = (
+  token: string,
+  renderId: string,
+  data: {
+    status?: RenderStatus;
+    customer_feedback?: string | null;
+    style?: string;
+    prompt_zh?: string;
+    prompt_en?: string;
+  },
+) => patch<RoomRender>('/renders/' + encodeURIComponent(renderId), token, data);
+export const renderImageUrl = (
+  renderId: string,
+  kind?: 'render' | 'image' | 'snapshot',
+) =>
+  '/api/v1/renders/' +
+  encodeURIComponent(renderId) +
+  '/image' +
+  (kind === 'snapshot' ? '?kind=snapshot' : '');
+export const assetDownloadUrl = (assetId: string) =>
+  '/api/v1/assets/' + encodeURIComponent(assetId) + '/download';
+export const getProjectInspections = (token: string, projectId: string) =>
+  api<SiteInspection[]>(
+    '/projects/' + encodeURIComponent(projectId) + '/inspections',
+    token,
+  );
+export const createSiteInspection = (
+  token: string,
+  projectId: string,
+  data: {
+    room_id: string;
+    phase: string;
+    asset_id?: string | null;
+    notes: string;
+    run_ai_vision?: boolean;
+    publish_to_customer?: boolean;
+    sync_spatial_plan?: boolean;
+  },
+) =>
+  post<SiteInspection>(
+    '/projects/' + encodeURIComponent(projectId) + '/inspections',
+    token,
+    data,
+  );
+export const patchSiteInspection = (
+  token: string,
+  inspectionId: string,
+  data: {
+    published_to_customer?: boolean;
+    notes?: string;
+    pass_status?: InspectionPassStatus;
+  },
+) =>
+  patch<SiteInspection>(
+    '/inspections/' + encodeURIComponent(inspectionId),
     token,
     data,
   );
@@ -878,6 +1167,30 @@ export const label = (value: string) =>
     risk: '施工风险',
     change: '待定变更',
     material: '主材备注',
+    standard: '标准节点播报',
+    vip_patrol: 'VIP 每日云监理',
+    ai_generated: 'AI 实景生成',
+    prompt_ready: '提示词已编译',
+    uploaded_render: '设计师精修图',
+    revision_requested: '需调整修改',
+    pass: '质检通过',
+    warning: '存在提醒项',
+    fail: '发现整改隐患',
+    pending: '待核验',
+    not_visible: '待现场核验',
+    planned: '规划预留',
+    in_progress: '施工中',
+    verified: '验收通过',
+    issue: '待整改',
+    water_supply: '给水管路',
+    drainage: '排水管路',
+    electrical: '强弱电管线',
+    waterproofing: '防水涂层',
+    gas: '燃气管道',
+    fixed_cabinetry: '固定定制柜',
+    appliance: '家用电器',
+    furniture: '家具软装',
+    hard_finish: '硬装套装',
   })[value] || value;
 export const date = (value: string) =>
   new Date(
