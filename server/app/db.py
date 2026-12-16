@@ -65,7 +65,17 @@ def ensure_compat_schema() -> None:
                 run_columns = {column["name"] for column in inspector.get_columns("analysis_runs")}
                 if "meta_json" not in run_columns:
                     connection.execute(text("ALTER TABLE analysis_runs ADD COLUMN meta_json JSON NOT NULL DEFAULT '{}'"))
+            if "projects" in tables:
+                proj_columns = {column["name"] for column in inspector.get_columns("projects")}
+                if "spatial_plan_json" not in proj_columns:
+                    connection.execute(text("ALTER TABLE projects ADD COLUMN spatial_plan_json JSON"))
         return
+
+    if IS_POSTGRES and "projects" in tables:
+        proj_columns = {column["name"] for column in inspector.get_columns("projects")}
+        if "spatial_plan_json" not in proj_columns:
+            with engine.begin() as connection:
+                connection.execute(text("ALTER TABLE projects ADD COLUMN spatial_plan_json JSON"))
 
     if IS_POSTGRES and "knowledge_chunks" in tables:
         dim = max(64, int(settings.ai_embedding_dim))

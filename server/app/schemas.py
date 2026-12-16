@@ -331,3 +331,67 @@ class KnowledgeSessionOut(ORMModel):
     total_tool_calls: int
     created_at: datetime
     updated_at: datetime
+
+
+SpatialPinCategory = Literal["checkpoint", "risk", "change", "material"]
+SpatialPinSeverity = Literal["info", "warning", "critical"]
+SpatialRoomType = Literal["living", "kitchen", "bathroom", "bedroom", "balcony", "study"]
+SpatialPhase = Literal["demolition", "mep", "waterproof", "carpentry", "finishing", "done"]
+
+
+class SpatialPinIn(Input):
+    id: str = Field(min_length=1, max_length=64)
+    label: str = Field(min_length=1, max_length=120)
+    category: SpatialPinCategory = "checkpoint"
+    severity: SpatialPinSeverity = "info"
+    x: float
+    y: float = 1.2
+    z: float
+    detail: str | None = Field(default="", max_length=600)
+
+
+class SpatialPinOut(BaseModel):
+    id: str
+    label: str
+    category: SpatialPinCategory
+    severity: SpatialPinSeverity = "info"
+    x: float
+    y: float = 1.2
+    z: float
+    detail: str = ""
+
+
+class SpatialRoom(Input):
+    id: str = Field(min_length=1, max_length=64)
+    name: str = Field(min_length=1, max_length=80)
+    room_type: SpatialRoomType
+    x: float
+    z: float
+    width: float = Field(gt=0, le=50)
+    depth: float = Field(gt=0, le=50)
+    height: float = Field(default=2.8, gt=0, le=10)
+    area_sqm: float = Field(gt=0, le=500)
+    phase: SpatialPhase = "mep"
+    progress_pct: int = Field(default=0, ge=0, le=100)
+    material_note: str | None = Field(default="", max_length=300)
+    color_hint: str | None = Field(default="#E8DFD3", max_length=32)
+    pins: list[SpatialPinIn] = Field(default_factory=list, max_length=20)
+
+
+class SpatialPlanOut(BaseModel):
+    project_id: str
+    version: int = 1
+    source: Literal["custom", "auto_generated"]
+    unit: str = "m"
+    total_area_sqm: float
+    style: str
+    rooms: list[SpatialRoom]
+    summary: dict[str, Any] = Field(default_factory=dict)
+
+
+class SpatialPlanUpdate(Input):
+    version: int | None = Field(default=None, ge=1)
+    unit: str = Field(default="m", max_length=16)
+    total_area_sqm: float | None = Field(default=None, gt=0, le=2000)
+    style: str | None = Field(default=None, max_length=80)
+    rooms: list[SpatialRoom] = Field(min_length=1, max_length=24)

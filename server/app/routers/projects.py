@@ -21,6 +21,7 @@ from ..deps import (
     run_analysis,
 )
 from ..services.agent import generate_client_update
+from ..services.spatial import get_project_spatial_plan, save_project_spatial_plan
 
 router = APIRouter(prefix=PREFIX, tags=["projects"])
 
@@ -247,3 +248,31 @@ def publish_update(
     audit(db, user, "update_client_report", report, {"status": body.status})
     db.commit()
     return {"id": report.id, "body": report.body, "status": report.status}
+
+
+@router.get("/projects/{project_id}/spatial-plan", response_model=s.SpatialPlanOut)
+def read_spatial_plan(
+    project_id: str,
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    project = owned(db, m.Project, project_id, user)
+    return get_project_spatial_plan(db, project, include_draft_changes=user.role != "customer")
+
+
+@router.put("/projects/{project_id}/spatial-plan", response_model=s.SpatialPlanOut)
+def update_spatial_plan(
+    project_id: str,
+    body: s.SpatialPlanUpdate,
+    user: CurrentUser = Depends(require_staff),
+    db: Session = Depends(get_db),
+):
+    project = owned(db, m.Project, project_id, user)
+    plan = save_project_spatial_plan(project, body)
+    audit(db, user, "update_spatial_plan", project, {
+        "version": plan.version,
+        "rooms": len(plan.rooms),
+        "overall_progress_pct": plan.summary.get("overall_progress_pct"),
+    })
+    db.commit()
+    return plan
