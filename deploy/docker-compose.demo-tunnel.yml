@@ -17,13 +17,11 @@
 # external domain (e.g. renoflow.example.com) directly to:
 #   Service Type: HTTP
 #   URL:          admin:80
+#
+# Override CLOUDFLARED_IMAGE in deploy/.env.demo to upgrade/pin another release.
 services:
-  api:
-    volumes:
-      - ./scripts/cleanup_demo_sandboxes.py:/app/scripts/cleanup_demo_sandboxes.py:ro
-
   cloudflared:
-    image: cloudflare/cloudflared:latest
+    image: ${CLOUDFLARED_IMAGE:-cloudflare/cloudflared:2026.12.0}
     restart: unless-stopped
     command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN:?set CLOUDFLARE_TUNNEL_TOKEN in deploy/.env.demo}
     depends_on:

@@ -139,7 +139,7 @@ docker compose --env-file deploy/.env.demo \
    ```
 
    在 `deploy/.env.demo` 中填写：
-   - `RENOFLOW_DOMAIN=renoflow.example.com` 与 `CORS_ORIGINS=https://renoflow.example.com`
+   - `RENOFLOW_DOMAIN=renoflow.example.com`（`CORS_ORIGINS` 留空时默认自动推导为 `https://${RENOFLOW_DOMAIN}`，也可按需显式设置多个逗号分隔来源）
    - `SECRET_KEY`（上一步生成的 64 位随机十六进制串）
    - `CLOUDFLARE_TUNNEL_TOKEN`（第 2 步复制的 Tunnel Token）
    - 云端 OpenAI 兼容模型（推荐在服务商控制台设置月度消费上限，如 20 元/月）：
@@ -176,6 +176,8 @@ docker compose --env-file deploy/.env.demo \
    # 无模型 Key 时的本地/预检模式（跳过实时 LLM 生成，仍验证隔离、SSE 与知识库引用链路）
    python3 scripts/smoke_demo_public.py --base-url http://127.0.0.1:4188 --skip-ai
    ```
+
+   > 说明：完整模式（不带 `--skip-ai`）每次运行会新建 2 个 `demo-*` 临时沙箱并消耗 1 次 `DEMO_MAX_ANALYSES_PER_DAY` 额度；后续可通过第 6 步清理脚本自动回收。
 
 6. **过期演示沙箱定时清理（`demo-*` 留存治理）**
 

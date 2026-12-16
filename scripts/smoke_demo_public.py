@@ -123,7 +123,7 @@ def _http_sse(
                 if line.startswith("event:"):
                     event_name = line[len("event:") :].strip() or "message"
                 elif line.startswith("data:"):
-                    data_lines.append(line[len("data:") :].lstrip())
+                    data_lines.append(line[len("data:") :].removeprefix(" "))
             if data_lines:
                 raw_data = "\n".join(data_lines)
                 try:
