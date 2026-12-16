@@ -45,6 +45,13 @@ class Settings(BaseSettings):
     ai_image_api_key: str = ""
     ai_image_model: str = ""
     ai_image_size: str = "1536x1024"
+    ai_image_edit_mode: Literal["auto", "edits", "generations"] = "auto"
+    ai_asr_base_url: str = ""
+    ai_asr_api_key: str = ""
+    ai_asr_model: str = "large-v3-turbo"
+    ai_asr_timeout: float = 45.0
+    ai_fast_model: str = ""
+    ai_semantic_guardrail: bool = False
     ai_input_cost_per_1m: float = 0.0
     ai_output_cost_per_1m: float = 0.0
     cors_origins: str = "http://localhost:4188,http://localhost:5174,http://localhost:5173"

@@ -434,7 +434,17 @@ class RoomRenderGenerateRequest(Input):
     style: str | None = Field(default=None, max_length=80)
     extra_notes: str = Field(default="", max_length=1000)
     snapshot_b64: str | None = Field(default=None, max_length=12_000_000)
+    reference_render_id: str | None = Field(default=None, max_length=64)
     publish_to_customer: bool = False
+
+
+class TranscriptionOut(BaseModel):
+    text: str
+    model: str
+    language: str | None = None
+    duration_seconds: float | None = None
+    latency_ms: int = 0
+    trace_id: str | None = None
 
 
 class RoomRenderPatch(Input):

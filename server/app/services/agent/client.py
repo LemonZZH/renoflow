@@ -93,12 +93,14 @@ class OpenAICompatibleProvider:
         operation: str = "chat",
         tools: list[dict[str, Any]] | None = None,
         tool_choice: str | None = None,
+        model_override: str | None = None,
     ) -> tuple[dict[str, Any], CallMetrics]:
         url = settings.ai_base_url.rstrip("/") + "/chat/completions"
         headers = self._headers()
         max_attempts = max(1, settings.ai_max_retries + 1)
         started = time.perf_counter()
-        metrics = CallMetrics(provider=settings.ai_provider, model=settings.ai_model, attempts=0)
+        effective_model = (model_override or "").strip() or settings.ai_model
+        metrics = CallMetrics(provider=settings.ai_provider, model=effective_model, attempts=0)
         active_tools = tools
         active_choice = tool_choice
         attempt = 0
@@ -106,7 +108,13 @@ class OpenAICompatibleProvider:
         while attempt < max_attempts:
             metrics.attempts = attempt + 1
             try:
-                payload = self._build_payload(messages, stream=False, tools=active_tools, tool_choice=active_choice)
+                payload = self._build_payload(
+                    messages,
+                    stream=False,
+                    tools=active_tools,
+                    tool_choice=active_choice,
+                    model_override=effective_model,
+                )
                 response = httpx.post(url, headers=headers, json=payload, timeout=settings.ai_timeout)
                 if response.status_code == 400 and active_tools:
                     preview = response.text.lower()

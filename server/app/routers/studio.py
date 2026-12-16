@@ -4,8 +4,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Literal
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse
+import httpx
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -14,12 +15,14 @@ from ..deps import (
     PREFIX,
     CurrentUser,
     audit,
+    check_demo_rate_limit,
     get_current_user,
     get_db,
     get_provider,
     owned,
     require_staff,
 )
+from ..services.asr import ASRNotConfiguredError, MAX_ASR_AUDIO_BYTES, transcribe_audio
 from ..services.catalog import CATALOG_CATEGORIES, list_catalog
 from ..services.render_studio import (
     compile_room_render_spec,
@@ -115,6 +118,55 @@ def _find_spatial_room(db: Session, project: m.Project, room_id: str) -> tuple[s
     return plan, room
 
 
+@router.post("/audio/transcriptions", response_model=s.TranscriptionOut)
+async def create_audio_transcription(
+    request: Request,
+    file: UploadFile = File(...),
+    language: str = Form("zh"),
+    prompt: str = Form(""),
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    check_demo_rate_limit(request, "asr")
+    raw_bytes = await file.read(MAX_ASR_AUDIO_BYTES + 1)
+    try:
+        result = transcribe_audio(
+            raw_bytes,
+            filename=file.filename,
+            content_type=file.content_type,
+            language=language,
+            prompt=prompt,
+        )
+    except ASRNotConfiguredError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    except httpx.TimeoutException as exc:
+        raise HTTPException(504, "语音识别服务响应超时，请缩短录音或稍后重试") from exc
+    except httpx.HTTPStatusError as exc:
+        status = exc.response.status_code if exc.response is not None else 502
+        raise HTTPException(502, f"语音识别服务返回异常（HTTP {status}），请检查 AI_ASR_BASE_URL 配置") from exc
+    except httpx.HTTPError as exc:
+        raise HTTPException(502, "无法连接语音识别服务，请检查 AI_ASR_BASE_URL 配置") from exc
+
+    actor = db.get(m.User, user.id)
+    if actor is not None:
+        audit(
+            db,
+            user,
+            "transcribe_audio",
+            actor,
+            {
+                "model": result["model"],
+                "language": result["language"],
+                "audio_bytes": len(raw_bytes),
+                "text_length": len(result["text"]),
+                "duration_seconds": result["duration_seconds"],
+                "latency_ms": result["latency_ms"],
+            },
+        )
+        db.commit()
+    return result
+
+
 @router.get("/catalog/items")
 def get_catalog_items(
     category: str | None = Query(default=None),
@@ -180,6 +232,11 @@ def create_ai_room_render(
 ):
     project = owned(db, m.Project, project_id, user)
     plan, room = _find_spatial_room(db, project, body.room_id)
+    reference_render: m.RoomRender | None = None
+    if body.reference_render_id:
+        reference_render = owned(db, m.RoomRender, body.reference_render_id, user)
+        if reference_render.project_id != project.id:
+            raise HTTPException(400, "风格参照效果图必须属于当前项目")
     resolved_style = (body.style or "").strip() or plan.style
     render = generate_room_render(
         db,
@@ -189,6 +246,7 @@ def create_ai_room_render(
         style=resolved_style,
         snapshot_b64=body.snapshot_b64,
         extra_notes=body.extra_notes,
+        reference_render=reference_render,
         publish_to_customer=body.publish_to_customer,
     )
     audit(
@@ -196,7 +254,13 @@ def create_ai_room_render(
         user,
         "generate_room_render",
         render,
-        {"room_id": room.id, "source": render.source, "status": render.status},
+        {
+            "room_id": room.id,
+            "source": render.source,
+            "status": render.status,
+            "generation_mode": (render.spec_json or {}).get("generation_mode"),
+            "reference_render_id": reference_render.id if reference_render else None,
+        },
     )
     db.commit()
     return serialize_room_render(render)

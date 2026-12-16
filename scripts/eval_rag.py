@@ -91,6 +91,9 @@ def main() -> int:
     parser.add_argument("--embedding-base-url", default="")
     parser.add_argument("--embedding-model", default="text-embedding-bge-m3")
     parser.add_argument("--embedding-dim", type=int, default=1024)
+    parser.add_argument("--rerank-url", default=os.environ.get("AI_RERANK_URL", ""))
+    parser.add_argument("--rerank-model", default=os.environ.get("AI_RERANK_MODEL", ""))
+    parser.add_argument("--rerank-api-key", default=os.environ.get("AI_RERANK_API_KEY", ""))
     parser.add_argument("--output-md", default="")
     parser.add_argument("--explain", action="store_true", help="Run EXPLAIN (ANALYZE, BUFFERS) on pgvector query")
     parser.add_argument("--verbose-misses", action="store_true", help="Print non-Rank-1 cases for diagnostics")
@@ -114,9 +117,14 @@ def main() -> int:
     from sqlalchemy import delete, func, select, text as sql_text
 
     from app import models as m
+    from app.config import settings
     from app.db import Base, SessionLocal, engine, ensure_compat_schema, has_pgvector
     from app.security import CurrentUser
     from app.services.rag import _vec_literal, embed_texts, retrieve_chunks, seed_builtin_kb
+
+    rerank_url = (args.rerank_url or "").strip()
+    rerank_model = (args.rerank_model or "").strip()
+    rerank_api_key = (args.rerank_api_key or "").strip()
 
     Base.metadata.create_all(engine)
     ensure_compat_schema()
@@ -156,20 +164,31 @@ def main() -> int:
         )
         user = CurrentUser(user_row.id, org_id, user_row.name, user_row.role)
 
-        configs = [
-            ("bm25_only", "bm25", False),
-            ("vector_only", "vector", False),
-            ("hybrid_rrf", "hybrid", False),
-            ("hybrid_rrf_rerank", "hybrid", True),
+        configs: list[tuple[str, str, bool, bool]] = [
+            ("bm25_only", "bm25", False, False),
+            ("vector_only", "vector", False, False),
+            ("hybrid_rrf", "hybrid", False, False),
+            ("hybrid_rrf_rerank", "hybrid", True, False),
         ]
+        if rerank_url:
+            configs.append(("hybrid_rrf_rerank_external", "hybrid", True, True))
 
         per_config_records: dict[str, list[dict]] = {}
-        for label, mode, use_rerank in configs:
+        observed_rerank_backends: dict[str, str] = {}
+        for label, mode, use_rerank, use_external_rerank in configs:
+            if use_external_rerank:
+                settings.ai_rerank_url = rerank_url
+                settings.ai_rerank_model = rerank_model or "BAAI/bge-reranker-v2-m3"
+                settings.ai_rerank_api_key = rerank_api_key
+            else:
+                settings.ai_rerank_url = ""
             records: list[dict] = []
             for case in cases:
                 t0 = time.perf_counter()
                 res = retrieve_chunks(db, user, case["query"], top_k=5, mode=mode, use_rerank=use_rerank)
                 latency_ms = round((time.perf_counter() - t0) * 1000, 2)
+                if res.get("rerank_backend"):
+                    observed_rerank_backends[label] = str(res["rerank_backend"])
                 hits = res["hits"]
                 first_rank = None
                 for rank, hit in enumerate(hits, 1):
@@ -221,16 +240,21 @@ def main() -> int:
         type_summary = "（" + " / ".join(f"`{qt}` {cnt} 条" for qt, cnt in counts.items()) + "）"
 
     embed_label = args.embedding_model if args.embedding_provider == "openai" else f"hash-{args.embedding_dim}"
+    rerank_note = (
+        f"  External Rerank：`{observed_rerank_backends.get('hybrid_rrf_rerank_external', rerank_model or 'rerank')}`"
+        if rerank_url
+        else ""
+    )
     lines = [
         f"# RAG 检索对比评测（{time.strftime('%Y-%m-%d %H:%M:%S')}）",
         "",
-        f"- 后端：`{backend}`  Embedding：`{args.embedding_provider}` (`{embed_label}`, dim={args.embedding_dim})",
+        f"- 后端：`{backend}`  Embedding：`{args.embedding_provider}` (`{embed_label}`, dim={args.embedding_dim}){rerank_note}",
         f"- 语料：内置家装知识库 **{len(docs)}** 篇 / **{chunk_count}** 切片（`examples/kb/`）  查询用例：**{len(cases)}** 条{type_summary}（`examples/eval/rag_cases.jsonl`）",
         "",
         "## 总体指标",
         "",
     ]
-    overall_rows = [(label, summarize_records(per_config_records[label])) for label, _, _ in configs]
+    overall_rows = [(label, summarize_records(per_config_records[label])) for label, _, _, _ in configs]
     lines.extend(render_table(overall_rows))
 
     if has_query_types:
@@ -242,7 +266,7 @@ def main() -> int:
             lines.append("")
             sub_rows = [
                 (label, summarize_records([r for r in per_config_records[label] if r["query_type"] == qt]))
-                for label, _, _ in configs
+                for label, _, _, _ in configs
             ]
             lines.extend(render_table(sub_rows))
             lines.append("")
@@ -267,7 +291,7 @@ def main() -> int:
 
     if args.verbose_misses:
         print("=== NON-RANK-1 DIAGNOSTICS ===", file=sys.stderr)
-        for label, _, _ in configs:
+        for label, _, _, _ in configs:
             misses = [r for r in per_config_records[label] if r["rank"] != 1]
             print(f"\n[{label}] non-R@1 count={len(misses)}/{len(cases)}", file=sys.stderr)
             for r in misses:

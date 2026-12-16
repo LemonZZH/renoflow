@@ -95,6 +95,7 @@ def compile_room_render_spec(
     *,
     style: str | None = None,
     extra_notes: str = "",
+    reference_render: m.RoomRender | None = None,
 ) -> dict[str, Any]:
     """Compile a room's hard finishes, catalog SKUs, fixed cabinetry & lighting into bilingual render prompts + spec."""
     resolved_style = (style or "").strip() or "现代原木奶油风"
@@ -152,6 +153,28 @@ def compile_room_render_spec(
 
     notes_clean = (extra_notes or "").strip()
 
+    style_reference: dict[str, Any] | None = None
+    if reference_render is not None and reference_render.project_id == project.id:
+        ref_spec = reference_render.spec_json if isinstance(reference_render.spec_json, dict) else {}
+        ref_hf = ref_spec.get("hard_finish") if isinstance(ref_spec.get("hard_finish"), dict) else {}
+        ref_style = str(reference_render.style or ref_spec.get("style") or resolved_style)
+        ref_floor = str(ref_hf.get("floor_material") or floor_mat)
+        ref_wall = str(ref_hf.get("wall_finish") or wall_mat)
+        ref_ceiling = str(ref_hf.get("ceiling_type") or ceiling_mat)
+        ref_palette = str(ref_hf.get("style_palette") or palette)
+        ref_lighting = str(ref_spec.get("lighting_camera") or "24mm 移轴平视 · 自然窗光 + 3500K 暖色洗墙灯")
+        style_reference = {
+            "render_id": reference_render.id,
+            "room_id": reference_render.room_id,
+            "room_name": reference_render.room_name,
+            "style": ref_style,
+            "floor_material": ref_floor,
+            "wall_finish": ref_wall,
+            "ceiling_type": ref_ceiling,
+            "style_palette": ref_palette,
+            "lighting_camera": ref_lighting,
+        }
+
     prompt_zh_parts = [
         f"【项目】{project.name} · {room.name}（约 {room.area_sqm}㎡，净尺寸 {room.width:.1f}m×{room.depth:.1f}m×高 {room.height:.1f}m）",
         f"【整体风格】{resolved_style}；色彩体系：{palette}",
@@ -159,6 +182,14 @@ def compile_room_render_spec(
     ]
     if zh_item_phrases:
         prompt_zh_parts.append(f"【锁定家具/家电/定制柜】{'、'.join(zh_item_phrases)}")
+    if style_reference is not None:
+        prompt_zh_parts.append(
+            f"【多房间风格一致性约束（参照：{style_reference['room_name']}）】"
+            f"严格继承参照空间「{style_reference['room_name']}」（{style_reference['style']}）的"
+            f"木纹与地面基调（{style_reference['floor_material']}）、墙面色号与漆面质感（{style_reference['wall_finish']}）、"
+            f"统一色彩体系（{style_reference['style_palette']}）及灯光色温（{style_reference['lighting_camera']}），"
+            "确保跨房间材质质感、木色与暖光色温连贯一致。"
+        )
     if notes_clean:
         prompt_zh_parts.append(f"【补充要求】{notes_clean}")
     prompt_zh_parts.append(
@@ -173,12 +204,22 @@ def compile_room_render_spec(
         if en_item_phrases
         else "Thoughtfully styled with clean built-in storage and minimalist residential furnishings."
     )
+    style_ref_en_clause = ""
+    if style_reference is not None:
+        ref_style_en = _style_to_en(style_reference["style"])
+        style_ref_en_clause = (
+            f" Multi-room style consistency lock (referencing {style_reference['room_name']}, {ref_style_en}): "
+            f"strictly match the reference room's exact wood grain and flooring tone ({style_reference['floor_material']}), "
+            f"wall paint tone and matte plaster texture ({style_reference['wall_finish']}), "
+            f"color palette ({style_reference['style_palette']}), and 3500K lighting temperature/exposure "
+            "so both rooms belong seamlessly to the same residence."
+        )
     extra_en_clause = f" Additional designer note: {notes_clean}." if notes_clean else ""
     prompt_en = (
         f"Architectural interior photography of a {room_en} ({room.area_sqm:.1f} sqm, "
         f"{room.width:.1f}m x {room.depth:.1f}m, ceiling height {room.height:.1f}m), {style_en}. "
         f"Hard finishes: {hf_en}. "
-        f"{items_en_clause}{extra_en_clause} "
+        f"{items_en_clause}{style_ref_en_clause}{extra_en_clause} "
         "Shot on full-frame 24mm tilt-shift architectural lens at eye level, balanced soft natural daylight "
         "blended with warm 3500K indirect cove and recessed lighting, ultra-realistic wood grain, matte plaster, "
         "fabric and stone reflections, editorial Architectural Digest quality, photorealistic, no text, no watermark."
@@ -209,12 +250,38 @@ def compile_room_render_spec(
         "extra_notes": notes_clean,
         "estimated_budget_yuan": room.budget_estimate_yuan,
     }
+    if style_reference is not None:
+        spec_json["style_reference"] = style_reference
     return {
         "style": resolved_style,
         "prompt_zh": prompt_zh,
         "prompt_en": prompt_en,
         "spec_json": spec_json,
     }
+
+
+def _extract_image_bytes(body: dict[str, Any]) -> bytes:
+    items = body.get("data") or []
+    if not items:
+        raise ValueError("图像生成接口未返回 data 结果")
+    first = items[0]
+    if first.get("b64_json"):
+        return base64.b64decode(first["b64_json"])
+    if first.get("url"):
+        dl = httpx.get(str(first["url"]), timeout=max(20.0, float(settings.ai_timeout)))
+        dl.raise_for_status()
+        return dl.content
+    raise ValueError("图像生成响应缺少 b64_json 或 url 字段")
+
+
+def _snapshot_to_png_bytes(snapshot_path: str) -> bytes:
+    raw = Path(snapshot_path).read_bytes()
+    if Path(snapshot_path).suffix.lower() == ".png":
+        return raw
+    with Image.open(BytesIO(raw)) as img:
+        buf = BytesIO()
+        img.convert("RGBA").save(buf, format="PNG")
+        return buf.getvalue()
 
 
 def _call_openai_image_api(prompt_en: str) -> tuple[bytes, str, int]:
@@ -237,21 +304,39 @@ def _call_openai_image_api(prompt_en: str) -> tuple[bytes, str, int]:
         timeout=max(30.0, float(settings.ai_timeout)),
     )
     resp.raise_for_status()
-    body = resp.json()
-    items = body.get("data") or []
-    if not items:
-        raise ValueError("图像生成接口未返回 data 结果")
-    first = items[0]
-    if first.get("b64_json"):
-        img_bytes = base64.b64decode(first["b64_json"])
-    elif first.get("url"):
-        dl = httpx.get(str(first["url"]), timeout=max(20.0, float(settings.ai_timeout)))
-        dl.raise_for_status()
-        img_bytes = dl.content
-    else:
-        raise ValueError("图像生成响应缺少 b64_json 或 url 字段")
+    img_bytes = _extract_image_bytes(resp.json())
     latency_ms = round((time.perf_counter() - started) * 1000)
     return img_bytes, model, latency_ms
+
+
+def _call_openai_image_edits_api(prompt_en: str, snapshot_path: str) -> tuple[bytes, str, int]:
+    base_url = settings.ai_image_base_url.strip().rstrip("/")
+    model = settings.ai_image_model.strip()
+    api_key = settings.ai_image_api_key.strip() or settings.ai_api_key.strip()
+    headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+    png_bytes = _snapshot_to_png_bytes(snapshot_path)
+    form_data = {
+        "model": model,
+        "prompt": prompt_en,
+        "size": settings.ai_image_size or "1536x1024",
+        "n": "1",
+        "response_format": "b64_json",
+    }
+    started = time.perf_counter()
+    resp = httpx.post(
+        f"{base_url}/images/edits",
+        headers=headers,
+        data=form_data,
+        files={"image": ("snapshot.png", png_bytes, "image/png")},
+        timeout=max(30.0, float(settings.ai_timeout)),
+    )
+    resp.raise_for_status()
+    img_bytes = _extract_image_bytes(resp.json())
+    latency_ms = round((time.perf_counter() - started) * 1000)
+    return img_bytes, model, latency_ms
+
+
+_EDITS_FALLBACK_STATUSES: frozenset[int] = frozenset({400, 404, 405, 422, 501})
 
 
 def generate_room_render(
@@ -263,10 +348,17 @@ def generate_room_render(
     style: str | None = None,
     snapshot_b64: str | None = None,
     extra_notes: str = "",
+    reference_render: m.RoomRender | None = None,
     publish_to_customer: bool = False,
 ) -> m.RoomRender:
-    """Compile room spec, persist optional 3D snapshot, and invoke OpenAI-compatible image API if configured."""
-    compiled = compile_room_render_spec(project, room, style=style, extra_notes=extra_notes)
+    """Compile room spec, persist optional 3D snapshot, and invoke OpenAI-compatible image API (I2I or T2I) if configured."""
+    compiled = compile_room_render_spec(
+        project,
+        room,
+        style=style,
+        extra_notes=extra_notes,
+        reference_render=reference_render,
+    )
     snapshot_path = _save_snapshot_b64(snapshot_b64) if snapshot_b64 else None
 
     image_path: str | None = None
@@ -276,18 +368,47 @@ def generate_room_render(
     spec_json = dict(compiled["spec_json"])
 
     if settings.ai_image_base_url.strip() and settings.ai_image_model.strip():
+        edit_mode = settings.ai_image_edit_mode
+        use_edits = bool(snapshot_path and edit_mode in {"auto", "edits"})
         try:
-            raw_bytes, model_used, latency_ms = _call_openai_image_api(compiled["prompt_en"])
-            image_path, _ = save_validated_image_bytes(raw_bytes, prefix="ai_render")
-            source = "ai_generated"
-            spec_json["image_generation_mode"] = "openai_compatible_api"
+            if use_edits and snapshot_path is not None:
+                try:
+                    raw_bytes, model_used, latency_ms = _call_openai_image_edits_api(
+                        compiled["prompt_en"],
+                        snapshot_path,
+                    )
+                    image_path, _ = save_validated_image_bytes(raw_bytes, prefix="ai_render")
+                    source = "ai_generated"
+                    spec_json["generation_mode"] = "image_to_image"
+                    spec_json["image_generation_mode"] = "image_to_image"
+                except httpx.HTTPStatusError as edits_exc:
+                    status_code = edits_exc.response.status_code if edits_exc.response is not None else 0
+                    if edit_mode == "auto" and status_code in _EDITS_FALLBACK_STATUSES:
+                        raw_bytes, model_used, latency_ms = _call_openai_image_api(compiled["prompt_en"])
+                        image_path, _ = save_validated_image_bytes(raw_bytes, prefix="ai_render")
+                        source = "ai_generated"
+                        spec_json["generation_mode"] = "text_to_image_fallback"
+                        spec_json["image_generation_mode"] = "text_to_image_fallback"
+                        spec_json["generation_notice"] = (
+                            f"图像服务不支持 /images/edits（HTTP {status_code}），已自动回退文生图 /images/generations 完成生成。"
+                        )
+                    else:
+                        raise
+            else:
+                raw_bytes, model_used, latency_ms = _call_openai_image_api(compiled["prompt_en"])
+                image_path, _ = save_validated_image_bytes(raw_bytes, prefix="ai_render")
+                source = "ai_generated"
+                spec_json["generation_mode"] = "text_to_image"
+                spec_json["image_generation_mode"] = "openai_compatible_api"
         except Exception as exc:
             source = "prompt_ready"
+            spec_json["generation_mode"] = "prompt_ready"
             spec_json["image_generation_mode"] = "fallback_prompt_ready"
             spec_json["generation_notice"] = (
                 f"图像生成接口调用失败（{type(exc).__name__}），已保留完整建筑摄影提示词与 3D 构图底图，可重试或手动上传设计师精修图。"
             )
     else:
+        spec_json["generation_mode"] = "prompt_ready"
         spec_json["image_generation_mode"] = "prompt_ready_unconfigured"
         spec_json["generation_notice"] = (
             "未配置 AI_IMAGE_BASE_URL / AI_IMAGE_MODEL，已生成精准建筑摄影级中英文 Prompt 与 3D 底图；"

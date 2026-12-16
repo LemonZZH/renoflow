@@ -137,35 +137,67 @@ def _vector_scores(
     return scores, "sqlite"
 
 
-def _rerank_candidates(query: str, candidates: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    if not candidates:
-        return []
-    if settings.ai_rerank_url.strip():
-        headers = {"Authorization": f"Bearer {settings.ai_rerank_api_key}"} if settings.ai_rerank_api_key else {}
-        try:
-            resp = httpx.post(
-                settings.ai_rerank_url.strip(),
-                headers=headers,
-                json={
-                    "model": settings.ai_rerank_model or "rerank",
-                    "query": query,
-                    "documents": [c["content"] for c in candidates],
-                    "top_n": len(candidates),
-                },
-                timeout=min(settings.ai_timeout, 20.0),
-            )
-            resp.raise_for_status()
-            results = resp.json().get("results") or []
-            scored = []
-            for item in results:
-                idx = int(item["index"])
-                cand = {**candidates[idx], "rerank_score": round(float(item["relevance_score"]), 6)}
-                scored.append(cand)
-            if scored:
-                return sorted(scored, key=lambda x: x["rerank_score"], reverse=True)
-        except Exception:
-            pass
+def _external_rerank(query: str, candidates: list[dict[str, Any]]) -> list[dict[str, Any]] | None:
+    """Invoke external cross-encoder reranker supporting both Cohere/SiliconFlow/Jina (`results`) and vLLM/BGE (`data`)."""
+    url = settings.ai_rerank_url.strip()
+    if not url or not candidates:
+        return None
+    api_key = settings.ai_rerank_api_key.strip()
+    headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+    model = settings.ai_rerank_model.strip() or "rerank"
+    try:
+        resp = httpx.post(
+            url,
+            headers=headers,
+            json={
+                "model": model,
+                "query": query,
+                "documents": [c["content"] for c in candidates],
+                "top_n": len(candidates),
+            },
+            timeout=min(float(settings.ai_timeout), 20.0),
+        )
+        resp.raise_for_status()
+        body = resp.json()
+        raw_items = body.get("results") if isinstance(body, dict) else None
+        if not raw_items and isinstance(body, dict):
+            raw_items = body.get("data")
+        if not isinstance(raw_items, list):
+            return None
 
+        best_by_idx: dict[int, float] = {}
+        for item in raw_items:
+            if not isinstance(item, dict) or "index" not in item:
+                continue
+            idx = int(item["index"])
+            if idx < 0 or idx >= len(candidates):
+                continue
+            raw_score = item.get("relevance_score")
+            if raw_score is None:
+                raw_score = item.get("score")
+            if raw_score is None:
+                continue
+            score = round(float(raw_score), 6)
+            if idx not in best_by_idx or score > best_by_idx[idx]:
+                best_by_idx[idx] = score
+
+        if not best_by_idx:
+            return None
+        scored = [
+            {**candidates[idx], "rerank_score": score}
+            for idx, score in best_by_idx.items()
+        ]
+        return sorted(scored, key=lambda x: x["rerank_score"], reverse=True)
+    except Exception as exc:
+        logger.warning(
+            "External rerank (%s) failed (%s); falling back to builtin_calibrated",
+            model,
+            type(exc).__name__,
+        )
+        return None
+
+
+def _builtin_rerank(query: str, candidates: list[dict[str, Any]]) -> list[dict[str, Any]]:
     # Built-in cross-feature reranker: min-max calibrated RRF + vector + BM25 + pool-IDF coverage & title/section match
     def _minmax(values: list[float]) -> list[float]:
         if not values:
@@ -220,6 +252,21 @@ def _rerank_candidates(query: str, candidates: list[dict[str, Any]]) -> list[dic
     return sorted(reranked, key=lambda x: x["rerank_score"], reverse=True)
 
 
+def _rerank_candidates_with_backend(query: str, candidates: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], str]:
+    if not candidates:
+        return [], "builtin_calibrated"
+    ext = _external_rerank(query, candidates)
+    if ext is not None:
+        model = settings.ai_rerank_model.strip() or "rerank"
+        return ext, f"external:{model}"
+    return _builtin_rerank(query, candidates), "builtin_calibrated"
+
+
+def _rerank_candidates(query: str, candidates: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    ranked, _ = _rerank_candidates_with_backend(query, candidates)
+    return ranked
+
+
 def retrieve_chunks(
     db: Session,
     user: CurrentUser,
@@ -238,6 +285,7 @@ def retrieve_chunks(
             "query": query,
             "mode": mode,
             "reranked": use_rerank,
+            "rerank_backend": "builtin_calibrated" if use_rerank else "none",
             "backend": "pgvector" if _has_pgvector() else "sqlite",
             "embedding_model": _current_embedding_spec()[0],
             "latency_ms": round((time.perf_counter() - started) * 1000),
@@ -255,6 +303,7 @@ def retrieve_chunks(
     if not chunks:
         return {
             "query": query, "mode": mode, "reranked": use_rerank,
+            "rerank_backend": "builtin_calibrated" if use_rerank else "none",
             "backend": "pgvector" if _has_pgvector() else "sqlite",
             "embedding_model": _current_embedding_spec()[0],
             "latency_ms": round((time.perf_counter() - started) * 1000), "hits": [],
@@ -319,11 +368,17 @@ def retrieve_chunks(
         )
 
     pool = ordered[: max(top_k * 3, 12)]
-    final_hits = _rerank_candidates(query, pool)[:top_k] if use_rerank else ordered[:top_k]
+    if use_rerank:
+        ranked, rerank_backend = _rerank_candidates_with_backend(query, pool)
+        final_hits = ranked[:top_k]
+    else:
+        final_hits = ordered[:top_k]
+        rerank_backend = "none"
     return {
         "query": query,
         "mode": mode,
         "reranked": use_rerank,
+        "rerank_backend": rerank_backend,
         "backend": backend,
         "embedding_model": embed_model,
         "latency_ms": round((time.perf_counter() - started) * 1000),

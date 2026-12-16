@@ -34,6 +34,10 @@ def health():
         "demo_mode": settings.demo_mode,
         "demo_daily_limit": settings.demo_max_analyses_per_day if settings.demo_mode else None,
         "staff_auth": "demo" if settings.demo_mode else "password",
+        "asr_enabled": bool(settings.ai_asr_base_url.strip()),
+        "image_gen_enabled": bool(settings.ai_image_base_url.strip() and settings.ai_image_model.strip()),
+        "rerank_enabled": bool(settings.ai_rerank_url.strip()),
+        "semantic_guardrail_enabled": bool(settings.ai_semantic_guardrail),
     }
 
 

@@ -70,7 +70,10 @@ from .embeddings import (
 )
 from .retrieval import (
     _bm25_scores,
+    _builtin_rerank,
+    _external_rerank,
     _rerank_candidates,
+    _rerank_candidates_with_backend,
     _vector_scores,
     permitted_documents,
     retrieve_chunks,
@@ -126,6 +129,9 @@ __all__ = [
     "permitted_documents",
     "_bm25_scores",
     "_vector_scores",
+    "_external_rerank",
+    "_builtin_rerank",
+    "_rerank_candidates_with_backend",
     "_rerank_candidates",
     "retrieve_chunks",
     "detect_refusal",

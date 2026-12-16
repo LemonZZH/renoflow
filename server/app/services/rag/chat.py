@@ -12,6 +12,7 @@ from ...security import CurrentUser
 from ..guardrails import (
     GUARDRAIL_BLOCK_ANSWER,
     scan_prompt_injection,
+    semantic_guardrail_check,
     verify_output_for_viewer,
 )
 from .chunking import build_retrieval_query
@@ -281,9 +282,11 @@ def run_knowledge_chat_stream(
     backend = "pgvector" if _has_pgvector() else "sqlite"
     embed_model = _default_embed_model()
 
-    # Step 0: Pre-flight Prompt Injection & Privilege-Escalation Guardrail
+    # Step 0: Pre-flight Prompt Injection & Privilege-Escalation Guardrail (regex + optional semantic classifier)
     guard_started = time.perf_counter()
     input_verdict = scan_prompt_injection(query)
+    if input_verdict.risk_level == "none" and settings.ai_semantic_guardrail:
+        input_verdict = semantic_guardrail_check(provider, query)
     if input_verdict.risk_level == "block":
         yield ("step", record_step({
             "id": next_step_id(),
