@@ -4,7 +4,12 @@ const {
   renovationSteps,
   synthesizeSpatialPlan,
   decorateSpatialPlan,
+  decorateServicePackage,
+  decorateRoomRenders,
+  decorateSiteInspections,
+  formatYuan,
 } = require("../dist/utils/project.js");
+const { renderImageUrl } = require("../dist/utils/api.js");
 const empty = {
   project: { status: "planning" },
   tasks: [],
@@ -83,6 +88,127 @@ const kitchen = decorated.flatRooms.find((r) => r.id === "kitchen");
 assert.ok(kitchen, "kitchen room should exist");
 assert.equal(kitchen.pinBadgeClass, "warn");
 assert.equal(kitchen.decoratedPins[0].categoryLabel, "变更确认");
+assert.ok(kitchen.hardFinishRows.length >= 3, "kitchen hard finish rows should populate");
+assert.ok(kitchen.decoratedCatalogItems.length >= 2, "kitchen catalog items should populate");
+assert.ok(
+  kitchen.decoratedCatalogItems.some((c) => c.sku_id === "fridge-double"),
+  "kitchen should include double-door fridge SKU",
+);
+assert.ok(kitchen.decoratedConcealed.length >= 2, "kitchen concealed systems should populate");
+assert.ok(decorated.concealedSummary.total >= 10, "overall concealed summary should aggregate");
+assert.equal(formatYuan(48500), "¥4.9万");
+assert.equal(formatYuan(3600), "¥3,600");
 console.log(
-  "PASS: renovation stage stepper & interactive spatial room floorplan synthesis",
+  "PASS: renovation stage stepper & interactive spatial room floorplan + catalog/concealed archive",
+);
+
+// Verify VIP vs Standard service package banner decoration
+const vipBanner = decorateServicePackage({
+  project_id: "proj-1",
+  service_tier: "vip_patrol",
+});
+assert.equal(vipBanner.isVip, true);
+assert.ok(vipBanner.headline.includes("VIP"));
+assert.ok(vipBanner.benefits.length >= 3);
+
+const stdBanner = decorateServicePackage(null, "standard");
+assert.equal(stdBanner.isVip, false);
+assert.equal(stdBanner.service_tier, "standard");
+
+// Verify Room Render Gallery decoration & empty fallback
+assert.deepEqual(decorateRoomRenders([]), []);
+assert.deepEqual(decorateRoomRenders(null), []);
+const renders = decorateRoomRenders([
+  {
+    id: "rnd-1",
+    project_id: "proj-1",
+    room_id: "living",
+    room_name: "客厅 / 餐厅",
+    style: "现代原木奶油",
+    source: "ai_generated",
+    status: "published",
+    has_image: true,
+    spec_json: {
+      hard_finish: { floor_material: "暖灰柔光砖", wall_finish: "蛋壳光奶油白" },
+      furniture_skus: [{ name: "三人布艺沙发" }, { name: "实木布艺摇椅" }],
+      appliance_skus: [{ name: "双开门零嵌冰箱" }],
+    },
+    updated_at: "2026-12-17T09:15:00Z",
+  },
+  {
+    id: "rnd-2",
+    project_id: "proj-1",
+    room_id: "kitchen",
+    room_name: "厨房",
+    source: "prompt_ready",
+    status: "approved",
+    has_image: false,
+    has_snapshot: true,
+  },
+]);
+assert.equal(renders.length, 2);
+assert.equal(renders[0].statusLabel, "待您确认");
+assert.equal(renders[0].canApprove, true);
+assert.equal(renders[0].highlights.length, 5);
+assert.ok(renders[0].highlights.includes("双开门零嵌冰箱"));
+assert.ok(renders[0].preferredImageUrl.endsWith("/api/v1/renders/rnd-1/image"));
+assert.equal(renders[1].isApproved, true);
+assert.equal(renders[1].canApprove, false);
+assert.ok(renders[1].preferredImageUrl.endsWith("/api/v1/renders/rnd-2/image?kind=snapshot"));
+assert.ok(renderImageUrl("rnd-1").endsWith("/api/v1/renders/rnd-1/image"));
+assert.ok(renderImageUrl("rnd-1", "snapshot").endsWith("/api/v1/renders/rnd-1/image?kind=snapshot"));
+
+// Verify Daily Site Inspection Live Feed decoration & empty fallback
+assert.deepEqual(decorateSiteInspections([]), []);
+assert.deepEqual(decorateSiteInspections(undefined), []);
+const inspections = decorateSiteInspections([
+  {
+    id: "ins-1",
+    project_id: "proj-1",
+    room_id: "bathroom",
+    room_name: "主卫",
+    phase: "waterproof",
+    inspector_name: "李工长",
+    asset_id: "asset-42",
+    notes: "48小时闭水复检，楼下顶面干燥无渗水。",
+    pass_status: "pass",
+    published_to_customer: true,
+    ai_vision_json: {
+      ai_mode: "vision_vlm",
+      summary: "防水涂刷均匀饱满，门槛止水坎规范。",
+      checklist_items: [{ item: "墙面防水高度 ≥1800mm", status: "pass" }],
+      concealed_findings: [
+        { system_type: "waterproofing", status: "verified", note: "48h 闭水无渗漏" },
+      ],
+      detected_defects: [],
+    },
+    created_at: "2026-12-17T10:20:00Z",
+  },
+  {
+    id: "ins-2",
+    project_id: "proj-1",
+    room_id: "kitchen",
+    room_name: "厨房",
+    phase: "mep",
+    pass_status: "warning",
+    ai_vision_json: {
+      ai_mode: "checklist_fallback",
+      summary: "已按水电工艺清单核检",
+      detected_defects: [{ title: "强弱电交叉处需补包锡箔纸", detail: "距地 300mm 位置" }],
+    },
+  },
+]);
+assert.equal(inspections.length, 2);
+assert.equal(inspections[0].passLabel, "质检通过");
+assert.equal(inspections[0].isVisionAI, true);
+assert.equal(inspections[0].dateLabel, "12-17 10:20");
+assert.ok(inspections[0].photoUrl.endsWith("/api/v1/assets/asset-42/download"));
+assert.ok(inspections[0].concealedFindings[0].includes("防水工程"));
+assert.ok(inspections[0].concealedFindings[0].includes("已验收建档"));
+assert.equal(inspections[1].passLabel, "需重点关注");
+assert.equal(inspections[1].isVisionAI, false);
+assert.ok(inspections[1].defects[0].includes("强弱电交叉处需补包锡箔纸"));
+assert.ok(inspections[1].defects[0].includes("距地 300mm 位置"));
+console.log(
+  "PASS: VIP service banner, room render gallery & daily site inspection feed",
 );

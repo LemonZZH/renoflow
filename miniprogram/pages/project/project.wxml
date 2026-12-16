@@ -3,6 +3,30 @@
   <view class="heading project-heading">{{detail.project.name || '项目进展'}}</view>
   <view class="sub">{{detail.project.address || '施工地址待双方确认'}}</view>
 
+  <!-- VIP Cloud Supervision / Service Tier Ribbon -->
+  <view
+    wx:if="{{serviceBanner}}"
+    class="service-banner {{serviceBanner.isVip ? 'service-vip' : 'service-standard'}}"
+  >
+    <view class="service-banner-top">
+      <view class="service-banner-title-row">
+        <view class="service-crown">{{serviceBanner.isVip ? 'VIP' : 'STD'}}</view>
+        <view class="service-banner-title">{{serviceBanner.headline}}</view>
+      </view>
+      <view class="badge {{serviceBanner.isVip ? 'badge-vip' : ''}}">{{serviceBanner.badgeText}}</view>
+    </view>
+    <view class="service-banner-sub">{{serviceBanner.subtitle}}</view>
+    <view class="service-chip-row" wx:if="{{serviceBanner.benefits.length}}">
+      <view
+        wx:for="{{serviceBanner.benefits}}"
+        wx:key="*this"
+        class="service-chip {{serviceBanner.isVip ? 'vip' : ''}}"
+      >
+        {{serviceBanner.isVip ? '✓ ' : '· '}}{{item}}
+      </view>
+    </view>
+  </view>
+
   <view class="hero-card" wx:if="{{summary}}">
     <view class="hero-accent-bar" />
     <view class="row">
@@ -70,7 +94,7 @@
       <view>
         <view class="card-title">户型空间进度图</view>
         <view class="muted">
-          {{spatialPlan.total_area_sqm ? spatialPlan.total_area_sqm + ' ㎡' : ''}}{{spatialPlan.style ? ' · ' + spatialPlan.style : ''}} · 点击房间查看工艺与节点
+          {{spatialPlan.total_area_sqm ? spatialPlan.total_area_sqm + ' ㎡' : ''}}{{spatialPlan.style ? ' · ' + spatialPlan.style : ''}}{{spatialBudgetLabel ? ' · 估算 ' + spatialBudgetLabel : ''}}
         </view>
       </view>
       <view class="pill pill-sage">{{spatialSourceLabel}}</view>
@@ -81,6 +105,9 @@
         <view class="legend-item"><view class="legend-dot done" /><text>已完工</text></view>
         <view class="legend-item"><view class="legend-dot active" /><text>施工中</text></view>
         <view class="legend-item"><view class="legend-dot alert" /><text>待核对 / 风险</text></view>
+      </view>
+      <view class="pill" wx:if="{{concealedSummary.total}}">
+        隐蔽建档 {{concealedSummary.verified}}/{{concealedSummary.total}}
       </view>
     </view>
 
@@ -97,7 +124,7 @@
           <view class="room-top">
             <view>
               <view class="room-name">{{room.name}}</view>
-              <view class="room-area">{{room.area_sqm}} ㎡</view>
+              <view class="room-area">{{room.area_sqm}} ㎡{{room.budgetLabel ? ' · ' + room.budgetLabel : ''}}</view>
             </view>
             <view
               wx:if="{{room.pinBadgeText}}"
@@ -123,41 +150,342 @@
       </view>
     </view>
 
+    <!-- Upgraded Room Inspector with 3 Sub-Tabs -->
     <view class="room-inspector" wx:if="{{selectedRoom}}">
       <view class="inspector-head">
         <view>
           <view class="inspector-title">{{selectedRoom.name}}</view>
-          <view class="inspector-sub">空间面积 {{selectedRoom.area_sqm}} ㎡ · 当前进度 {{selectedRoom.progress_pct}}%</view>
+          <view class="inspector-sub">
+            {{selectedRoom.area_sqm}} ㎡ · 进度 {{selectedRoom.progress_pct}}%{{selectedRoom.budgetLabel ? ' · 参考预算 ' + selectedRoom.budgetLabel : ''}}
+          </view>
         </view>
         <view class="badge {{selectedRoom.toneClass === 'tone-done' ? 'badge-sage' : 'badge-terracotta'}}">
           {{selectedRoom.phaseLabel}}
         </view>
       </view>
 
-      <progress
-        percent="{{selectedRoom.progress_pct}}"
-        activeColor="{{selectedRoom.toneClass === 'tone-done' ? '#2E6F5E' : '#C26D3D'}}"
-        backgroundColor="#E5D8C9"
-        stroke-width="5"
-        border-radius="999"
-      />
-
-      <view class="inspector-material" wx:if="{{selectedRoom.material_note}}">
-        <view class="inspector-label">主材与工艺说明</view>
-        <view class="inspector-material-text">{{selectedRoom.material_note}}</view>
+      <view class="inspector-tabs">
+        <view
+          class="inspector-tab {{roomTab === 'construction' ? 'active' : ''}}"
+          data-tab="construction"
+          bindtap="switchRoomTab"
+        >
+          施工与锚点
+        </view>
+        <view
+          class="inspector-tab {{roomTab === 'catalog' ? 'active' : ''}}"
+          data-tab="catalog"
+          bindtap="switchRoomTab"
+        >
+          硬软装清单{{selectedRoom.catalogCount ? ' (' + selectedRoom.catalogCount + ')' : ''}}
+        </view>
+        <view
+          class="inspector-tab {{roomTab === 'concealed' ? 'active' : ''}}"
+          data-tab="concealed"
+          bindtap="switchRoomTab"
+        >
+          隐蔽工程{{selectedRoom.concealedCount ? ' (' + selectedRoom.concealedVerifiedCount + '/' + selectedRoom.concealedCount + ')' : ''}}
+        </view>
       </view>
 
-      <view class="pin-list" wx:if="{{selectedRoom.decoratedPins.length}}">
-        <view class="inspector-label">空间验收与风险标记（{{selectedRoom.decoratedPins.length}}）</view>
-        <view class="pin-row" wx:for="{{selectedRoom.decoratedPins}}" wx:key="id">
-          <view class="pin-tag {{item.severityClass}}">{{item.categoryLabel}}</view>
-          <view class="pin-copy">
-            <view class="pin-label">{{item.label}}</view>
-            <view class="pin-detail" wx:if="{{item.detail}}">{{item.detail}}</view>
+      <!-- Tab 1: Construction & Anchors -->
+      <view wx:if="{{roomTab === 'construction'}}">
+        <view class="inspector-metrics-row" wx:if="{{selectedRoom.budgetLabel}}">
+          <view class="inspector-metric-pill">
+            <text class="inspector-metric-k">参考预算</text>
+            <text class="inspector-metric-v">{{selectedRoom.budgetLabel}}</text>
+          </view>
+          <view class="inspector-metric-pill">
+            <text class="inspector-metric-k">当前阶段</text>
+            <text class="inspector-metric-v">{{selectedRoom.phaseLabel}}</text>
+          </view>
+        </view>
+
+        <progress
+          percent="{{selectedRoom.progress_pct}}"
+          activeColor="{{selectedRoom.toneClass === 'tone-done' ? '#2E6F5E' : '#C26D3D'}}"
+          backgroundColor="#E5D8C9"
+          stroke-width="5"
+          border-radius="999"
+        />
+
+        <view class="inspector-material" wx:if="{{selectedRoom.material_note}}">
+          <view class="inspector-label">主材与工艺说明</view>
+          <view class="inspector-material-text">{{selectedRoom.material_note}}</view>
+        </view>
+
+        <view class="pin-list" wx:if="{{selectedRoom.decoratedPins.length}}">
+          <view class="inspector-label">空间验收与风险锚点（{{selectedRoom.decoratedPins.length}}）</view>
+          <view class="pin-row" wx:for="{{selectedRoom.decoratedPins}}" wx:key="id">
+            <view class="pin-tag {{item.severityClass}}">{{item.categoryLabel}}</view>
+            <view class="pin-copy">
+              <view class="pin-label">{{item.label}}</view>
+              <view class="pin-detail" wx:if="{{item.detail}}">{{item.detail}}</view>
+            </view>
+          </view>
+        </view>
+        <view class="muted" wx:else style="margin-top: 14rpx;">该空间当前无风险或待确认节点，按计划推进中。</view>
+      </view>
+
+      <!-- Tab 2: Hard-Finish & Soft Catalog BOM -->
+      <view wx:if="{{roomTab === 'catalog'}}">
+        <view class="inspector-material" wx:if="{{selectedRoom.hardFinishRows.length}}">
+          <view class="row" style="margin-bottom: 10rpx;">
+            <view class="inspector-label" style="margin-bottom: 0;">硬装材质组合</view>
+            <view class="pill pill-terracotta" wx:if="{{selectedRoom.hardFinishPreset}}">{{selectedRoom.hardFinishPreset}}</view>
+          </view>
+          <view class="kv-grid">
+            <view class="kv-row" wx:for="{{selectedRoom.hardFinishRows}}" wx:key="key">
+              <view class="kv-label">{{item.label}}</view>
+              <view class="kv-value">{{item.value}}</view>
+            </view>
+          </view>
+        </view>
+
+        <view class="catalog-section" wx:if="{{selectedRoom.decoratedCatalogItems.length}}">
+          <view class="row" style="margin-bottom: 10rpx;">
+            <view class="inspector-label" style="margin-bottom: 0;">已选家具 / 家电 / 定制柜（{{selectedRoom.catalogCount}}）</view>
+            <view class="muted" wx:if="{{selectedRoom.catalogTotalLabel}}">小计 {{selectedRoom.catalogTotalLabel}}</view>
+          </view>
+          <view class="catalog-item-row" wx:for="{{selectedRoom.decoratedCatalogItems}}" wx:key="id">
+            <view class="catalog-item-main">
+              <view class="catalog-item-head">
+                <view class="catalog-cat-tag">{{item.categoryLabel}}</view>
+                <view class="catalog-item-name">{{item.name}}</view>
+              </view>
+              <view class="catalog-item-meta" wx:if="{{item.variant || item.dimensionText}}">
+                {{item.variant}}{{item.variant && item.dimensionText ? ' · ' : ''}}{{item.dimensionText}}
+              </view>
+            </view>
+            <view class="catalog-item-right">
+              <view class="catalog-item-price" wx:if="{{item.priceLabel}}">{{item.priceLabel}}</view>
+              <view class="catalog-item-qty">{{item.quantityText}}</view>
+            </view>
+          </view>
+        </view>
+
+        <view class="muted" wx:if="{{!selectedRoom.hardFinishRows.length && !selectedRoom.decoratedCatalogItems.length}}" style="margin-top: 10rpx;">
+          该空间的硬装材质与家具家电 SKU 尚在选品核对中，确认后将自动同步清单。
+        </view>
+      </view>
+
+      <!-- Tab 3: Concealed Systems Digital Archive -->
+      <view wx:if="{{roomTab === 'concealed'}}">
+        <view class="archive-intro">
+          <view class="archive-intro-title">业主隐蔽工程数字档案</view>
+          <view class="archive-intro-sub">
+            记录水电管线、防水打压、燃气安全与固定柜锁位，入住后 5–10 年维保随时可查。
+          </view>
+        </view>
+
+        <view class="concealed-list" wx:if="{{selectedRoom.decoratedConcealed.length}}">
+          <view class="concealed-item" wx:for="{{selectedRoom.decoratedConcealed}}" wx:key="id">
+            <view class="concealed-head">
+              <view class="concealed-title-wrap">
+                <view class="concealed-type-tag">{{item.typeLabel}}</view>
+                <view class="concealed-name">{{item.label}}</view>
+              </view>
+              <view class="badge {{item.statusClass}}">{{item.statusLabel}}</view>
+            </view>
+            <view class="concealed-spec" wx:if="{{item.spec}}">{{item.spec}}</view>
+            <view class="concealed-note" wx:if="{{item.checkpoint_note}}">验收备忘：{{item.checkpoint_note}}</view>
+          </view>
+        </view>
+        <view class="muted" wx:else style="margin-top: 10rpx;">
+          该空间暂无已登记的隐蔽工程项，水电与防水施工完成后将自动建档留存。
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- Room Render Gallery Card -->
+  <view class="card render-gallery-card">
+    <view class="section-title">
+      <view>
+        <view class="card-title">空间效果图画廊</view>
+        <view class="muted">预览已发布的各空间效果，满意可一键确认或反馈调整意见</view>
+      </view>
+      <view class="pill {{renders.length ? 'pill-terracotta' : ''}}">
+        {{renders.length ? renders.length + ' 张方案' : '筹备中'}}
+      </view>
+    </view>
+
+    <view wx:if="{{renders.length}}">
+      <view class="render-item-card" wx:for="{{renders}}" wx:key="id">
+        <view class="row-start" style="margin-bottom: 14rpx;">
+          <view>
+            <view class="render-room-title">{{item.room_name}}</view>
+            <view class="muted">
+              {{item.style || '定制空间方案'}} · {{item.sourceLabel}}{{item.updatedLabel ? ' · ' + item.updatedLabel : ''}}
+            </view>
+          </view>
+          <view class="badge {{item.statusClass}}">{{item.statusLabel}}</view>
+        </view>
+
+        <view class="render-media-box" data-id="{{item.id}}" bindtap="previewRender">
+          <image
+            wx:if="{{item.previewSrc}}"
+            class="render-image"
+            src="{{item.previewSrc}}"
+            mode="aspectFill"
+          />
+          <view wx:else class="render-placeholder">
+            <view class="render-placeholder-tag">{{item.sourceLabel}}</view>
+            <view class="render-placeholder-title">{{item.room_name}} · 空间光影与软硬装方案</view>
+            <view class="render-placeholder-desc clamp-text" wx:if="{{item.prompt_zh}}">
+              {{item.prompt_zh}}
+            </view>
+            <view class="render-placeholder-desc" wx:else>
+              高清效果图正在同步渲染或待设计师上传精修成图。
+            </view>
+          </view>
+          <view class="render-preview-hint" wx:if="{{item.previewSrc}}">点击预览大图</view>
+        </view>
+
+        <view class="render-highlights" wx:if="{{item.highlights.length}}">
+          <view class="highlight-chip" wx:for="{{item.highlights}}" wx:for-item="hl" wx:key="*this">
+            {{hl}}
+          </view>
+        </view>
+
+        <view class="render-feedback-box" wx:if="{{item.customer_feedback}}">
+          <text class="render-feedback-label">您的调整意见：</text>
+          <text>{{item.customer_feedback}}</text>
+        </view>
+
+        <view class="render-actions">
+          <button
+            wx:if="{{item.canApprove}}"
+            class="render-btn-approve"
+            hover-class="button-hover"
+            data-id="{{item.id}}"
+            bindtap="approveRender"
+            disabled="{{reviewBusyId === item.id}}"
+          >
+            ✓ 确认满意
+          </button>
+          <view wx:else class="render-approved-note">✓ 您已确认满意</view>
+          <button
+            class="render-btn-revise"
+            hover-class="button-hover"
+            data-id="{{item.id}}"
+            bindtap="openRenderFeedback"
+            disabled="{{reviewBusyId === item.id}}"
+          >
+            {{feedbackRenderId === item.id ? '收起意见栏' : '反馈调整意见'}}
+          </button>
+        </view>
+
+        <!-- Inline Feedback Input Drawer -->
+        <view class="feedback-drawer" wx:if="{{feedbackRenderId === item.id}}">
+          <view class="inspector-label">请写下您希望调整的颜色、材质或软装细节</view>
+          <textarea
+            class="feedback-textarea"
+            value="{{feedbackText}}"
+            bindinput="onFeedbackInput"
+            placeholder="例如：沙发希望换浅一点的米白色，窗帘建议加一层梦幻纱帘..."
+            placeholder-class="input-placeholder"
+            maxlength="400"
+          />
+          <view class="feedback-drawer-actions">
+            <button class="feedback-cancel-btn" bindtap="cancelRenderFeedback">取消</button>
+            <button
+              class="feedback-submit-btn"
+              bindtap="submitRenderFeedback"
+              disabled="{{reviewBusyId === item.id}}"
+            >
+              提交给设计师
+            </button>
           </view>
         </view>
       </view>
-      <view class="muted" wx:else style="margin-top: 14rpx;">该空间当前无风险或待确认节点，按计划推进中。</view>
+    </view>
+
+    <view class="empty compact warm-empty" wx:else>
+      <view class="warm-empty-title">空间效果图筹备中</view>
+      <view class="muted">设计师正在基于您的 3D 户型与硬软装清单准备高清效果图，发布后可在此预览并一键确认。</view>
+    </view>
+  </view>
+
+  <!-- Daily Site Inspection Live Feed Card -->
+  <view class="card inspection-feed-card">
+    <view class="section-title">
+      <view>
+        <view class="card-title">每日工地巡检直播</view>
+        <view class="muted">实拍打卡 · 工序进度 · AI 视觉质检透明留档</view>
+      </view>
+      <view class="pill {{inspections.length ? 'pill-sage' : ''}}">
+        {{inspections.length ? inspections.length + ' 条巡检' : '待打卡'}}
+      </view>
+    </view>
+
+    <view class="inspection-timeline" wx:if="{{inspections.length}}">
+      <view class="inspection-entry" wx:for="{{inspections}}" wx:key="id">
+        <view class="timeline-rail">
+          <view class="timeline-dot {{item.dotClass}}" />
+          <view class="timeline-line" wx:if="{{index < inspections.length - 1}}" />
+        </view>
+
+        <view class="inspection-body">
+          <view class="inspection-head">
+            <view class="inspection-tags">
+              <view class="inspection-room-tag">{{item.room_name}}</view>
+              <view class="inspection-phase-tag" wx:if="{{item.phaseLabel}}">{{item.phaseLabel}}</view>
+            </view>
+            <view class="badge {{item.passClass}}">{{item.passLabel}}</view>
+          </view>
+
+          <view class="inspection-meta">
+            {{item.dateLabel}} · 巡检人：{{item.inspectorLabel}}
+          </view>
+
+          <view class="inspection-notes" wx:if="{{item.notes}}">{{item.notes}}</view>
+
+          <view
+            class="inspection-photo-link"
+            wx:if="{{item.photoUrl}}"
+            data-url="{{item.photoUrl}}"
+            bindtap="previewInspectionPhoto"
+          >
+            查看现场实拍图 →
+          </view>
+
+          <view
+            class="ai-qa-box {{item.pass_status === 'fail' ? 'qa-fail' : item.pass_status === 'warning' ? 'qa-warn' : 'qa-pass'}}"
+            wx:if="{{item.aiSummary || item.defects.length || item.concealedFindings.length || item.checklistItems.length}}"
+          >
+            <view class="ai-qa-head" wx:if="{{item.aiModeLabel}}">
+              <view class="ai-qa-chip">{{item.isVisionAI ? 'AI 视觉质检报告' : '标准工艺核检清单'}}</view>
+            </view>
+            <view class="ai-qa-summary" wx:if="{{item.aiSummary}}">{{item.aiSummary}}</view>
+
+            <view class="ai-defect-list" wx:if="{{item.defects.length}}">
+              <view class="ai-sub-label">重点提醒 / 隐患项：</view>
+              <view class="ai-defect-item" wx:for="{{item.defects}}" wx:for-item="df" wx:key="*this">
+                ! {{df}}
+              </view>
+            </view>
+
+            <view class="ai-checklist" wx:if="{{item.concealedFindings.length}}">
+              <view class="ai-sub-label">隐蔽工程核查：</view>
+              <view class="ai-check-item" wx:for="{{item.concealedFindings}}" wx:for-item="cf" wx:key="*this">
+                · {{cf}}
+              </view>
+            </view>
+
+            <view class="ai-checklist" wx:if="{{item.checklistItems.length && !item.defects.length}}">
+              <view class="ai-check-item" wx:for="{{item.checklistItems}}" wx:for-item="ck" wx:key="*this">
+                ✓ {{ck}}
+              </view>
+            </view>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view class="empty compact warm-empty" wx:else>
+      <view class="warm-empty-title">今日工地巡检暂未发布</view>
+      <view class="muted">工长现场拍照并完成 AI 视觉质检后，将第一时间在这里更新工地打卡记录。</view>
     </view>
   </view>
 

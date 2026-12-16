@@ -32,11 +32,14 @@ export type Lead = {
   marketing_consent: boolean;
 };
 
+export type ServiceTier = "standard" | "vip_patrol";
+
 export type Project = {
   id: string;
   name: string;
   address: string | null;
   status: string;
+  service_tier?: ServiceTier | string;
 };
 
 export type ProjectDetail = {
@@ -87,6 +90,62 @@ export type SpatialPin = {
   detail?: string | null;
 };
 
+export type RoomHardFinish = {
+  preset_id?: string | null;
+  preset_name?: string | null;
+  floor_material?: string | null;
+  wall_finish?: string | null;
+  ceiling_type?: string | null;
+  style_palette?: string | null;
+  unit_price_per_sqm?: number | null;
+};
+
+export type CatalogCategory =
+  | "appliance"
+  | "furniture"
+  | "fixed_cabinetry"
+  | "hard_finish";
+
+export type RoomCatalogItem = {
+  id: string;
+  sku_id: string;
+  name: string;
+  category: CatalogCategory | string;
+  glb_model?: string | null;
+  variant?: string | null;
+  quantity?: number;
+  unit_price_yuan?: number;
+  width_m?: number;
+  depth_m?: number;
+  height_m?: number;
+  x?: number;
+  z?: number;
+  rotation_y?: number;
+};
+
+export type ConcealedSystemType =
+  | "water_supply"
+  | "drainage"
+  | "electrical"
+  | "waterproofing"
+  | "gas"
+  | "fixed_cabinetry";
+
+export type ConcealedSystemStatus =
+  | "planned"
+  | "in_progress"
+  | "verified"
+  | "issue";
+
+export type ConcealedSystem = {
+  id: string;
+  system_type: ConcealedSystemType | string;
+  label: string;
+  spec?: string | null;
+  status: ConcealedSystemStatus | string;
+  checkpoint_note?: string | null;
+};
+
 export type SpatialRoom = {
   id: string;
   name: string;
@@ -99,9 +158,22 @@ export type SpatialRoom = {
   area_sqm: number;
   phase: SpatialPhase | string;
   progress_pct: number;
+  budget_estimate_yuan?: number;
   material_note?: string | null;
   color_hint?: string | null;
   pins: SpatialPin[];
+  hard_finish?: RoomHardFinish | null;
+  catalog_items?: RoomCatalogItem[];
+  concealed_systems?: ConcealedSystem[];
+};
+
+export type SpatialPlanSummary = {
+  room_count?: number;
+  avg_progress_pct?: number;
+  estimated_budget_yuan?: number;
+  concealed_verified_count?: number;
+  concealed_total_count?: number;
+  [key: string]: unknown;
 };
 
 export type SpatialPlan = {
@@ -112,7 +184,120 @@ export type SpatialPlan = {
   total_area_sqm: number;
   style?: string | null;
   rooms: SpatialRoom[];
+  summary?: string | SpatialPlanSummary | null;
+};
+
+export type RoomRenderSource =
+  | "ai_generated"
+  | "prompt_ready"
+  | "uploaded_render";
+
+export type RoomRenderStatus =
+  | "draft"
+  | "published"
+  | "approved"
+  | "revision_requested";
+
+export type RoomRender = {
+  id: string;
+  project_id: string;
+  room_id: string;
+  room_name: string;
+  style?: string | null;
+  prompt_zh?: string | null;
+  prompt_en?: string | null;
+  spec_json?: {
+    hard_finish?: RoomHardFinish | null;
+    catalog_items?: {
+      name?: string;
+      variant?: string | null;
+      category?: string;
+      quantity?: number;
+    }[];
+    furniture_skus?: { name?: string; variant?: string | null; quantity?: number }[];
+    appliance_skus?: { name?: string; variant?: string | null; quantity?: number }[];
+    cabinetry_skus?: { name?: string; variant?: string | null; quantity?: number }[];
+    concealed_highlights?: string[];
+    highlights?: string[];
+    [key: string]: unknown;
+  } | null;
+  source: RoomRenderSource | string;
+  status: RoomRenderStatus | string;
+  image_path?: string | null;
+  snapshot_path?: string | null;
+  image_url?: string | null;
+  snapshot_url?: string | null;
+  has_image?: boolean;
+  has_snapshot?: boolean;
+  model?: string | null;
+  latency_ms?: number | null;
+  customer_feedback?: string | null;
+  created_by?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+};
+
+export type SiteInspectionPassStatus = "pending" | "pass" | "warning" | "fail";
+
+export type SiteInspectionAIResult = {
+  ai_mode?: string | null;
+  detected_phase?: string | null;
+  estimated_progress_pct?: number | null;
+  pass_status?: SiteInspectionPassStatus | string;
   summary?: string | null;
+  notice?: string | null;
+  checklist_items?: (
+    | string
+    | { item?: string; label?: string; title?: string; status?: string; note?: string }
+  )[];
+  detected_defects?: (
+    | string
+    | { title?: string; label?: string; detail?: string; description?: string; severity?: string }
+  )[];
+  concealed_findings?: (
+    | string
+    | {
+        system_type?: ConcealedSystemType | string;
+        system?: string;
+        label?: string;
+        note?: string;
+        status?: ConcealedSystemStatus | string;
+      }
+  )[];
+};
+
+export type SiteInspection = {
+  id: string;
+  project_id: string;
+  room_id: string;
+  room_name: string;
+  phase: SpatialPhase | string;
+  inspector_user_id?: string | null;
+  inspector_name?: string | null;
+  asset_id?: string | null;
+  notes?: string | null;
+  ai_vision_json?: SiteInspectionAIResult | null;
+  pass_status: SiteInspectionPassStatus | string;
+  published_to_customer?: boolean;
+  service_tier?: ServiceTier | string | null;
+  created_at?: string | null;
+};
+
+export type ServicePackage = {
+  project_id: string;
+  service_tier: ServiceTier | string;
+  tier_label?: string | null;
+  label?: string | null;
+  description?: string | null;
+  inspection_cadence?: string | null;
+  features?: string[];
+  inspection_count?: number;
+  published_inspection_count?: number;
+  render_count?: number;
+  published_render_count?: number;
+  daily_patrol_enabled?: boolean;
+  ai_vision_enabled?: boolean;
+  concealed_archive_enabled?: boolean;
 };
 
 export const statusLabel = (v: string) =>
@@ -170,6 +355,88 @@ export const pinCategoryLabel = (category: string) =>
     }) as Record<string, string>
   )[category] || "空间标记";
 
+export const catalogCategoryLabel = (category: string) =>
+  (
+    ({
+      appliance: "家电设备",
+      furniture: "软装家具",
+      fixed_cabinetry: "定制柜体",
+      hard_finish: "硬装材质",
+    }) as Record<string, string>
+  )[category] || "空间配置";
+
+export const concealedTypeLabel = (systemType: string) =>
+  (
+    ({
+      water_supply: "给水管道",
+      drainage: "排水系统",
+      electrical: "强弱电布线",
+      waterproofing: "防水工程",
+      gas: "天然气管道",
+      fixed_cabinetry: "固定定制柜",
+    }) as Record<string, string>
+  )[systemType] || "隐蔽工程";
+
+export const concealedStatusLabel = (status: string) =>
+  (
+    ({
+      verified: "已验收建档",
+      in_progress: "施工中",
+      issue: "待整改",
+      planned: "待施工",
+    }) as Record<string, string>
+  )[status] || status;
+
+export const concealedStatusClass = (status: string) => {
+  if (status === "verified") return "badge-sage";
+  if (status === "in_progress") return "badge-terracotta";
+  if (status === "issue") return "badge-danger";
+  return "";
+};
+
+export const renderStatusLabel = (status: string) =>
+  (
+    ({
+      approved: "已确认满意",
+      revision_requested: "已反馈调整",
+      published: "待您确认",
+      draft: "方案筹备中",
+    }) as Record<string, string>
+  )[status] || status;
+
+export const renderStatusClass = (status: string) => {
+  if (status === "approved") return "badge-sage";
+  if (status === "published") return "badge-amber";
+  if (status === "revision_requested") return "badge-terracotta";
+  return "";
+};
+
+export const renderSourceLabel = (source: string) =>
+  (
+    ({
+      ai_generated: "AI 空间出图",
+      uploaded_render: "设计师精修",
+      prompt_ready: "3D 构图底图",
+    }) as Record<string, string>
+  )[source] || "空间效果图";
+
+export const inspectionPassLabel = (status: string) =>
+  (
+    ({
+      pass: "质检通过",
+      warning: "需重点关注",
+      fail: "待整改复验",
+      pending: "质检中",
+    }) as Record<string, string>
+  )[status] || status;
+
+export const inspectionPassClass = (status: string) => {
+  if (status === "pass") return "badge-sage";
+  if (status === "warning") return "badge-amber";
+  if (status === "fail") return "badge-danger";
+  return "";
+};
+
 export function request<T>(
   path: string,
   method: "GET" | "POST" | "PATCH" | "DELETE" = "GET",
@@ -216,6 +483,70 @@ export function request<T>(
 
 export function getSpatialPlan(projectId: string): Promise<SpatialPlan> {
   return request<SpatialPlan>(`/projects/${projectId}/spatial-plan`, "GET");
+}
+
+export function getProjectRenders(projectId: string): Promise<RoomRender[]> {
+  return request<RoomRender[]>(`/projects/${projectId}/renders`, "GET");
+}
+
+export function reviewRoomRender(
+  renderId: string,
+  status: "approved" | "revision_requested",
+  feedback?: string,
+): Promise<RoomRender> {
+  const payload: { status: "approved" | "revision_requested"; customer_feedback?: string } = {
+    status,
+  };
+  if (feedback !== undefined) {
+    payload.customer_feedback = feedback;
+  }
+  return request<RoomRender>(`/renders/${renderId}`, "PATCH", payload);
+}
+
+export function getProjectInspections(
+  projectId: string,
+): Promise<SiteInspection[]> {
+  return request<SiteInspection[]>(`/projects/${projectId}/inspections`, "GET");
+}
+
+export function getServicePackage(projectId: string): Promise<ServicePackage> {
+  return request<ServicePackage>(
+    `/projects/${projectId}/service-package`,
+    "GET",
+  );
+}
+
+export function renderImageUrl(
+  renderId: string,
+  kind?: "render" | "snapshot",
+): string {
+  const base = `${API_BASE}/api/v1/renders/${encodeURIComponent(renderId)}/image`;
+  return kind === "snapshot" ? `${base}?kind=snapshot` : base;
+}
+
+export function assetDownloadUrl(assetId: string): string {
+  return `${API_BASE}/api/v1/assets/${encodeURIComponent(assetId)}/download`;
+}
+
+export function downloadAuthedImage(url: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const token = wx.getStorageSync("renoflow_token") as string;
+    wx.downloadFile({
+      url,
+      header: token ? { Authorization: "Bearer " + token } : {},
+      timeout: 30000,
+      success(res) {
+        if (res.statusCode >= 200 && res.statusCode < 300 && res.tempFilePath) {
+          resolve(res.tempFilePath);
+        } else {
+          reject(new Error("效果图加载未成功"));
+        }
+      },
+      fail() {
+        reject(new Error("效果图下载失败"));
+      },
+    });
+  });
 }
 
 export async function ensureLogin() {
