@@ -1,1 +1,144 @@
-<view class="page"><view class="heading">{{projectId ? '补充项目沟通' : '说说理想中的家'}}</view><view class="sub">AI 会辅助整理，所有行动由工作人员确认。</view><view wx:if="{{!projectId}}"><view class="field"><view class="label">客户称呼（必填）</view><input aria-label="客户称呼" data-field="name" bindinput="input" maxlength="120" value="{{name}}" disabled="{{busy}}"/></view><view class="field"><view class="label">联系方式（选填）</view><input aria-label="联系方式" data-field="contact" bindinput="input" maxlength="160" value="{{contact}}" disabled="{{busy}}"/></view></view><view class="field"><view class="label">{{projectId ? '补充说明 / 聊天文字' : '装修需求 / 主动粘贴聊天文字'}}</view><textarea aria-label="装修需求" data-field="text" bindinput="input" maxlength="19000" value="{{text}}" disabled="{{busy}}" placeholder="户型、想改造的地方、材料与时间安排…"/></view><view wx:if="{{!projectId}}" class="card"><view class="field"><view class="label">面积（选填）</view><input data-field="area" bindinput="input" maxlength="100" placeholder="例如 89 平米"/></view><view class="field"><view class="label">预算（选填）</view><input data-field="budget" bindinput="input" maxlength="100" placeholder="例如 20～25 万元"/></view><view class="field"><view class="label">风格（选填）</view><input data-field="style" bindinput="input" maxlength="100" placeholder="例如 原木风"/></view></view><view class="upload"><view class="label">最多 6 个附件 · 每个 20MB</view><view class="muted">TXT / MD / PDF / DOCX / JPG / PNG / WebP；DOC 请转为 DOCX。图片识别需开启视觉模型。</view><button class="secondary" disabled="{{busy}}" bindtap="choose" data-kind="chat">从微信聊天选择图片 / 文件</button><button class="secondary" disabled="{{busy}}" bindtap="choose" data-kind="image">相册或拍照</button><view class="file" wx:for="{{files}}" wx:key="path">{{item.name}}<button size="mini" disabled="{{busy}}" data-index="{{index}}" bindtap="remove">移除</button><view class="muted">{{item.asset.parse_note}}</view></view></view><checkbox-group bindchange="consent"><label class="checkline"><checkbox value="yes" checked="{{consent}}"/>我同意将主动提交的资料用于需求整理和装修服务，由后端及部署方配置的 AI 服务处理。</label></checkbox-group><checkbox-group wx:if="{{!projectId}}" bindchange="marketing"><label class="checkline"><checkbox value="yes" checked="{{marketing}}"/>另行授权使用脱敏的已确认资料生成营销草稿（可选、可撤回，不影响项目服务）。</label></checkbox-group><navigator class="link" url="/pages/privacy/privacy" open-type="switchTab">查看资料与隐私说明</navigator><button class="primary" bindtap="submit" loading="{{busy}}" disabled="{{busy || !consent}}">{{busy ? '正在提交…' : '提交需求'}}</button><view class="fine">提交成功后会保留结果页，可从首页再次查看。不会主动读取剪贴板。</view></view><privacy-consent/>
+<view class="page">
+  <view class="eyebrow">{{projectId ? 'SUPPLEMENT · 补充资料' : 'NEW INTAKE · 装修需求'}}</view>
+  <view class="heading">{{projectId ? '补充项目沟通资料' : '说说理想中的家'}}</view>
+  <view class="sub">AI 辅助结构化整理，所有关键行动由工作人员与您核对确认。</view>
+
+  <view wx:if="{{!projectId}}" class="card">
+    <view class="card-title">联系信息</view>
+    <view class="field">
+      <view class="label">您的称呼（必填）</view>
+      <input
+        aria-label="客户称呼"
+        placeholder="例如：林女士 / 陈先生"
+        placeholder-class="input-placeholder"
+        data-field="name"
+        bindinput="input"
+        maxlength="120"
+        value="{{name}}"
+        disabled="{{busy}}"
+      />
+    </view>
+    <view class="field">
+      <view class="label">联系方式（选填）</view>
+      <input
+        aria-label="联系方式"
+        placeholder="手机号或微信号，便于项目经理联系"
+        placeholder-class="input-placeholder"
+        data-field="contact"
+        bindinput="input"
+        maxlength="160"
+        value="{{contact}}"
+        disabled="{{busy}}"
+      />
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">{{projectId ? '补充说明' : '空间与需求'}}</view>
+    <view class="field">
+      <view class="label">{{projectId ? '补充文字 / 聊天摘录' : '装修想法 / 主动粘贴聊天文字'}}</view>
+      <textarea
+        aria-label="装修需求"
+        data-field="text"
+        bindinput="input"
+        maxlength="19000"
+        value="{{text}}"
+        disabled="{{busy}}"
+        placeholder="例如：三室两厅精装微改、厨房想做开放式、关注收纳与环保材料、期望 3 个月完工…"
+        placeholder-class="input-placeholder"
+      />
+    </view>
+
+    <block wx:if="{{!projectId}}">
+      <view class="field">
+        <view class="label">房屋面积（选填）</view>
+        <input
+          data-field="area"
+          bindinput="input"
+          maxlength="100"
+          value="{{area}}"
+          disabled="{{busy}}"
+          placeholder="例如：89 平米"
+          placeholder-class="input-placeholder"
+        />
+      </view>
+      <view class="field">
+        <view class="label">预期预算（选填）</view>
+        <input
+          data-field="budget"
+          bindinput="input"
+          maxlength="100"
+          value="{{budget}}"
+          disabled="{{busy}}"
+          placeholder="例如：20～25 万元"
+          placeholder-class="input-placeholder"
+        />
+      </view>
+      <view class="field">
+        <view class="label">偏好风格（选填）</view>
+        <input
+          data-field="style"
+          bindinput="input"
+          maxlength="100"
+          value="{{style}}"
+          disabled="{{busy}}"
+          placeholder="例如：温暖原木 / 奶油现代"
+          placeholder-class="input-placeholder"
+        />
+      </view>
+    </block>
+  </view>
+
+  <view class="upload">
+    <view class="row">
+      <view class="label" style="margin-bottom: 0;">参考户型图与文档</view>
+      <view class="pill pill-terracotta">{{files.length}} / 6</view>
+    </view>
+    <view class="muted" style="margin-top: 8rpx;">支持 JPG / PNG / WebP / PDF / DOCX / TXT / MD，单个上限 20MB。</view>
+    <view class="upload-actions">
+      <button class="secondary" hover-class="button-hover" disabled="{{busy}}" bindtap="choose" data-kind="chat">
+        微信聊天文件
+      </button>
+      <button class="secondary" hover-class="button-hover" disabled="{{busy}}" bindtap="choose" data-kind="image">
+        相册或拍照
+      </button>
+    </view>
+
+    <view class="file-chip" wx:for="{{files}}" wx:key="path">
+      <view class="file-info">
+        <view class="file-name">{{item.name}}</view>
+        <view class="muted" wx:if="{{item.asset && item.asset.parse_note}}">{{item.asset.parse_note}}</view>
+      </view>
+      <button class="file-remove" size="mini" disabled="{{busy}}" data-index="{{index}}" bindtap="remove">移除</button>
+    </view>
+  </view>
+
+  <view class="card">
+    <checkbox-group bindchange="consent">
+      <label class="checkline">
+        <checkbox value="yes" checked="{{consent}}" color="#C26D3D" />
+        <text>我同意将主动提交的资料用于装修需求整理与项目服务，并由部署方配置的 AI 服务辅助处理。</text>
+      </label>
+    </checkbox-group>
+    <checkbox-group wx:if="{{!projectId}}" bindchange="marketing">
+      <label class="checkline">
+        <checkbox value="yes" checked="{{marketing}}" color="#2E6F5E" />
+        <text>另行授权使用脱敏后的已确认资料生成案例草稿（可选、可随时撤回，不影响项目服务）。</text>
+      </label>
+    </checkbox-group>
+    <navigator class="link" url="/pages/privacy/privacy" open-type="switchTab">查看完整资料与隐私说明 →</navigator>
+  </view>
+
+  <button
+    class="primary"
+    hover-class="button-hover"
+    bindtap="submit"
+    loading="{{busy}}"
+    disabled="{{busy || !consent}}"
+  >
+    {{busy ? '正在提交…' : (projectId ? '提交补充资料' : '提交装修需求')}}
+  </button>
+
+  <view class="fine center">仅处理您主动提交的资料，不会读取剪贴板或微信聊天记录。</view>
+</view>
+<privacy-consent />

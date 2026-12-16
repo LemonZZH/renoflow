@@ -1,3 +1,61 @@
-<view class="page"><view class="heading">你的资料，由你掌握。</view><view class="card"><view class="card-title">仅处理主动提交的资料</view><view class="body">你可填写文字、主动粘贴聊天内容、选择图片或微信聊天文件。我们不会读取你的个人微信完整聊天记录，也不会在页面加载时读取剪贴板。
+<view class="page">
+  <view class="eyebrow">PRIVACY · 资料与隐私</view>
+  <view class="heading">您的资料，透明可控。</view>
+  <view class="sub">清晰记录每一项授权边界，随时可查、可撤回、可删除。</view>
 
-资料用于装修需求整理、项目协作及进度汇报，默认保存在部署方服务器的 SQLite 与本地文件目录。</view></view><view class="card"><view class="card-title">AI 辅助，人工确认</view><view class="body">主动提交的文字、文档提取文本及启用视觉能力后的图片会发送给部署方配置的 AI 服务进行结构化整理。正式使用前请向服务方确认服务商、处理地点与保存期限。AI 可能出错，重要行动必须经人工核对。</view></view><view class="card"><view class="card-title">营销与服务授权分离</view><view class="body">拒绝营销授权不影响装修服务。只有你本人授权后，工作人员才能使用已确认事实生成可编辑营销草稿；不会自动群发或发布。可在需求结果或项目详情中撤回，系统会删除现有草稿。脱敏规则有局限，发布前仍需人工核查。</view></view><button class="secondary" bindtap="contract">查看微信隐私保护指引</button><view class="card"><view class="card-title">删除本人资料</view><view class="muted">会删除当前身份的需求、附件及相关项目。无法恢复；只保留不含资料正文的操作审计。{{deleted ? '本次删除已完成。' : ''}}</view><button class="secondary danger" bindtap="remove" loading="{{busy}}" disabled="{{busy}}">删除我提交的全部资料</button></view><view class="fine">客户身份通过微信登录认证；正式上线前需部署者配置真实 AppID、HTTPS 合法域名与隐私声明。</view></view>
+  <view class="card">
+    <view class="trust-row">
+      <view class="trust-icon tint-sage">✓</view>
+      <view class="trust-copy">
+        <view class="card-title">仅处理主动提交的资料</view>
+        <view class="body">仅接收您主动填写的文字、粘贴内容及选择的图片或聊天文件。绝不读取个人微信完整聊天记录，也不在页面加载时读取剪贴板。</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="trust-row">
+      <view class="trust-icon tint-terracotta">✦</view>
+      <view class="trust-copy">
+        <view class="card-title">AI 辅助整理 · 人工核对把关</view>
+        <view class="body">提交的文本与附件会经由部署方配置的 AI 服务做结构化整理，但所有立项、预算、工期与变更均须人工与您核对确认后生效。</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="trust-row">
+      <view class="trust-icon tint-amber">⇄</view>
+      <view class="trust-copy">
+        <view class="card-title">营销与装修服务授权分离</view>
+        <view class="body">不授权营销不影响任何装修交付。即使曾授权生成脱敏案例草稿，您也可以在需求结果或项目详情中随时撤回并删除已有草稿。</view>
+      </view>
+    </view>
+  </view>
+
+  <button class="secondary secondary-spread" hover-class="button-hover" bindtap="contract">
+    <text>查看微信官方隐私保护指引</text>
+    <text>↗</text>
+  </button>
+
+  <view class="card danger-card" style="margin-top: 24rpx;">
+    <view class="card-title">删除本人全部资料</view>
+    <view class="muted">
+      删除当前业主身份下的需求、附件及相关项目记录，操作无法恢复；仅保留不含正文内容的操作审计。
+    </view>
+    <view wx:if="{{deleted}}" class="tip tip-sage" style="margin-top: 16rpx;">
+      本次本人资料删除已完成。
+    </view>
+    <button
+      class="danger-button"
+      hover-class="button-hover"
+      bindtap="remove"
+      loading="{{busy}}"
+      disabled="{{busy}}"
+    >
+      删除我提交的全部资料
+    </button>
+  </view>
+
+  <view class="service-note">业主身份通过微信登录隔离认证</view>
+</view>

@@ -6,7 +6,13 @@ import {
   type Project,
   type ProjectDetail,
 } from "../../utils/api";
-import { projectSummary, type ProjectSummary } from "../../utils/project";
+import {
+  projectSummary,
+  renovationSteps,
+  type JourneyStep,
+  type ProjectSummary,
+} from "../../utils/project";
+
 Page({
   data: {
     busy: false,
@@ -14,7 +20,9 @@ Page({
     intakes: [] as Intake[],
     project: null as Project | null,
     summary: null as ProjectSummary | null,
+    steps: renovationSteps(null, 0) as JourneyStep[],
     projectCount: 0,
+    firstWaitingChangeId: "",
   },
   onShow() {
     this.load();
@@ -28,16 +36,26 @@ Page({
         request<Intake[]>("/me/intakes"),
         request<Project[]>("/projects"),
       ]);
+      const activeProject = projects[0] || null;
       this.setData({
         logged: true,
         intakes,
-        project: projects[0] || null,
+        project: activeProject,
         projectCount: projects.length,
         summary: null,
+        steps: renovationSteps(null, intakes.length),
+        firstWaitingChangeId: "",
       });
-      if (projects[0]) {
-        const d = await request<ProjectDetail>("/projects/" + projects[0].id);
-        this.setData({ summary: projectSummary(d) });
+      if (activeProject) {
+        const d = await request<ProjectDetail>("/projects/" + activeProject.id);
+        const waitingChange = d.changes.find(
+          (c) => c.status === "awaiting_customer",
+        );
+        this.setData({
+          summary: projectSummary(d),
+          steps: renovationSteps(d, intakes.length),
+          firstWaitingChangeId: waitingChange ? waitingChange.id : "",
+        });
       }
     } catch (e) {
       showError(e);
@@ -57,9 +75,24 @@ Page({
     wx.switchTab({ url: "/pages/projects/projects" });
   },
   openProject() {
-    if (this.data.project)
+    if (this.data.project) {
       wx.navigateTo({
         url: "/pages/project/project?id=" + this.data.project.id,
       });
+    }
+  },
+  openPendingChange() {
+    const { project, firstWaitingChangeId } = this.data;
+    if (project && firstWaitingChangeId) {
+      wx.navigateTo({
+        url: `/pages/change/change?project=${project.id}&change=${firstWaitingChangeId}`,
+      });
+      return;
+    }
+    if (project) {
+      wx.navigateTo({ url: `/pages/project/project?id=${project.id}` });
+      return;
+    }
+    wx.showToast({ title: "暂无待确认变更", icon: "none" });
   },
 });

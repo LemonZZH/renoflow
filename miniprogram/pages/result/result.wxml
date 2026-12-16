@@ -1,1 +1,66 @@
-<view class="page"><view class="success">✓</view><view class="heading center">{{detail ? '需求已保存' : '读取需求结果'}}</view><view class="muted center">编号 {{id}}</view><view wx:if="{{error}}" class="tip">{{error}}</view><view wx:if="{{detail}}" class="card"><view class="row"><view class="card-title">需求整理</view><view class="badge">{{analysis.label || '待整理'}}</view></view><view class="tip">AI 输出等待工作人员核对；图片内容需部署方开启视觉模型后识别。</view><view class="body">{{analysis.result_json.summary || '可重试 AI 整理，工作人员也可手动补充。'}}</view><view wx:if="{{analysis.error}}" class="tip">{{analysis.error}}</view><view wx:for="{{analysis.result_json.questions}}" wx:key="*this" class="list-item">待确认：{{item}}</view><button class="secondary" bindtap="retry" loading="{{busy}}" disabled="{{busy}}">AI 整理 / 失败重试</button></view><view class="card" wx:if="{{detail.assets.length}}"><view class="card-title">附件解析说明</view><view wx:for="{{detail.assets}}" wx:key="id" class="file">{{item.filename}}<view class="muted">{{item.parse_note || '文字解析完成，仍需核对原文。'}}</view></view></view><view class="card" wx:if="{{detail}}"><view class="card-title">独立营销授权</view><view class="body">{{detail.lead.marketing_consent ? '已授权；撤回将删除已有营销草稿并阻止继续生成。' : '未授权营销，项目服务不受影响。'}}</view><button class="secondary" bindtap="consent" disabled="{{busy}}">{{detail.lead.marketing_consent ? '撤回营销授权' : '授权生成营销草稿'}}</button></view><button class="secondary" bindtap="refresh" loading="{{busy}}" disabled="{{busy}}">刷新结果</button><button class="primary" bindtap="home">返回首页</button></view>
+<view class="page">
+  <view class="success">✓</view>
+  <view class="heading center">{{detail ? '需求已安心存档' : '正在读取整理结果'}}</view>
+  <view class="center" style="margin-bottom: 24rpx;">
+    <text class="pill">档案编号 {{id}}</text>
+  </view>
+
+  <view wx:if="{{error}}" class="tip tip-amber">{{error}}</view>
+
+  <view wx:if="{{detail}}" class="card">
+    <view class="row" style="margin-bottom: 16rpx;">
+      <view class="card-title" style="margin-bottom: 0;">AI 需求整理摘要</view>
+      <view class="badge {{analysis ? analysis.badgeClass : ''}}">{{analysis ? analysis.label : '待整理'}}</view>
+    </view>
+    <view class="tip tip-sage">整理结果由工作人员复核确认后，才会进入立项与施工排期。</view>
+    <view class="body">{{analysis && analysis.result_json && analysis.result_json.summary ? analysis.result_json.summary : '可点击下方按钮发起或重试 AI 整理，工作人员也可人工补充。'}}</view>
+    <view wx:if="{{analysis && analysis.error}}" class="tip tip-amber">{{analysis.error}}</view>
+
+    <view wx:if="{{analysis && analysis.result_json && analysis.result_json.requirements && analysis.result_json.requirements.length}}" style="margin-top: 20rpx;">
+      <view class="inspector-label">识别到的核心需求</view>
+      <view wx:for="{{analysis.result_json.requirements}}" wx:key="*this" class="list-item">
+        • {{item}}
+      </view>
+    </view>
+
+    <view wx:if="{{analysis && analysis.result_json && analysis.result_json.questions && analysis.result_json.questions.length}}" style="margin-top: 20rpx;">
+      <view class="inspector-label">待与您进一步确认的问题</view>
+      <view wx:for="{{analysis.result_json.questions}}" wx:key="*this" class="list-item">
+        待确认：{{item}}
+      </view>
+    </view>
+
+    <button class="soft-button" hover-class="button-hover" bindtap="retry" loading="{{busy}}" disabled="{{busy}}">
+      AI 重新整理 / 失败重试
+    </button>
+  </view>
+
+  <view class="card" wx:if="{{detail && detail.assets.length}}">
+    <view class="card-title">已提交附件解析</view>
+    <view wx:for="{{detail.assets}}" wx:key="id" class="file-chip">
+      <view class="file-info">
+        <view class="file-name">{{item.filename}}</view>
+        <view class="muted">{{item.parse_note || '文字已解析，工作人员将结合原件复核。'}}</view>
+      </view>
+      <view class="badge badge-sage">已接收</view>
+    </view>
+  </view>
+
+  <view class="card" wx:if="{{detail}}">
+    <view class="row" style="margin-bottom: 12rpx;">
+      <view class="card-title" style="margin-bottom: 0;">独立营销授权</view>
+      <view class="badge {{detail.lead.marketing_consent ? 'badge-sage' : ''}}">
+        {{detail.lead.marketing_consent ? '已授权' : '未授权'}}
+      </view>
+    </view>
+    <view class="muted">
+      {{detail.lead.marketing_consent ? '已授权脱敏案例草稿；撤回后将删除已有草稿并停止生成。' : '未授权营销，不影响任何装修服务。'}}
+    </view>
+    <button class="secondary" hover-class="button-hover" bindtap="consent" disabled="{{busy}}">
+      {{detail.lead.marketing_consent ? '撤回营销授权' : '授权生成脱敏草稿'}}
+    </button>
+  </view>
+
+  <button class="secondary" hover-class="button-hover" bindtap="refresh" loading="{{busy}}" disabled="{{busy}}">刷新整理结果</button>
+  <button class="primary" hover-class="button-hover" bindtap="home">返回我的家</button>
+</view>

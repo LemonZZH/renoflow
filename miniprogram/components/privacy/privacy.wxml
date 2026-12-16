@@ -1,1 +1,17 @@
-<view wx:if="{{visible}}" class="privacy-mask"><view class="card"><view class="card-title">选择资料前，请阅读隐私指引</view><view class="body">仅上传你主动选择的图片或文件，用于需求整理和项目服务。</view><button bindtap="open" class="secondary">查看小程序隐私保护指引</button><button id="privacy-agree" class="primary" open-type="agreePrivacyAuthorization" bindagreeprivacyauthorization="accept">同意并继续</button><button bindtap="decline" class="secondary">暂不选择资料</button></view></view>
+<view wx:if="{{visible}}" class="privacy-mask">
+  <view class="privacy-dialog">
+    <view class="privacy-badge">隐私保护指引</view>
+    <view class="privacy-title">选择资料前，请阅读隐私指引</view>
+    <view class="privacy-body">仅上传您主动选择的图片或文件，用于装修需求整理与项目服务，不读取微信完整聊天记录。</view>
+    <button bindtap="open" class="privacy-link">查看小程序隐私保护指引</button>
+    <button
+      id="privacy-agree"
+      class="privacy-primary"
+      open-type="agreePrivacyAuthorization"
+      bindagreeprivacyauthorization="accept"
+    >
+      同意并继续
+    </button>
+    <button bindtap="decline" class="privacy-secondary">暂不选择资料</button>
+  </view>
+</view>

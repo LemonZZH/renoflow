@@ -1,4 +1,5 @@
 import { ensureLogin, request, showError } from "../../utils/api";
+
 Page({
   data: { busy: false, deleted: false },
   contract() {
@@ -12,9 +13,9 @@ Page({
       wx.showModal({
         title: "永久删除本人资料？",
         content:
-          "会删除当前身份提交的需求、附件和相关项目、报告及营销草稿，无法恢复。保留不含正文的操作审计。",
+          "将删除当前身份提交的全部需求、附件、相关项目汇报及营销草稿，且无法恢复（仅保留不含正文的操作审计）。",
         confirmText: "确认删除",
-        confirmColor: "#ad7454",
+        confirmColor: "#B84233",
         success: (r) => resolve(r.confirm),
       }),
     );

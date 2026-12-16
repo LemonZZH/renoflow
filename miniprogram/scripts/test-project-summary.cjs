@@ -1,5 +1,10 @@
 const assert = require("node:assert/strict");
-const { projectSummary } = require("../dist/utils/project.js");
+const {
+  projectSummary,
+  renovationSteps,
+  synthesizeSpatialPlan,
+  decorateSpatialPlan,
+} = require("../dist/utils/project.js");
 const empty = {
   project: { status: "planning" },
   tasks: [],
@@ -44,4 +49,40 @@ assert.equal(
 );
 console.log(
   "PASS: real task progress, cancelled exclusion, today/next tasks, customer confirmations",
+);
+
+// Verify 4-stage renovation stepper & spatial room synthesis/decoration
+const stepsIdle = renovationSteps(null, 0);
+assert.equal(stepsIdle.length, 4);
+assert.equal(stepsIdle[0].state, "active");
+
+const stepsActive = renovationSteps(detail, 1);
+assert.equal(stepsActive[0].state, "done");
+assert.equal(stepsActive[1].state, "done");
+assert.equal(stepsActive[2].state, "active");
+
+const synthesized = synthesizeSpatialPlan({
+  project: { id: "proj-1", name: "林宅微改", address: null, status: "active" },
+  lead: { id: "lead-1", marketing_consent: false },
+  tasks: detail.tasks,
+  changes: [
+    {
+      id: "chg-1",
+      title: "厨房增加洗碗机插座",
+      description: "需要新增独立回路",
+      impact: "增项 ¥600，工期不变",
+      status: "awaiting_customer",
+    },
+  ],
+  updates: detail.updates,
+});
+assert.equal(synthesized.rooms.length, 6);
+const decorated = decorateSpatialPlan(synthesized);
+assert.equal(decorated.rows.length, 3);
+const kitchen = decorated.flatRooms.find((r) => r.id === "kitchen");
+assert.ok(kitchen, "kitchen room should exist");
+assert.equal(kitchen.pinBadgeClass, "warn");
+assert.equal(kitchen.decoratedPins[0].categoryLabel, "变更确认");
+console.log(
+  "PASS: renovation stage stepper & interactive spatial room floorplan synthesis",
 );

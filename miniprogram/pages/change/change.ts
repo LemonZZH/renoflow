@@ -2,12 +2,29 @@ import {
   ensureLogin,
   request,
   showError,
+  statusBadgeClass,
+  statusLabel,
   type ProjectDetail,
 } from "../../utils/api";
+
+type DecoratedChange = ProjectDetail["changes"][0] & {
+  label: string;
+  badgeClass: string;
+};
+
+function decorateChange(c: ProjectDetail["changes"][0] | null): DecoratedChange | null {
+  if (!c) return null;
+  return {
+    ...c,
+    label: statusLabel(c.status),
+    badgeClass: statusBadgeClass(c.status),
+  };
+}
+
 Page({
   data: {
     project: "",
-    change: null as ProjectDetail["changes"][0] | null,
+    change: null as DecoratedChange | null,
     changeId: "",
     title: "",
     description: "",
@@ -23,9 +40,8 @@ Page({
     try {
       await ensureLogin();
       const d = await request<ProjectDetail>("/projects/" + this.data.project);
-      this.setData({
-        change: d.changes.find((c) => c.id === this.data.changeId) || null,
-      });
+      const found = d.changes.find((c) => c.id === this.data.changeId) || null;
+      this.setData({ change: decorateChange(found) });
     } catch (e) {
       showError(e);
     } finally {
@@ -49,8 +65,8 @@ Page({
         "POST",
         { title: this.data.title, description: this.data.description },
       );
-      this.setData({ submitted: true, change });
-      wx.showToast({ title: "申请已保存" });
+      this.setData({ submitted: true, change: decorateChange(change) });
+      wx.showToast({ title: "变更申请已保存" });
     } catch (e) {
       showError(e);
     } finally {
@@ -64,7 +80,8 @@ Page({
     const ok = await new Promise<boolean>((resolve) =>
       wx.showModal({
         title: status === "confirmed" ? "确认这项变更？" : "拒绝这项变更？",
-        content: "请核对描述及费用、工期影响。最终安排以双方确认为准。",
+        content: "请核对变更说明及费用、工期影响，最终安排以双方确认为准。",
+        confirmColor: status === "confirmed" ? "#C26D3D" : "#B84233",
         success: (r) => resolve(r.confirm),
       }),
     );
@@ -76,8 +93,8 @@ Page({
         "PATCH",
         { status },
       );
-      this.setData({ change, submitted: true });
-      wx.showToast({ title: "已保存决定" });
+      this.setData({ change: decorateChange(change), submitted: true });
+      wx.showToast({ title: "已记录您的决定" });
     } catch (e) {
       showError(e);
     } finally {

@@ -1,4 +1,5 @@
 import { API_BASE } from "./config";
+
 export type Intake = {
   id: string;
   lead_id: string;
@@ -6,7 +7,13 @@ export type Intake = {
   asset_ids: string[];
   project_id: string | null;
 };
-export type Asset = { id: string; filename: string; parse_note: string | null };
+
+export type Asset = {
+  id: string;
+  filename: string;
+  parse_note: string | null;
+};
+
 export type Analysis = {
   id: string;
   status: string;
@@ -19,13 +26,19 @@ export type Analysis = {
     risks?: { description: string }[];
   };
 };
-export type Lead = { id: string; marketing_consent: boolean };
+
+export type Lead = {
+  id: string;
+  marketing_consent: boolean;
+};
+
 export type Project = {
   id: string;
   name: string;
   address: string | null;
   status: string;
 };
+
 export type ProjectDetail = {
   project: Project;
   lead: Lead;
@@ -45,23 +58,118 @@ export type ProjectDetail = {
   }[];
   updates: { id: string; body: string; status: string }[];
 };
+
+export type SpatialPinCategory = "checkpoint" | "risk" | "change" | "material";
+export type SpatialPinSeverity = "info" | "warning" | "critical";
+export type SpatialRoomType =
+  | "living"
+  | "kitchen"
+  | "bathroom"
+  | "bedroom"
+  | "balcony"
+  | "study";
+export type SpatialPhase =
+  | "demolition"
+  | "mep"
+  | "waterproof"
+  | "carpentry"
+  | "finishing"
+  | "done";
+
+export type SpatialPin = {
+  id: string;
+  label: string;
+  category: SpatialPinCategory | string;
+  severity: SpatialPinSeverity | string;
+  x: number;
+  y: number;
+  z: number;
+  detail?: string | null;
+};
+
+export type SpatialRoom = {
+  id: string;
+  name: string;
+  room_type: SpatialRoomType | string;
+  x: number;
+  z: number;
+  width: number;
+  depth: number;
+  height?: number;
+  area_sqm: number;
+  phase: SpatialPhase | string;
+  progress_pct: number;
+  material_note?: string | null;
+  color_hint?: string | null;
+  pins: SpatialPin[];
+};
+
+export type SpatialPlan = {
+  project_id: string;
+  version: number;
+  source: "custom" | "auto_generated" | "fallback" | string;
+  unit: string;
+  total_area_sqm: number;
+  style?: string | null;
+  rooms: SpatialRoom[];
+  summary?: string | null;
+};
+
 export const statusLabel = (v: string) =>
   (
     ({
-      planning: "方案阶段",
-      todo: "待处理",
+      planning: "方案核对中",
+      active: "施工交付中",
+      in_progress: "施工交付中",
+      construction: "施工交付中",
+      delivered: "已竣工验收",
+      todo: "待推进",
       doing: "进行中",
       done: "已完成",
       cancelled: "已取消",
       requested: "已申请",
-      awaiting_customer: "待你确认",
+      awaiting_customer: "待您确认",
       confirmed: "已确认",
-      rejected: "已拒绝",
+      rejected: "未采用",
       completed: "待工作人员核对",
       approved: "已核对",
-      needs_review: "待人工处理",
+      needs_review: "待人工核对",
     }) as Record<string, string>
   )[v] || v;
+
+export const statusBadgeClass = (v: string) => {
+  if (v === "done" || v === "confirmed" || v === "approved" || v === "delivered")
+    return "badge-sage";
+  if (v === "awaiting_customer" || v === "needs_review" || v === "completed")
+    return "badge-amber";
+  if (v === "doing" || v === "active" || v === "in_progress" || v === "construction")
+    return "badge-terracotta";
+  if (v === "rejected") return "badge-danger";
+  return "";
+};
+
+export const phaseLabel = (phase: string) =>
+  (
+    ({
+      demolition: "拆改阶段",
+      mep: "水电隐蔽",
+      waterproof: "防水验收",
+      carpentry: "泥木施工",
+      finishing: "饰面安装",
+      done: "已完工",
+    }) as Record<string, string>
+  )[phase] || phase;
+
+export const pinCategoryLabel = (category: string) =>
+  (
+    ({
+      checkpoint: "验收节点",
+      risk: "风险提示",
+      change: "变更确认",
+      material: "主材工艺",
+    }) as Record<string, string>
+  )[category] || "空间标记";
+
 export function request<T>(
   path: string,
   method: "GET" | "POST" | "PATCH" | "DELETE" = "GET",
@@ -105,6 +213,11 @@ export function request<T>(
     });
   });
 }
+
+export function getSpatialPlan(projectId: string): Promise<SpatialPlan> {
+  return request<SpatialPlan>(`/projects/${projectId}/spatial-plan`, "GET");
+}
+
 export async function ensureLogin() {
   if (wx.getStorageSync("renoflow_token")) return;
   const code = await new Promise<string>((resolve, reject) =>
@@ -117,6 +230,7 @@ export async function ensureLogin() {
   );
   wx.setStorageSync("renoflow_token", session.access_token);
 }
+
 export function upload(path: string, name: string): Promise<Asset> {
   return new Promise((resolve, reject) =>
     wx.uploadFile({
@@ -143,6 +257,7 @@ export function upload(path: string, name: string): Promise<Asset> {
     }),
   );
 }
+
 export function showError(e: unknown) {
   wx.showModal({
     title: "暂时未完成",
@@ -150,6 +265,7 @@ export function showError(e: unknown) {
     showCancel: false,
   });
 }
+
 export async function authorizeMedia() {
   if (wx.requirePrivacyAuthorize)
     await new Promise<void>((resolve, reject) =>

@@ -2,23 +2,26 @@ import {
   ensureLogin,
   request,
   showError,
+  statusBadgeClass,
   statusLabel,
+  type Analysis,
+  type Asset,
   type Intake,
   type Lead,
-  type Asset,
-  type Analysis,
 } from "../../utils/api";
+
 type Result = {
   intake: Intake;
   lead: Lead;
   assets: Asset[];
   analyses: Analysis[];
 };
+
 Page({
   data: {
     id: "",
     detail: null as Result | null,
-    analysis: null as (Analysis & { label: string }) | null,
+    analysis: null as (Analysis & { label: string; badgeClass: string }) | null,
     busy: false,
     error: "",
   },
@@ -31,13 +34,20 @@ Page({
     this.setData({ busy: true, error: "" });
     try {
       await ensureLogin();
-      if (analyze)
+      if (analyze) {
         await request("/intakes/" + this.data.id + "/analyze", "POST");
+      }
       const detail = await request<Result>("/intakes/" + this.data.id);
       const a = detail.analyses[0];
       this.setData({
         detail,
-        analysis: a ? { ...a, label: statusLabel(a.status) } : null,
+        analysis: a
+          ? {
+              ...a,
+              label: statusLabel(a.status),
+              badgeClass: statusBadgeClass(a.status),
+            }
+          : null,
       });
     } catch (e) {
       this.setData({ error: e instanceof Error ? e.message : "请求失败" });
