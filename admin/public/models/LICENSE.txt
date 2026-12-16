@@ -1,0 +1,58 @@
+Kenney Furniture Kit (2.0) — CC0 1.0 Universal Public Domain Dedication
+=======================================================================
+
+Asset Pack:  Furniture Kit (2.0)
+Creator:     Kenney (https://www.kenney.nl)
+Provenance:  https://kenney.nl/assets/furniture-kit
+GLB Mirror:  https://github.com/yuyou-dev/OpenHome3D/tree/main/public/models/kenney
+License:     Creative Commons Zero v1.0 Universal (CC0-1.0)
+License URL: https://creativecommons.org/publicdomain/zero/1.0/
+
+Original Kenney LICENSE.txt Notice
+----------------------------------
+Furniture Kit (2.0)
+
+Created/distributed by Kenney (www.kenney.nl)
+Creation date: 20-10-2018 16:21
+
+License: (Creative Commons Zero, CC0)
+http://creativecommons.org/publicdomain/zero/1.0/
+
+This content is free to use in personal, educational and commercial projects.
+Support us by crediting Kenney or www.kenney.nl (this is not mandatory).
+
+CC0 1.0 Universal Summary
+-------------------------
+The person who associated a work with this deed has dedicated the work to
+the public domain by waiving all of his or her rights to the work worldwide
+under copyright law, including all related and neighboring rights, to the
+extent allowed by law.
+
+You can copy, modify, distribute and perform the work, even for commercial
+purposes, all without asking permission.
+
+Bundled Files (23 GLB models, renamed for RenoFlow semantic slots)
+------------------------------------------------------------------
+- sofa.glb            <- loungeSofa.glb
+- armchair.glb        <- loungeChair.glb
+- coffee_table.glb    <- tableCoffeeGlass.glb
+- tv_cabinet.glb      <- cabinetTelevisionDoors.glb
+- tv.glb              <- televisionModern.glb
+- dining_table.glb    <- tableCross.glb
+- dining_chair.glb    <- chairCushion.glb
+- floor_lamp.glb      <- lampRoundFloor.glb
+- plant.glb           <- pottedPlant.glb
+- kitchen_cabinet.glb <- kitchenCabinetDrawer.glb
+- kitchen_stove.glb   <- kitchenStove.glb
+- kitchen_sink.glb    <- kitchenSink.glb
+- fridge.glb          <- kitchenFridgeLarge.glb
+- bathroom_sink.glb   <- bathroomCabinetDrawer.glb
+- toilet.glb          <- toiletSquare.glb
+- bathtub.glb         <- bathtub.glb
+- bed_double.glb      <- bedDouble.glb
+- nightstand.glb      <- cabinetBedDrawer.glb
+- desk.glb            <- desk.glb
+- desk_chair.glb      <- chairDesk.glb
+- bookcase.glb        <- bookcaseOpen.glb
+- washer.glb          <- washerDryerStacked.glb
+- plant_small.glb     <- plantSmall2.glb
