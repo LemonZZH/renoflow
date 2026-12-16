@@ -104,7 +104,7 @@ npm run dev  # Umi Max，默认 http://localhost:5174
 | `AI_REASONING_EFFORT` | 可选透传推理模型的 `reasoning_effort`（如设 `none` 关闭思考消耗；留空不发送） |
 | `AI_MAX_RETRIES` / `AI_RETRY_BACKOFF_SECONDS` | 429/5xx/网络超时指数退避重试次数（默认 `2`）与初始退避秒数（默认 `0.5`） |
 | `AI_ENABLE_TOOLS` / `AI_MAX_TOOL_ROUNDS` | 是否启用 Function Calling 工具调用（默认 `true`）及最大轮数上限（默认 `3`） |
-| `AI_EMBEDDING_PROVIDER` / `AI_EMBEDDING_MODEL` | RAG 向量来源：`hash`（零依赖离线默认）或 `openai`（调用 `/v1/embeddings`） |
+| `AI_EMBEDDING_PROVIDER` / `AI_EMBEDDING_MODEL` / `AI_EMBEDDING_DIM` | RAG 向量来源：`hash`（零依赖离线默认）或 `openai`（调用 `/v1/embeddings`，默认中文向量配置 `text-embedding-bge-m3` / `1024` 维） |
 | `AI_INPUT_COST_PER_1M` / `AI_OUTPUT_COST_PER_1M` | 可选每百万 Token 估算单价，用于 `meta_json` 与日志成本统计 |
 | `DEMO_MODE` / `DEMO_MAX_ANALYSES_PER_DAY` | 公开面试演示模式：开启独立 `demo-*` 沙箱隔离、IP 频控与每日 AI 分析额度上限 |
 | `DATABASE_URL` | 默认零配置 SQLite；可切换 `postgresql+psycopg://...`（配合 `deploy/docker-compose.pg.yml` 启用 pgvector） |
@@ -120,9 +120,9 @@ Docker 访问本机 Ollama 通常使用 `http://host.docker.internal:11434/v1`�
 ### 模型联调、工具调用与 RAG 评测现状（保持边界）
 
 - **已完成**：
-  - **双本地模型服务实测**：接入局域网 LM Studio（`qwen/qwen3.8-27b` + `text-embedding-nomic-embed-text-v1.5`）与本地 OpenAI 兼容网关完成同步分析、**SSE 流式输出**（`/api/v1/intakes/{id}/analyze/stream`）、指数退避重试、Token/估算成本记录及失败自动修复（`repaired=true`）实测；保留 18 条 Agent 评测基线（`18/18` 通过，见 [Agent 评测基线](docs/eval/README.md) 与 [2026-12-01 基线报告](docs/eval/agent-eval-20261201.md)）。
+  - **双本地模型服务实测**：接入局域网 LM Studio（`qwen/qwen3.8-27b` + 中文向量模型 `text-embedding-bge-m3` 1024 维，历史基线含 `text-embedding-nomic-embed-text-v1.5` 768 维对照）与本地 OpenAI 兼容网关完成同步分析、**SSE 流式输出**（`/api/v1/intakes/{id}/analyze/stream`）、指数退避重试、Token/估算成本记录及失败自动修复（`repaired=true`）实测；保留 18 条 Agent 评测基线（`18/18` 通过，见 [Agent 评测基线](docs/eval/README.md) 与 [2026-12-01 基线报告](docs/eval/agent-eval-20261201.md)）。
   - **Function Calling 与审批流衔接**：注册 4 个 JSON Schema 业务工具（只读：`query_project_history`、`lookup_renovation_standard`、`search_knowledge_base`；写提案：`propose_approval_action`），写提案仅写入带幂等去重的审批队列、经人工 `/approve` 后物化，已覆盖缺字段、错类型、重复执行、越权四类自动化失败测试，并在真实模型上完成 2 轮 5 次工具调用到审批落库验证。
-  - **PostgreSQL + pgvector 与 RAG 全链路**：支持 `DATABASE_URL` 切换 PostgreSQL 16 + `pgvector`（含 Alembic 迁移、`deploy/docker-compose.pg.yml`、HNSW 与 GIN 索引及 `EXPLAIN (ANALYZE, BUFFERS)` 实测），实现文档解析切片（保留来源与页码）→ Embedding → BM25 + 向量 RRF 混合检索 → Rerank → 带 `[文档标题 p.页码]` 引用的回答与严格租户/角色权限过滤，16 条检索对比评测见 [RAG 评测报告](docs/eval/rag-eval-20261210.md)。
+  - **PostgreSQL + pgvector 与 RAG 全链路**：支持 `DATABASE_URL` 切换 PostgreSQL 16 + `pgvector`（含 Alembic 迁移 `20261210_0001` → `20261216_0002` 支持 `768→1024` 维兼容升级、`deploy/docker-compose.pg.yml`、HNSW 与 GIN 索引及 `EXPLAIN (ANALYZE, BUFFERS)` 实测），实现文档解析切片（保留来源与页码）→ 上下文注入中文 Embedding（`text-embedding-bge-m3`, dim=1024）→ BM25 + 向量 RRF 混合检索 → 量纲校准 Rerank → 带 `[文档标题 p.页码]` 引用的回答与严格租户/角色权限过滤；18 篇 / 70 切片 / 36 条分类型（18 精确术语 + 18 口语痛点）对比评测中，`hybrid_rrf_rerank` 总体 Recall@1 达 **97.2%**（MRR@5 **0.986**，口语子集 **94.4%** vs `bm25_only` **77.8%**），见 [2026-12-16 RAG 评测报告](docs/eval/rag-eval-20261216.md)（历史基线见 [2026-12-10 报告](docs/eval/rag-eval-20261210.md)）。
   - **公开演示模式与全链路可观测性**：支持 `DEMO_MODE=true` 独立沙箱隔离、单 IP 频控与每日 AI 额度上限（见 `deploy/docker-compose.demo.yml` 与 [部署说明](deploy/README.md)）；实现全链路 `X-Trace-Id` 传播、分阶段耗时（`prepare/tool/llm/validate/repair/total`）、错误分类统计、`/api/v1/observability/{summary,traces/{id}}` 接口、后台 `/audit` 链路追踪面板，以及真实问题闭环记录（见 [工程故障复盘与可观测性说明](docs/POSTMORTEM.md)）。
 - **尚未完成（边界）**：**尚未完成公网域名 HTTPS 与真实云端商业密钥生产部署验收、视觉模型（`AI_VISION=true`）实测、并发压测、外部独立 Rerank 服务实测以及微信小程序真机/审核验收**；CI 工作流尚未在远端确认运行。
 
@@ -143,7 +143,7 @@ Docker 访问本机 Ollama 通常使用 `http://host.docker.internal:11434/v1`�
 - [界面参考与项目导航](docs/DESIGN.md)
 - [实际验收记录](docs/VERIFICATION.md)
 - [工程故障复盘与可观测性说明](docs/POSTMORTEM.md)（6 起真实故障闭环 + 已验证指标口径）
-- [Agent 评测基线](docs/eval/README.md)（[2026-12-01 Agent 基线](docs/eval/agent-eval-20261201.md) / [2026-12-10 RAG 对比](docs/eval/rag-eval-20261210.md)）
+- [Agent 评测基线](docs/eval/README.md)（[2026-12-01 Agent 基线](docs/eval/agent-eval-20261201.md) / [2026-12-16 RAG 升级评测](docs/eval/rag-eval-20261216.md) / [2026-12-10 RAG 历史基线](docs/eval/rag-eval-20261210.md)）
 - [接口与状态约定](docs/API.md)；运行后的 `/docs`、`/openapi.json` 为完整接口文档
 - [隐私与部署限制](docs/PRIVACY.md)
 - [真实试运行部署准备](deploy/README.md)
@@ -154,7 +154,7 @@ Docker 访问本机 Ollama 通常使用 `http://host.docker.internal:11434/v1`�
 python3 scripts/demo.py --base-url http://localhost:4188
 # 运行 18 条 Agent 用例评测（需先启动服务并配置模型）
 python3 scripts/eval_agent.py --base-url http://localhost:8011
-# 运行 16 条 RAG 检索策略对比评测（BM25 / Vector / Hybrid RRF / Rerank）
+# 运行 36 条 RAG 检索策略分类型对比评测（BM25 / Vector / Hybrid RRF / Rerank）
 server/.venv/bin/python scripts/eval_rag.py
 # 浏览器端到端验证（创建虚构数据，不修改真实资料）
 cd admin

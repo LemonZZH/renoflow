@@ -72,7 +72,29 @@ def ensure_compat_schema() -> None:
         try:
             with engine.begin() as connection:
                 connection.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
-                connection.execute(text(f"ALTER TABLE knowledge_chunks ADD COLUMN IF NOT EXISTS embedding vector({dim})"))
+                col_type = connection.execute(text(
+                    "SELECT format_type(a.atttypid, a.atttypmod) "
+                    "FROM pg_attribute a "
+                    "JOIN pg_class c ON a.attrelid = c.oid "
+                    "JOIN pg_namespace n ON c.relnamespace = n.oid "
+                    "WHERE c.relname = 'knowledge_chunks' "
+                    "AND n.nspname = current_schema() "
+                    "AND a.attname = 'embedding' AND NOT a.attisdropped"
+                )).scalar()
+                expected_type = f"vector({dim})"
+                if col_type is None:
+                    connection.execute(text(f"ALTER TABLE knowledge_chunks ADD COLUMN embedding vector({dim})"))
+                elif col_type != expected_type:
+                    logger.info(
+                        "Reconciling knowledge_chunks.embedding column type from %s to %s",
+                        col_type,
+                        expected_type,
+                    )
+                    connection.execute(text("DROP INDEX IF EXISTS ix_knowledge_chunks_embedding_hnsw"))
+                    connection.execute(text("UPDATE knowledge_chunks SET embedding = NULL"))
+                    connection.execute(text(
+                        f"ALTER TABLE knowledge_chunks ALTER COLUMN embedding TYPE vector({dim})"
+                    ))
                 connection.execute(text(
                     "CREATE INDEX IF NOT EXISTS ix_knowledge_chunks_embedding_hnsw "
                     "ON knowledge_chunks USING hnsw (embedding vector_cosine_ops)"

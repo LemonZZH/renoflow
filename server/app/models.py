@@ -214,8 +214,8 @@ class KnowledgeChunk(Base):
     section: Mapped[str | None] = mapped_column(String(160), nullable=True)
     content: Mapped[str] = mapped_column(Text)
     embedding_json: Mapped[list] = mapped_column(JSON, default=list)
-    embedding_model: Mapped[str] = mapped_column(String(120), default="hash-768")
-    embedding_dim: Mapped[int] = mapped_column(Integer, default=768)
+    embedding_model: Mapped[str] = mapped_column(String(120), default="hash-1024")
+    embedding_dim: Mapped[int] = mapped_column(Integer, default=1024)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
 
 

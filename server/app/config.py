@@ -26,8 +26,8 @@ class Settings(BaseSettings):
     ai_embedding_provider: Literal["hash", "openai"] = "hash"
     ai_embedding_base_url: str = ""
     ai_embedding_api_key: str = ""
-    ai_embedding_model: str = "text-embedding-nomic-embed-text-v1.5"
-    ai_embedding_dim: int = 768
+    ai_embedding_model: str = "text-embedding-bge-m3"
+    ai_embedding_dim: int = 1024
     ai_rerank_url: str = ""
     ai_rerank_api_key: str = ""
     ai_rerank_model: str = ""

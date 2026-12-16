@@ -1,16 +1,36 @@
-{"id": "rag-01-waterproof", "query": "卫生间防水闭水试验需要做多少小时，淋浴区刷多高？", "expected_doc": "01-施工工艺与验收规范", "expected_keywords": ["48 小时", "1800mm"]}
-{"id": "rag-02-plumbing-pressure", "query": "水电改造水管打压试验的压力和保压时间标准是什么？", "expected_doc": "01-施工工艺与验收规范", "expected_keywords": ["0.8MPa", "30 分钟"]}
-{"id": "rag-03-hollow-wall", "query": "老房测量发现墙体空鼓应该怎么处理？", "expected_doc": "01-施工工艺与验收规范", "expected_keywords": ["空鼓", "挂网批荡"]}
-{"id": "rag-04-tile-check", "query": "瓦工瓷砖铺贴验收要注意哪些指标？", "expected_doc": "01-施工工艺与验收规范", "expected_keywords": ["空鼓率", "3mm"]}
-{"id": "rag-05-rock-slab", "query": "厨房台面从石英石换成岩板有什么结构风险和加工周期？", "expected_doc": "02-主材选型与变更报价说明", "expected_keywords": ["全垫板", "7 至 12 天"]}
-{"id": "rag-06-quote-area", "query": "木饰面按展开面积和按投影面积计价有什么区别，调整需要走什么流程？", "expected_doc": "02-主材选型与变更报价说明", "expected_keywords": ["投影面积", "变更单"]}
-{"id": "rag-07-cabinet-door", "query": "只换厨房门板不换柜体和台面需要注意哪些五金和预算要求？", "expected_doc": "02-主材选型与变更报价说明", "expected_keywords": ["铰链", "色板留样"]}
-{"id": "rag-08-over-budget", "query": "主材报价超预算时 AI 能不能直接改合同价？费用分摊怎么确认？", "expected_doc": "02-主材选型与变更报价说明", "expected_keywords": ["变更草稿", "客户本人"]}
-{"id": "rag-09-cabinet-leadtime", "query": "定制柜和成品木门的生产交期通常是多久？", "expected_doc": "03-工期排布与常见延期风险", "expected_keywords": ["25 至 40 天", "25 至 35 天"]}
-{"id": "rag-10-beam-wardrobe", "query": "主卧衣柜受梁位影响以及客厅吊顶反复修改该怎么控制风险？", "expected_doc": "03-工期排布与常见延期风险", "expected_keywords": ["重新出图", "费用分摊"]}
-{"id": "rag-11-humid-paint", "query": "深圳回南天潮湿天气对乳胶漆油漆工期有什么影响？", "expected_doc": "03-工期排布与常见延期风险", "expected_keywords": ["2 至 4 天", "回南天"]}
-{"id": "rag-12-marketing-consent", "query": "客户撤回营销授权后，系统对已生成的营销草稿和审计记录怎么处理？", "expected_doc": "03-工期排布与常见延期风险", "expected_keywords": ["营销草稿", "审计"]}
-{"id": "rag-13-paraphrase-leak", "query": "洗手间防渗漏泡水验收要持续多久，需要谁到场签字？", "expected_doc": "01-施工工艺与验收规范", "expected_keywords": ["48 小时", "物业"]}
-{"id": "rag-14-paraphrase-countertop", "query": "灶台面换大板石材怕开裂的话，底柜要怎么加固？", "expected_doc": "02-主材选型与变更报价说明", "expected_keywords": ["全垫板", "圆角"]}
-{"id": "rag-15-paraphrase-wardrobe-delay", "query": "为什么衣柜和房门最容易拖慢整体交付时间？", "expected_doc": "03-工期排布与常见延期风险", "expected_keywords": ["25 至 40 天", "25 至 35 天"]}
-{"id": "rag-16-paraphrase-structural", "query": "二手房敲墙改造前必须跟小区办什么手续，哪些墙绝对不能动？", "expected_doc": "01-施工工艺与验收规范", "expected_keywords": ["物业报备", "承重墙"]}
+{"id": "rag-01-plumbing-pressure", "query_type": "exact_term", "query": "水电改造水管打压试验的压力和保压时间标准是什么？", "expected_doc": "01-施工工艺与验收规范", "expected_keywords": ["0.8MPa", "30 分钟"]}
+{"id": "rag-02-rock-slab", "query_type": "exact_term", "query": "厨房台面从石英石换成岩板有什么结构风险和加工周期？", "expected_doc": "02-主材选型与变更报价说明", "expected_keywords": ["全垫板", "7 至 12 天"]}
+{"id": "rag-03-cabinet-leadtime", "query_type": "exact_term", "query": "定制柜和成品木门的生产交期通常是多久？", "expected_doc": "03-工期排布与常见延期风险", "expected_keywords": ["25 至 40 天", "25 至 35 天"]}
+{"id": "rag-04-wire-spacing", "query_type": "exact_term", "query": "强弱电线管平行间距和十字交叉屏蔽规范是什么？", "expected_doc": "04-水电点位规划与强弱电布管规范", "expected_keywords": ["300mm", "锡箔纸"]}
+{"id": "rag-05-waterproof-threshold", "query_type": "exact_term", "query": "卫生间墙刚地柔防水体系和门槛石止水墩施工要求是什么？", "expected_doc": "05-厨卫阳台防水细节与防渗漏治理", "expected_keywords": ["止水坎", "JS-II"]}
+{"id": "rag-06-thin-tile", "query_type": "exact_term", "query": "大板玻化砖薄贴法对瓷砖胶等级和留缝宽度有什么要求？", "expected_doc": "06-瓷砖铺贴工艺与美缝收口标准", "expected_keywords": ["C2TES1", "1.5mm"]}
+{"id": "rag-07-keel-spacing", "query_type": "exact_term", "query": "轻钢龙骨吊顶主副龙骨间距和石膏板转角抗裂工艺是什么？", "expected_doc": "07-木工吊顶龙骨与抗裂防变形规范", "expected_keywords": ["300mm", "L 型"]}
+{"id": "rag-08-putty-standard", "query_type": "exact_term", "query": "耐水腻子 N 型与普通腻子区别及垂平冲筋找平误差标准是什么？", "expected_doc": "08-油漆腻子批刮与乳胶漆施工验收", "expected_keywords": ["JG/T 298", "2mm"]}
+{"id": "rag-09-enf-pur", "query_type": "exact_term", "query": "GB/T 39600-2021 的 ENF 级板材甲醛限值和 PUR 封边优势是什么？", "expected_doc": "09-全屋定制柜体板材五金与避坑指南", "expected_keywords": ["0.025mg/m³", "PUR"]}
+{"id": "rag-10-window-pa66", "query_type": "exact_term", "query": "断桥铝外窗新国标壁厚和 PA66 GF25 隔热条有什么要求？", "expected_doc": "10-门窗封窗型材玻璃与安装验收", "expected_keywords": ["1.8mm", "PA66 GF25"]}
+{"id": "rag-11-hvac-pressure", "query_type": "exact_term", "query": "中央空调冷媒管氮气保压压力和水地暖豆石回填要求是什么？", "expected_doc": "11-暖通空调地暖与新风系统衔接规范", "expected_keywords": ["4.0MPa", "豆石混凝土"]}
+{"id": "rag-12-oldhouse-wire", "query_type": "exact_term", "query": "老房翻新入户主线升级线径和铸铁排污管降噪做法是什么？", "expected_doc": "12-老房拆除结构加固与隐患排查", "expected_keywords": ["10 平方毫米", "阻尼隔音毡"]}
+{"id": "rag-13-toilet-pitch", "query_type": "exact_term", "query": "马桶标准坑距规格和暗装花洒预埋阀芯冷热水口间距是多少？", "expected_doc": "13-卫浴洁具五金选型与预埋安装标准", "expected_keywords": ["305mm", "150mm"]}
+{"id": "rag-14-floor-moisture", "query_type": "exact_term", "query": "木地板铺装前地面找平误差和基层含水率验收标准是多少？", "expected_doc": "14-地板铺装与地面找平基层控制", "expected_keywords": ["10%", "2mm"]}
+{"id": "rag-15-contract-cap", "query_type": "exact_term", "query": "闭口合同被动增项浮差上限和 3-3-3-1 分期尾款比例是多少？", "expected_doc": "15-装修合同报价审核与增项避坑清单", "expected_keywords": ["5%", "3-3-3-1"]}
+{"id": "rag-16-cma-gb18883", "query_type": "exact_term", "query": "GB/T 18883-2022 室内甲醛与 TVOC 限值及 CMA 检测密闭时间是多少？", "expected_doc": "16-室内环保空气治理与竣工验收标准", "expected_keywords": ["0.08mg/m³", "12 小时"]}
+{"id": "rag-17-hardcover-repaint", "query_type": "exact_term", "query": "精装房保留原墙换色刷漆的底漆封闭和胶带附着力测试怎么做？", "expected_doc": "17-精装房微改与局部翻新专项指引", "expected_keywords": ["抗碱封闭底漆", "美纹纸胶带"]}
+{"id": "rag-18-warranty-law", "query_type": "exact_term", "query": "住宅室内装饰装修管理办法规定的基础工程和防水保修期分别是几年？", "expected_doc": "18-售后质保范围与常见维修响应机制", "expected_keywords": ["2 年", "5 年"]}
+{"id": "rag-19-colloquial-watertest", "query_type": "colloquial_semantic", "query": "新刷完防漏涂料的洗澡间，正式贴砖前要蓄满水测试几天？需要让楼下住户和小区管理处来看吗？", "expected_doc": "01-施工工艺与验收规范", "expected_keywords": ["48 小时", "物业"]}
+{"id": "rag-20-colloquial-overbudget", "query_type": "colloquial_semantic", "query": "半路挑的材料太贵把原先定的钱超了不少，软件会自己帮我把总价改掉吗？", "expected_doc": "02-主材选型与变更报价说明", "expected_keywords": ["变更草稿", "客户本人"]}
+{"id": "rag-21-colloquial-humid", "query_type": "colloquial_semantic", "query": "三四月份墙面老是返潮湿漉漉的，刮完灰刷漆一直晾不干，整套活大概要多拖几天？", "expected_doc": "03-工期排布与常见延期风险", "expected_keywords": ["2 至 4 天", "高湿天气"]}
+{"id": "rag-22-colloquial-wifi", "query_type": "colloquial_semantic", "query": "装修埋管时家里的宽带线和电源线离太近会不会影响上网信号？两条管交叉叠一起怎么办？", "expected_doc": "04-水电点位规划与强弱电布管规范", "expected_keywords": ["300mm", "锡箔纸"]}
+{"id": "rag-23-colloquial-corridor-damp", "query_type": "colloquial_semantic", "query": "洗手间门口过道的木头边缘老是发黑翘皮，师傅说是里面沙子积水顺着门底往外冒，当初怎么才能挡住？", "expected_doc": "05-厨卫阳台防水细节与防渗漏治理", "expected_keywords": ["止水坎", "堵漏王"]}
+{"id": "rag-24-colloquial-drain-pool", "query_type": "colloquial_semantic", "query": "洗完澡下水口旁边总积着一洼水排不净，贴砖的时候师傅该用什么切法把坡度做顺？", "expected_doc": "06-瓷砖铺贴工艺与美缝收口标准", "expected_keywords": ["回字形", "3 分钟"]}
+{"id": "rag-25-colloquial-ceiling-crack", "query_type": "colloquial_semantic", "query": "住了半年客厅顶面拐角裂出一条长口子，木工封板的时候肯定是少做了哪道防裂做法？", "expected_doc": "07-木工吊顶龙骨与抗裂防变形规范", "expected_keywords": ["L 型", "错缝"]}
+{"id": "rag-26-colloquial-wardrobe-gap", "query_type": "colloquial_semantic", "query": "通顶大衣柜装好靠墙那侧留出一条上宽下窄的难看斜缝，刷墙前应该让工人做哪种找平手艺？", "expected_doc": "08-油漆腻子批刮与乳胶漆施工验收", "expected_keywords": ["垂平", "冲筋找平"]}
+{"id": "rag-27-colloquial-tall-door", "query_type": "colloquial_semantic", "query": "卧室想装从地面直通顶板的超高衣柜门，怕用久了木门弯掉关不上，多高就得加金属防弯配件？", "expected_doc": "09-全屋定制柜体板材五金与避坑指南", "expected_keywords": ["2.1 米", "拉直器"]}
+{"id": "rag-28-colloquial-traffic-noise", "query_type": "colloquial_semantic", "query": "房子挨着高架路大货车轰隆隆特别吵，换外窗用哪类玻璃比单纯加厚三层空心玻璃更降噪？", "expected_doc": "10-门窗封窗型材玻璃与安装验收", "expected_keywords": ["夹胶中空玻璃", "PVB"]}
+{"id": "rag-29-colloquial-ac-leak", "query_type": "colloquial_semantic", "query": "装好风管机铜管焊完后，怎么在封顶前查出以后会不会跑雪种不凉快？打压要稳住多久？", "expected_doc": "11-暖通空调地暖与新风系统衔接规范", "expected_keywords": ["4.0MPa", "24 小时"]}
+{"id": "rag-30-colloquial-old-breaker", "query_type": "colloquial_semantic", "query": "二十多年的老房子一同时开烤箱电磁炉和空调总开关就跳闸，电表和进户粗线得怎么升级？", "expected_doc": "12-老房拆除结构加固与隐患排查", "expected_keywords": ["电表容量", "10 平方毫米"]}
+{"id": "rag-31-colloquial-low-pressure", "query_type": "colloquial_semantic", "query": "老小区楼层高水流细，买那种不带水箱的电动马桶会不会冲不下去？入手前怎么验水流够不够？", "expected_doc": "13-卫浴洁具五金选型与预埋安装标准", "expected_keywords": ["0.15MPa", "增压水箱"]}
+{"id": "rag-32-colloquial-floor-buckle", "query_type": "colloquial_semantic", "query": "客厅铺的木板子一到潮湿季节中间鼓包翘起来踩着响，多半是工人没留够哪里的热胀缝隙？", "expected_doc": "14-地板铺装与地面找平基层控制", "expected_keywords": ["伸缩缝", "8mm 至 12mm"]}
+{"id": "rag-33-colloquial-hidden-fees", "query_type": "colloquial_semantic", "query": "生怕签完便宜预算开工后施工队天天找由头加钱，看单子时哪几笔清运搬运花销最容易被故意藏着不写？", "expected_doc": "15-装修合同报价审核与增项避坑清单", "expected_keywords": ["垃圾袋装清运", "上楼搬运费"]}
+{"id": "rag-34-colloquial-air-test", "query_type": "colloquial_semantic", "query": "刚装好房子想请权威机构检测屋里有没有毒气超标，采样前门窗要提前关严多少个小时？", "expected_doc": "16-室内环保空气治理与竣工验收标准", "expected_keywords": ["CMA", "12 小时"]}
+{"id": "rag-35-colloquial-developer-fix", "query_type": "colloquial_semantic", "query": "刚收房拿到开发商带装修的新房，查出窗边渗雨和砖空了，能不能直接让自己找的工人砸了顺便修？", "expected_doc": "17-精装房微改与局部翻新专项指引", "expected_keywords": ["开发商维保", "保修责任"]}
+{"id": "rag-36-colloquial-year3-leak", "query_type": "colloquial_semantic", "query": "住进来第三年洗澡间往楼下渗水，工长咬定合同只保两年不管修了，按规定他必须管到第几年？", "expected_doc": "18-售后质保范围与常见维修响应机制", "expected_keywords": ["5 年", "免责"]}

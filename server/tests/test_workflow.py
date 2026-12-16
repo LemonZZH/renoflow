@@ -1532,3 +1532,60 @@ def test_error_category_classification_and_observability_apis(client, monkeypatc
     demo_headers = {"Authorization": f'Bearer {demo_staff["access_token"]}'}
     assert client.get(f"{P}/observability/traces/{fail_tid}", headers=demo_headers).status_code == 404
     assert client.get(P + "/observability/summary", headers=demo_headers).json()["total_runs"] == 0
+
+
+def test_rag_rerank_calibration_and_1024_dim_embedding(client, monkeypatch):
+    import httpx
+    from app.config import settings
+    from app.services.rag import _embedding_input, _rerank_candidates, tokenize
+
+    # Stopword filtering removes Chinese structural particles while retaining informative terms
+    toks = tokenize("卫生间防水怎么做闭水试验48小时")
+    assert "的" not in toks and "怎" not in toks and "么" not in toks
+    assert "防水" in toks and "闭水" in toks and "48" in toks
+
+    # Contextual embedding input strips numeric prefix and includes title + section
+    ctx_text = _embedding_input("05-厨卫阳台防水细节与防渗漏治理", "门槛石止水墩与管根节点加强", "现浇素混凝土止水坎")
+    assert ctx_text.startswith("厨卫阳台防水细节与防渗漏治理｜门槛石止水墩与管根节点加强\n")
+
+    # Calibrated reranker must preserve a #1 BM25 + #1 Vector consensus winner over a noisy secondary hit
+    cands = [
+        {
+            "chunk_id": "winner",
+            "document_title": "02-主材选型与变更报价说明",
+            "section": "变更审批与超预算处置规则",
+            "content": "材料替换或报价超支时 AI 仅生成待人工核对的变更草稿，严禁自动调整合同总价。",
+            "bm25_score": 38.0,
+            "vector_score": 0.71,
+            "rrf_score": 0.032787,
+        },
+        {
+            "chunk_id": "runner_up",
+            "document_title": "15-装修合同报价审核与增项避坑清单",
+            "section": "甲供主材配合界限与工期违约条款",
+            "content": "半包模式或部分自购主材须提前约定配合管理费与总价违约条款。",
+            "bm25_score": 28.0,
+            "vector_score": 0.62,
+            "rrf_score": 0.032258,
+        },
+    ]
+    ranked = _rerank_candidates("半路换贵了主材超预算软件会自动改总价吗", cands)
+    assert ranked[0]["chunk_id"] == "winner"
+
+    # Built-in KB seeds all 18 structured documents and supports 1024-dim OpenAI embeddings
+    staff = login(client, "company_admin", "管理员")
+    seeded = client.post(P + "/knowledge/seed", headers=staff)
+    assert seeded.status_code == 200 and len(seeded.json()) >= 18
+
+    def fake_embed_1024(url, **kwargs):
+        vecs = [{"index": i, "embedding": [0.05] * 1024} for i, _ in enumerate(kwargs["json"]["input"])]
+        return httpx.Response(200, request=httpx.Request("POST", url), json={"data": vecs})
+
+    monkeypatch.setattr("app.services.rag.httpx.post", fake_embed_1024)
+    monkeypatch.setattr(settings, "ai_embedding_provider", "openai")
+    monkeypatch.setattr(settings, "ai_embedding_base_url", "http://192.168.1.253:12345/v1")
+    monkeypatch.setattr(settings, "ai_embedding_model", "text-embedding-bge-m3")
+    monkeypatch.setattr(settings, "ai_embedding_dim", 1024)
+    q = client.post(P + "/knowledge/query", headers=staff, json={"query": "强弱电间距规范", "mode": "hybrid"})
+    assert q.status_code == 200
+    assert q.json()["embedding_model"] == "text-embedding-bge-m3"

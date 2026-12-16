@@ -56,12 +56,17 @@
   - 修改 `server/app/services/tools.py`：只要调用方显式传入 `args.lead_id` 或 `args.project_id`，必须经过 `owned()` 做租户 + 角色归属校验并交叉核对 `project.lead_id == lead.id`，失败立即返回 `error_code="unauthorized"` 并写入工具轨迹。
   - 写操作工具（`propose_approval_action`）与只读工具严格分层：写提案仅写入带 `idempotency_key` 去重的待审批队列，绝不直接改业务表，仅在人工 `/approve` 后物化。
 
-### 故障 5：中文家装专词在纯向量检索下召回不足（通过混合检索 + Rerank 闭环）
-- **现象**：在 16 条真实家装问答集上使用 `postgresql+pgvector` + `text-embedding-nomic-embed-text-v1.5` 评测时，`vector_only` 策略 Recall@1 仅 `62.5%`、MRR@5 仅 `0.740`（对“闭水试验”“岩板”“厨卫防水”等中文专词区分度弱）。
-- **根因**：通用多语 Embedding 对中文垂直领域精确术语权重不足；同时小数据量下 PostgreSQL 代价优化器在 `EXPLAIN (ANALYZE, BUFFERS)` 中会按成本优先走租户索引过滤 + 精确排序（`0.069ms`），而非强走 HNSW 近似索引。
+### 故障 5：偏英文 Embedding 在中文语料扩容后崩溃 & 内置重排量纲失衡（已通过中文 Embedding + 校准重排闭环）
+- **现象**：
+  1. 早期 3 篇（12 切片）/ 16 题基线上，使用偏英文的 `text-embedding-nomic-embed-text-v1.5`（768 维）时 `vector_only` Recall@1 仅 `62.5%`、且 `bm25_only`（`93.8%`）反超 `hybrid_rrf_rerank`（`87.5%`）；语料扩充至 18 篇（70 切片）/ 36 题（18 精确术语 + 18 口语痛点）后，`nomic-embed-text-v1.5` 在口语子集纯向量 Recall@1 直接跌至 **`5.6%`**（总体 `36.1%`）。
+  2. 切换至中文向量模型 `text-embedding-bge-m3`（1024 维）后，未校准的旧版内置 `_rerank_candidates` 反而把 `hybrid_rrf`（`97.2%`）拖降至 `88.9%`（口语子集由 `94.4%` 跌至 `77.8%`），甚至将同时位列 BM25 第 1 与向量第 1 的正确切片挤到第 2 名。
+- **根因**：
+  1. 偏英文多语模型无法跨越中文家装口语与 SOP 术语之间的词汇鸿沟（如“跑雪种不凉快”→“冷媒管氮气保压”）；同时切片向量化时未注入文档标题与章节上下文。
+  2. 旧版启发式重排将 `rrf_score * 12.0`（第 1/2 名分差仅 `0.006`）与未停用词过滤的 2-gram `coverage * 0.45` 及固定 `+0.12` 的 `section_bonus` 直接相加，量纲严重失衡；此外 RRF 同分并列未设确定性次级排序键，受 `set` 迭代顺序影响。
 - **修复与防回归**：
-  - 落地 **BM25 + 向量/pgvector RRF 混合检索 + Rerank** 全链路，并在回答中强制附带 `[文档标题 p.页码]` 引用。
-  - 同一 16 题评测集下：`hybrid_rrf` 将 Recall@3 提升至 **100.0%**（MRR@5 `0.833`），叠加 `rerank` 后 Recall@1 提升至 **87.5%**、MRR@5 提升至 **0.927**（完整对比数据见 [`docs/eval/rag-eval-20261210.md`](eval/rag-eval-20261210.md)）。
+  - 接入 Windows 4070 Ti Super LM Studio 部署的中文向量模型 `text-embedding-bge-m3`（1024 维），新增 Alembic 迁移 `20261216_0002_embedding_dim_compat` 与 `ensure_compat_schema()` 维度自适应重建逻辑，平滑兼容 `768→1024` 维 pgvector 升级。
+  - 在 `server/app/services/rag.py` 实现三项通用优化：切片向量化注入「标题｜章节」上下文、`tokenize()` 过滤中文结构虚词、`bm25` 纳入章节标题，并重构 `_rerank_candidates()` 为候选池内 min-max 校准（`0.42*rrf + 0.34*vec + 0.14*bm25`）+ 池内 IDF 加权词项覆盖与有界章节加权，补齐 RRF 确定性次级排序键。
+  - 36 题（18 篇 / 70 切片）`postgresql+pgvector` 实测：`hybrid_rrf_rerank` 总体 Recall@1 达 **`97.2%`**、Recall@3 **`100.0%`**、MRR@5 **`0.986`**（均耗 `53.34 ms`），在口语子集上以 **`94.4%`** 显著领先 `bm25_only`（**`77.8%`**，+16.6pp），同时保留 `EXPLAIN (ANALYZE, BUFFERS)` 默认排序（`1.313 ms`）与 HNSW 索引扫描（`0.714 ms`）双证据（详见 [`docs/eval/rag-eval-20261216.md`](eval/rag-eval-20261216.md)，历史基线保留于 [`docs/eval/rag-eval-20261210.md`](eval/rag-eval-20261210.md)）。
 
 ### 故障 6：Starlette 流式生成器中 `ContextVar.reset()` 跨 Context 报错
 - **现象**：为 SSE 流式接口 `/api/v1/intakes/{id}/analyze/stream` 接入 `trace_id` 上下文时，单测在流式结束阶段抛出 `ValueError: Token was created in a different Context`。
@@ -76,8 +81,8 @@
 
 | 能力维度 | 已验证事实与数据 | 对应证据文件 | 明确未完成边界 |
 | --- | --- | --- | --- |
-| **工程基线 & 质量门禁** | 后端 `pytest` **44/44** 通过；Admin Biome + TypeScript 0 报错并通过生产构建；微信小程序 7 页 TS/构建/纯逻辑单测通过 | `scripts/verify-local.sh`、`server/tests/test_workflow.py` | 微信小程序未完成真机登录/隐私弹窗/审核验收；CI 尚未在远端确认执行 |
+| **工程基线 & 质量门禁** | 后端 `pytest` **46/46** 通过；Admin Biome + TypeScript 0 报错并通过生产构建；微信小程序 7 页 TS/构建/纯逻辑单测通过 | `scripts/verify-local.sh`、`server/tests/test_workflow.py` | 微信小程序未完成真机登录/隐私弹窗/审核验收；CI 尚未在远端确认执行 |
 | **模型工程化 & 评测** | OpenAI 兼容协议 + 指数退避重试 + SSE 流式输出 + Token/成本记录 + `finish_reason=length` 截断拦截 + Pydantic 校验/自动修复 1 次 + 置信度上限校准；18/18 Agent 评测基线通过 | `docs/eval/agent-eval-20261201.md`、`server/app/services/agent.py` | 未做 `AI_VISION=true` 真实视觉模型实测；未做高并发压测 |
 | **Function Calling & 审批流** | 4 个业务工具（3 只读 + 1 带 `idempotency_key` 写提案），写动作经人工 `/approve` 后物化；Prompt Schema 压缩减少 **21.5%** Token（2042→1604）；实测 2 轮 5 次工具调用落库；覆盖 4 类失败单测 | `server/app/services/tools.py`、`server/tests/test_workflow.py` | 未接入 LangGraph 编排或外部 MCP Server |
-| **RAG + PostgreSQL/pgvector** | SQLite / PostgreSQL 16 + `pgvector`（HNSW + GIN 索引 + Alembic 迁移）双引擎切换；16 题实测 `vector_only` Recall@1 `62.5%` / MRR@5 `0.740` → `hybrid_rrf_rerank` Recall@1 **`87.5%`** / MRR@5 **`0.927`**；严格租户/角色隔离与 `/me/data` 级联清理；后台 `/knowledge` 演示页可上传与调参 | `docs/eval/rag-eval-20261210.md`、`server/app/services/rag.py`、`admin/src/pages/Knowledge.tsx` | 尚未对接外部独立 Cross-Encoder Rerank API（当前支持外部接口配置 + 内置启发式 Rerank） |
+| **RAG + PostgreSQL/pgvector** | SQLite / PostgreSQL 16 + `pgvector`（HNSW + GIN 索引 + Alembic `768→1024` 维迁移）双引擎切换；18 篇 / 70 切片 / 36 题（18 术语 + 18 口语）实测 `text-embedding-bge-m3`（1024 维）：`bm25_only` Recall@1 `88.9%`（口语 `77.8%`）→ `hybrid_rrf_rerank` Recall@1 **`97.2%`** / Recall@3 **`100.0%`** / MRR@5 **`0.986`**（口语 **`94.4%`**，+16.6pp；同语料 `nomic` 纯向量仅 `36.1%`）；含 `EXPLAIN (ANALYZE, BUFFERS)` HNSW 验证、严格租户/角色隔离与 `/me/data` 级联清理 | `docs/eval/rag-eval-20261216.md`、`docs/eval/rag-eval-20261210.md`、`server/app/services/rag.py`、`admin/src/pages/Knowledge.tsx` | 尚未对接外部独立 Cross-Encoder Rerank API（当前支持外部接口配置 + 已校准的内置多特征 Rerank） |
 | **公开演示隔离 & 可观测性** | `DEMO_MODE=true` 独立 `demo-*` 沙箱、IP 频控与每日 AI 额度；全链路 `X-Trace-Id`、分阶段耗时 `stage_timings_ms`、错误分类统计与 `/audit` 链路追踪 Drawer | `server/app/tracing.py`、`admin/src/pages/Audit.tsx`、`deploy/README.md` | 尚未部署到公网域名 HTTPS + 云端商业密钥做线上真实流量验收 |

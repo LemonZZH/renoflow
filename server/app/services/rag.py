@@ -24,17 +24,36 @@ from .parsers import chunk_segments, parse_document_segments
 
 _CJK_RE = re.compile(r"[\u4e00-\u9fff]+")
 _WORD_RE = re.compile(r"[a-z0-9]+(?:\.[0-9]+)?", re.IGNORECASE)
+_CJK_STOPCHARS = frozenset(
+    "的了在是吗呢啊吧么之其于着过把被让给很太也都就又才而且但却若如或与及和从到为以这那哪谁什怎啥"
+)
+_DOC_PREFIX_RE = re.compile(r"^\d+[-_\s]+")
 
 
 def tokenize(text: str) -> list[str]:
-    """Chinese-friendly tokenizer: CJK unigrams + bigrams + lowercase ASCII/number terms."""
+    """Chinese-friendly tokenizer: stopword-filtered CJK unigrams + bigrams + lowercase ASCII/number terms."""
     tokens: list[str] = []
     for run in _CJK_RE.findall(text):
-        tokens.extend(list(run))
+        for ch in run:
+            if ch not in _CJK_STOPCHARS:
+                tokens.append(ch)
         if len(run) >= 2:
-            tokens.extend(run[i:i + 2] for i in range(len(run) - 1))
+            for i in range(len(run) - 1):
+                bg = run[i:i + 2]
+                if not (bg[0] in _CJK_STOPCHARS and bg[1] in _CJK_STOPCHARS):
+                    tokens.append(bg)
     tokens.extend(w.lower() for w in _WORD_RE.findall(text))
     return tokens
+
+
+def _embedding_input(title: str, section: str | None, content: str) -> str:
+    """Build contextualized chunk text (document title + section + body) for dense embedding."""
+    clean_title = _DOC_PREFIX_RE.sub("", title or "").strip()
+    clean_section = (section or "").strip()
+    header_parts = [p for p in (clean_title, clean_section) if p and p != "正文"]
+    if header_parts:
+        return "｜".join(header_parts) + "\n" + content
+    return content
 
 
 def _l2_normalize(vec: list[float]) -> list[float]:
@@ -132,7 +151,8 @@ def index_document(
     if existing:
         return existing
 
-    vectors, embed_model = embed_texts([c["content"] for c in chunks])
+    embed_inputs = [_embedding_input(title, c.get("section"), c["content"]) for c in chunks]
+    vectors, embed_model = embed_texts(embed_inputs)
     doc = m.KnowledgeDocument(
         organization_id=organization_id,
         asset_id=asset_id,
@@ -269,7 +289,8 @@ def _bm25_scores(query: str, chunks: list[m.KnowledgeChunk]) -> dict[str, float]
     df: Counter[str] = Counter()
     total_len = 0
     for chunk in chunks:
-        toks = tokenize(chunk.content)
+        text_for_bm25 = f"{chunk.section} {chunk.content}" if chunk.section else chunk.content
+        toks = tokenize(text_for_bm25)
         counts = Counter(toks)
         doc_tokens.append((chunk.id, counts, len(toks)))
         total_len += len(toks)
@@ -351,27 +372,52 @@ def _rerank_candidates(query: str, candidates: list[dict[str, Any]]) -> list[dic
         except Exception:
             pass
 
-    # Built-in cross-feature reranker: RRF + query phrase bonus + token coverage + section match
-    q_terms = [t for t in set(tokenize(query)) if len(t) >= 2] or list(set(tokenize(query)))
+    # Built-in cross-feature reranker: min-max calibrated RRF + vector + BM25 + pool-IDF coverage & title/section match
+    def _minmax(values: list[float]) -> list[float]:
+        if not values:
+            return []
+        lo, hi = min(values), max(values)
+        if hi <= 1e-12:
+            return [0.0 for _ in values]
+        if hi - lo <= 1e-12:
+            return [1.0 if v > 0 else 0.0 for v in values]
+        return [(v - lo) / (hi - lo) for v in values]
+
+    q_terms = [t for t in dict.fromkeys(tokenize(query)) if len(t) >= 2] or list(dict.fromkeys(tokenize(query)))
     q_clean = re.sub(r"\s+", "", query.lower())
-    max_bm25 = max((c["bm25_score"] for c in candidates), default=1.0) or 1.0
-    reranked: list[dict[str, Any]] = []
+    rrf_norms = _minmax([float(c["rrf_score"]) for c in candidates])
+    vec_norms = _minmax([max(0.0, float(c["vector_score"])) for c in candidates])
+    bm25_norms = _minmax([max(0.0, float(c["bm25_score"])) for c in candidates])
+
+    combined_texts = []
+    header_texts = []
     for cand in candidates:
         content_low = cand["content"].lower()
         section_low = (cand.get("section") or "").lower()
-        title_low = (cand.get("document_title") or "").lower()
-        combined = f"{title_low} {section_low} {content_low}"
-        hits = sum(1 for t in q_terms if t in combined)
-        coverage = hits / max(1, len(q_terms))
-        phrase_bonus = 0.25 if (len(q_clean) >= 3 and q_clean in re.sub(r"\s+", "", combined)) else 0.0
-        section_bonus = 0.12 if any(t in section_low or t in title_low for t in q_terms) else 0.0
-        norm_bm25 = cand["bm25_score"] / max_bm25
-        norm_vec = max(0.0, cand["vector_score"])
+        title_low = _DOC_PREFIX_RE.sub("", (cand.get("document_title") or "").lower()).strip()
+        header_texts.append(f"{title_low} {section_low}")
+        combined_texts.append(f"{title_low} {section_low} {content_low}")
+
+    pool_n = len(candidates)
+    term_idf: dict[str, float] = {}
+    for t in q_terms:
+        df = sum(1 for txt in combined_texts if t in txt)
+        term_idf[t] = math.log((pool_n + 1.0) / (df + 1.0)) + 1.0
+    total_idf = sum(term_idf.values()) or 1.0
+
+    reranked: list[dict[str, Any]] = []
+    for idx, cand in enumerate(candidates):
+        combined = combined_texts[idx]
+        header = header_texts[idx]
+        idf_coverage = sum(term_idf[t] for t in q_terms if t in combined) / total_idf
+        header_coverage = sum(term_idf[t] for t in q_terms if t in header) / total_idf
+        phrase_bonus = 0.08 if (len(q_clean) >= 3 and q_clean in re.sub(r"\s+", "", combined)) else 0.0
+        section_bonus = round(0.06 * header_coverage, 6)
         score = round(
-            cand["rrf_score"] * 12.0
-            + coverage * 0.45
-            + norm_bm25 * 0.25
-            + norm_vec * 0.20
+            0.42 * rrf_norms[idx]
+            + 0.34 * vec_norms[idx]
+            + 0.14 * bm25_norms[idx]
+            + 0.10 * idf_coverage
             + phrase_bonus
             + section_bonus,
             6,
@@ -468,11 +514,15 @@ def retrieve_chunks(
         })
 
     if mode == "bm25":
-        ordered = sorted(candidates, key=lambda x: x["bm25_score"], reverse=True)
+        ordered = sorted(candidates, key=lambda x: (x["bm25_score"], x["chunk_id"]), reverse=True)
     elif mode == "vector":
-        ordered = sorted(candidates, key=lambda x: x["vector_score"], reverse=True)
+        ordered = sorted(candidates, key=lambda x: (x["vector_score"], x["chunk_id"]), reverse=True)
     else:
-        ordered = sorted(candidates, key=lambda x: x["rrf_score"], reverse=True)
+        ordered = sorted(
+            candidates,
+            key=lambda x: (x["rrf_score"], x["vector_score"], x["bm25_score"], x["chunk_id"]),
+            reverse=True,
+        )
 
     pool = ordered[: max(top_k * 3, 12)]
     final_hits = _rerank_candidates(query, pool)[:top_k] if use_rerank else ordered[:top_k]
