@@ -10,6 +10,19 @@ from sqlalchemy.orm import Session
 from .. import models as m, schemas as s
 
 _AREA_NUM_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(?:平米|平方米|平方|㎡|sqm|m2|m²)", re.IGNORECASE)
+_BUDGET_WAN_RANGE_RE = re.compile(r"(\d+(?:\.\d+)?)\s*[-~至到]\s*(\d+(?:\.\d+)?)\s*万")
+_BUDGET_WAN_RE = re.compile(r"(\d+(?:\.\d+)?)\s*万")
+_BUDGET_YUAN_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(?:元|rmb|cny|块)?", re.IGNORECASE)
+
+# Typical residential renovation reference unit costs (CNY / sqm) by room type.
+_ROOM_UNIT_BUDGET_YUAN: dict[str, int] = {
+    "kitchen": 3100,   # 橱柜、台面、烟机止逆阀与水电专线
+    "bathroom": 2950,  # 柔韧/刚性防水、闭水、门槛石与洁具五金
+    "living": 1850,    # 柔光砖通铺、无主灯吊顶、墙面乳胶漆
+    "bedroom": 1750,   # ENF 级实木地板、一门到顶衣柜、静音木门
+    "study": 1650,     # 地板、榻榻米书桌一体柜与弱电点位
+    "balcony": 1200,   # 系统封窗、洗烘柜体与防水地漏
+}
 
 # Clean non-overlapping 6-room residential apartment blueprint centered around (0, 0) in meters.
 # North row (z=-2.2, depth=3.6 -> z in [-4.0, -0.4]):
@@ -205,13 +218,38 @@ def _infer_phase(text: str, fallback: s.SpatialPhase) -> s.SpatialPhase:
     return fallback
 
 
-def _extract_area_and_style(
+def _parse_budget_yuan(raw_budget: str) -> int | None:
+    text = (raw_budget or "").strip().replace(",", "")
+    if not text:
+        return None
+    if m_range := _BUDGET_WAN_RANGE_RE.search(text):
+        lo, hi = float(m_range.group(1)), float(m_range.group(2))
+        yuan = int(round(((lo + hi) / 2.0) * 10_000))
+        return yuan if 20_000 <= yuan <= 20_000_000 else None
+    if m_wan := _BUDGET_WAN_RE.search(text):
+        yuan = int(round(float(m_wan.group(1)) * 10_000))
+        return yuan if 20_000 <= yuan <= 20_000_000 else None
+    if m_yuan := _BUDGET_YUAN_RE.search(text):
+        val = float(m_yuan.group(1))
+        yuan = int(round(val * 10_000)) if 5.0 <= val <= 500.0 else int(round(val))
+        return yuan if 20_000 <= yuan <= 20_000_000 else None
+    return None
+
+
+def _estimate_room_budget(room_type: str, area_sqm: float, scale: float = 1.0) -> int:
+    unit_cost = _ROOM_UNIT_BUDGET_YUAN.get(room_type, 1750)
+    raw = max(1000.0, area_sqm * unit_cost * scale)
+    return int(round(raw / 100.0) * 100)
+
+
+def _extract_area_style_and_budget(
     lead: m.Lead | None,
     runs: list[m.AnalysisRun],
-) -> tuple[float, str]:
+) -> tuple[float, str, int | None]:
     base_total = sum(r["base_area"] for r in _BASE_ROOMS)
     area_sqm: float | None = None
     style: str | None = None
+    budget_yuan: int | None = None
 
     sources: list[dict[str, Any]] = []
     if lead and isinstance(lead.profile_json, dict):
@@ -239,8 +277,13 @@ def _extract_area_and_style(
             raw_style = str(profile.get("style") or profile.get("风格") or "").strip()
             if raw_style and raw_style not in {"未定", "待定", "未知", "无"}:
                 style = raw_style[:40]
+        if budget_yuan is None:
+            raw_budget = str(profile.get("budget") or profile.get("预算") or "")
+            parsed_budget = _parse_budget_yuan(raw_budget)
+            if parsed_budget is not None:
+                budget_yuan = parsed_budget
 
-    return round(area_sqm or base_total, 1), style or "现代原木简约"
+    return round(area_sqm or base_total, 1), style or "现代原木简约", budget_yuan
 
 
 def compute_spatial_summary(rooms: list[s.SpatialRoom]) -> dict[str, Any]:
@@ -257,6 +300,7 @@ def compute_spatial_summary(rooms: list[s.SpatialRoom]) -> dict[str, Any]:
             "pending_changes": 0,
             "risk_count": 0,
             "active_risks": 0,
+            "estimated_budget_yuan": 0,
             "phase_counts": {},
         }
     total_area = sum(r.area_sqm for r in rooms) or 1.0
@@ -266,6 +310,7 @@ def compute_spatial_summary(rooms: list[s.SpatialRoom]) -> dict[str, Any]:
     pending_changes = sum(1 for p in all_pins if p.category == "change" and p.severity in {"warning", "critical"})
     all_changes = sum(1 for p in all_pins if p.category == "change")
     active_risks = sum(1 for p in all_pins if p.category == "risk")
+    estimated_budget_yuan = int(sum(max(0, int(r.budget_estimate_yuan or 0)) for r in rooms))
     phase_counts: dict[str, int] = {}
     for r in rooms:
         phase_counts[r.phase] = phase_counts.get(r.phase, 0) + 1
@@ -287,6 +332,7 @@ def compute_spatial_summary(rooms: list[s.SpatialRoom]) -> dict[str, Any]:
         "pending_changes": pending_changes,
         "risk_count": active_risks,
         "active_risks": active_risks,
+        "estimated_budget_yuan": estimated_budget_yuan,
         "phase_counts": phase_counts,
     }
 
@@ -340,9 +386,18 @@ def build_default_spatial_plan(
     if not include_draft_changes:
         changes = [c for c in changes if c.status != "draft"]
 
-    target_area, style = _extract_area_and_style(lead, active_runs)
+    target_area, style, parsed_budget_yuan = _extract_area_style_and_budget(lead, active_runs)
     base_total = sum(r["base_area"] for r in _BASE_ROOMS)
     area_scale = target_area / base_total if base_total > 0 else 1.0
+    raw_budget_total = sum(
+        round(r["base_area"] * area_scale, 1) * _ROOM_UNIT_BUDGET_YUAN.get(r["room_type"], 1750)
+        for r in _BASE_ROOMS
+    )
+    budget_scale = (
+        max(0.65, min(1.85, parsed_budget_yuan / raw_budget_total))
+        if parsed_budget_yuan and raw_budget_total > 0
+        else 1.0
+    )
 
     # Group tasks by matched room
     active_tasks = [t for t in tasks if t.status != "cancelled"]
@@ -465,6 +520,7 @@ def build_default_spatial_plan(
                 + (f" · 截止：{task.due_date}" if task.due_date else ""),
             ))
 
+        room_area = round(base["base_area"] * area_scale, 1)
         rooms.append(s.SpatialRoom(
             id=rid,
             name=base["name"],
@@ -474,9 +530,10 @@ def build_default_spatial_plan(
             width=base["width"],
             depth=base["depth"],
             height=base["height"],
-            area_sqm=round(base["base_area"] * area_scale, 1),
+            area_sqm=room_area,
             phase=phase,
             progress_pct=progress_pct,
+            budget_estimate_yuan=_estimate_room_budget(base["room_type"], room_area, scale=budget_scale),
             material_note=base["material_note"],
             color_hint=base["color_hint"],
             pins=pins,

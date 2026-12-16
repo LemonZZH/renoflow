@@ -169,6 +169,16 @@ def test_spatial_plan_auto_generated_enrichment_and_customer_draft_filtering(cli
     assert cust_plan["summary"]["pending_changes"] >= 1
     assert 0 <= cust_plan["summary"]["overall_progress_pct"] <= 100
 
+    # Budget estimation enrichment: every room > 0, kitchen/bathroom unit cost > balcony, summary matches sum
+    for room in plan["rooms"]:
+        assert room["budget_estimate_yuan"] > 0
+    kitchen_unit = rooms_by_id["kitchen"]["budget_estimate_yuan"] / rooms_by_id["kitchen"]["area_sqm"]
+    balcony_unit = rooms_by_id["balcony"]["budget_estimate_yuan"] / rooms_by_id["balcony"]["area_sqm"]
+    assert kitchen_unit > balcony_unit
+    expected_total_budget = sum(r["budget_estimate_yuan"] for r in plan["rooms"])
+    assert plan["summary"]["estimated_budget_yuan"] == expected_total_budget
+    assert 250_000 <= expected_total_budget <= 310_000
+
 
 def test_spatial_plan_staff_put_persistence_audit_and_rbac(client):
     ctx = _seed_spatial_fixture()
@@ -237,14 +247,51 @@ def test_spatial_plan_staff_put_persistence_audit_and_rbac(client):
     assert cust_after.json()["source"] == "custom"
     assert cust_after.json()["version"] == 1
 
-    # Second staff PUT without explicit version auto-increments version to 2
+    # Second staff PUT without explicit version auto-increments version to 2,
+    # and supports custom pin addition + omitting budget_estimate_yuan for backward compatibility
+    custom_pin = {
+        "id": "pin-custom-socket",
+        "label": "岛台轨道插座复核点",
+        "category": "material",
+        "severity": "warning",
+        "x": 3.1,
+        "y": 1.15,
+        "z": -2.0,
+        "detail": "确认 16A 轨道插座与岩板开孔尺寸。",
+    }
+    rooms_with_pin = []
+    for room in edited_rooms:
+        copy_room = {k: v for k, v in room.items() if k != "budget_estimate_yuan"}
+        if copy_room["id"] == "kitchen":
+            copy_room["pins"] = [*copy_room["pins"], custom_pin]
+        rooms_with_pin.append(copy_room)
     put_v2 = client.put(
         f"/api/v1/projects/{ctx['project_id']}/spatial-plan",
         headers=ctx["staff_headers"],
-        json=update_payload,
+        json={**update_payload, "rooms": rooms_with_pin},
     )
-    assert put_v2.status_code == 200
+    assert put_v2.status_code == 200, put_v2.text
     assert put_v2.json()["version"] == 2
+    v2_kitchen = {r["id"]: r for r in put_v2.json()["rooms"]}["kitchen"]
+    assert any(p["id"] == "pin-custom-socket" for p in v2_kitchen["pins"])
+
+    # Verify custom pin removal persists on subsequent PUT + GET
+    rooms_without_pin = []
+    for room in put_v2.json()["rooms"]:
+        copy_room = dict(room)
+        if copy_room["id"] == "kitchen":
+            copy_room["pins"] = [p for p in copy_room["pins"] if p["id"] != "pin-custom-socket"]
+        rooms_without_pin.append(copy_room)
+    put_v3 = client.put(
+        f"/api/v1/projects/{ctx['project_id']}/spatial-plan",
+        headers=ctx["staff_headers"],
+        json={**update_payload, "rooms": rooms_without_pin},
+    )
+    assert put_v3.status_code == 200, put_v3.text
+    assert put_v3.json()["version"] == 3
+    after_remove = client.get(f"/api/v1/projects/{ctx['project_id']}/spatial-plan", headers=ctx["staff_headers"]).json()
+    after_kitchen = {r["id"]: r for r in after_remove["rooms"]}["kitchen"]
+    assert not any(p["id"] == "pin-custom-socket" for p in after_kitchen["pins"])
 
     audits = client.get("/api/v1/audit-events", headers=ctx["staff_headers"]).json()
     assert any(ev["action"] == "update_spatial_plan" and ev["entity_id"] == ctx["project_id"] for ev in audits)

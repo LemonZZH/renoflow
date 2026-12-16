@@ -1,10 +1,9 @@
-"""Shared constants, prompts, refusal patterns, tool schemas, and standard-topic lookup for RAG."""
+"""Shared constants, prompts, refusal patterns, and runtime backend helpers for RAG."""
 from __future__ import annotations
 
 import logging
 import re
 import sys
-from typing import Any
 
 from ...db import has_pgvector as _db_has_pgvector
 
@@ -85,89 +84,6 @@ _RAG_AGENT_SYSTEM_PROMPT = (
 
 _MODE_LABELS = {"hybrid": "混合 RRF", "bm25": "BM25 词法", "vector": "向量语义"}
 
-_KB_CHAT_TOOLS: list[dict[str, Any]] = [
-    {
-        "type": "function",
-        "function": {
-            "name": "search_knowledge_base",
-            "description": "在当前用户权限可见的家装知识库与项目附件中执行混合检索（BM25 + 向量 RRF + Rerank），返回带原文页码出处 [文档标题 p.页码] 的切片。",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "query": {"type": "string", "description": "要检索的家装工艺、点位、报价、质保或内部规范问题/关键词"},
-                    "top_k": {"type": "integer", "minimum": 1, "maximum": 8, "description": "返回切片数量（1-8）"},
-                },
-                "required": ["query"],
-                "additionalProperties": False,
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "lookup_renovation_standard",
-            "description": "查询家装标准工序的参考工期、前置依赖、常见风险和验收节点（如 拆改、水电、防水、瓦工、木工、油漆、定制柜、岩板台面、门窗）。",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "topic": {"type": "string", "description": "工序或主材关键词，例如 水电、防水、岩板、定制柜、木门"},
-                },
-                "required": ["topic"],
-                "additionalProperties": False,
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "list_workspace_knowledge_docs",
-            "description": "列出当前用户权限范围内可访问的知识库文档清单、可见级别和切片数量。",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "visibility": {
-                        "type": "string",
-                        "enum": ["all", "org_shared", "project_scoped", "staff_internal", "customer_private"],
-                        "description": "可选：按可见范围筛选，默认 all",
-                    },
-                },
-                "required": [],
-                "additionalProperties": False,
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "lookup_workspace_directory",
-            "description": "查询当前工作区内的角色与成员名录（企业管理员、项目经理、主案设计师、工程/客服顾问、客户），严格按当前提问者权限返回可见的模拟名、实名、岗位与联系方式。只要问题涉及审批人、负责人、管理员、项目经理、设计师、客服、客诉处理或具体成员，必须调用此工具并在回答中写出对应成员名字。",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "role": {
-                        "type": "string",
-                        "enum": ["all", "company_admin", "project_manager", "designer", "staff", "customer"],
-                        "description": "可选：按角色筛选，默认 all",
-                    },
-                    "query": {
-                        "type": "string",
-                        "description": "可选：按姓名、别名或岗位关键词筛选",
-                    },
-                },
-                "required": [],
-                "additionalProperties": False,
-            },
-        },
-    },
-]
-
-_ROLE_MENTION_HINTS: list[tuple[str, tuple[str, ...]]] = [
-    ("company_admin", ("企业管理员", "工作室管理员", "管理员", "总负责人", "终审")),
-    ("project_manager", ("项目经理", "工长", "施工经理", "现场经理")),
-    ("designer", ("主案设计师", "设计师", "首席空间设计师")),
-    ("staff", ("客服经理", "客服顾问", "工程顾问", "客服", "顾问")),
-]
-
 
 def _has_pgvector() -> bool:
     """Resolve pgvector availability while honoring monkeypatches on ``app.services.rag.has_pgvector``."""
@@ -175,24 +91,3 @@ def _has_pgvector() -> bool:
     if pkg is not None and hasattr(pkg, "has_pgvector"):
         return bool(pkg.has_pgvector())
     return bool(_db_has_pgvector())
-
-
-def _lookup_standard_topics(topic: str) -> list[dict[str, Any]]:
-    from ..tools import RENOVATION_STANDARDS
-
-    needle = topic.strip().lower()
-    matched = [
-        item for item in RENOVATION_STANDARDS
-        if needle in item["trade"].lower()
-        or any(kw.lower() in needle or needle in kw.lower() for kw in item["keywords"])
-    ]
-    return [
-        {
-            "trade": item["trade"],
-            "typical_days": item["typical_days"],
-            "dependencies": item["dependencies"],
-            "key_risks": item["key_risks"],
-            "checkpoint": item["checkpoint"],
-        }
-        for item in matched[:3]
-    ]

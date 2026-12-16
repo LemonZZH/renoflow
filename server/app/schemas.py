@@ -373,6 +373,7 @@ class SpatialRoom(Input):
     area_sqm: float = Field(gt=0, le=500)
     phase: SpatialPhase = "mep"
     progress_pct: int = Field(default=0, ge=0, le=100)
+    budget_estimate_yuan: int = Field(default=0, ge=0, le=50_000_000)
     material_note: str | None = Field(default="", max_length=300)
     color_hint: str | None = Field(default="#E8DFD3", max_length=32)
     pins: list[SpatialPinIn] = Field(default_factory=list, max_length=20)

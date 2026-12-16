@@ -10,8 +10,6 @@ import httpx
 from ...config import settings
 from ...db import has_pgvector
 from .chat import (
-    _extract_mentioned_users,
-    _parse_tool_arguments,
     answer_with_citations,
     run_knowledge_chat_stream,
 )
@@ -39,17 +37,24 @@ from .constants import (
     _CJK_STOPCHARS,
     _DOC_PREFIX_RE,
     _FOLLOWUP_PREFIXES,
-    _KB_CHAT_TOOLS,
     _MODE_LABELS,
     _PAGE_NUM_RE,
     _RAG_AGENT_SYSTEM_PROMPT,
     _RAG_GROUNDED_SYSTEM_PROMPT,
     _REFUSAL_PATTERNS,
-    _ROLE_MENTION_HINTS,
     _SINGLE_CITE_RE,
     _WORD_RE,
-    _lookup_standard_topics,
     logger,
+)
+from .tools import (
+    _KB_CHAT_TOOLS,
+    _ROLE_MENTION_HINTS,
+    _collect_viewer_forbidden_terms,
+    _extract_mentioned_users,
+    _lookup_standard_topics,
+    _lookup_workspace_directory,
+    _parse_tool_arguments,
+    _run_kb_tool,
 )
 from .embeddings import (
     _chunks_need_reembed,
@@ -130,6 +135,9 @@ __all__ = [
     "_citations_from_hits",
     "_extract_mentioned_users",
     "_parse_tool_arguments",
+    "_collect_viewer_forbidden_terms",
+    "_lookup_workspace_directory",
+    "_run_kb_tool",
     "answer_with_citations",
     "run_knowledge_chat_stream",
 ]
