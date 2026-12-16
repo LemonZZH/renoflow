@@ -10,43 +10,50 @@
 
 | 维度 | 已验证指标 | 证据与复现入口 |
 | --- | --- | --- |
-| **自动化测试** | **51 / 51** 后端 `pytest` 全绿（含 7 领域路由注册完整性与零冲突、租户/角色隔离、工具 4 类失败单测、SSE/Trace 回归） | [`scripts/verify-local.sh`](scripts/verify-local.sh) · [`server/tests/`](server/tests/) |
+| **自动化测试** | **89 / 89** 核心后端 `pytest` 全绿（含 8 领域路由 / 54 路由注册零冲突、Prompt Injection 12 项红队攻防、MCP 协议与 RBAC、LLM 主备熔断与 Token 预算、SSE/Trace 回归）+ **2 / 2** LangGraph 可选对照测试 | [`scripts/verify-local.sh`](scripts/verify-local.sh) · [`server/tests/`](server/tests/) |
 | **RAG 混合检索评测** | **36 题**（18 篇 SOP / 70 切片，`pgvector` + `bge-m3` 1024d）总体 Recall@1 **97.2%** / Recall@3 **100.0%** / MRR@5 **0.986**；口语痛点 **94.4%**（vs BM25 `77.8%`，+16.6pp），均耗 **53.34 ms** | [`docs/eval/rag-eval-20261216.md`](docs/eval/rag-eval-20261216.md) · [`scripts/eval_rag.py`](scripts/eval_rag.py) |
-| **Agent 评测基线** | **18 / 18** 真实模型评测通过；Tool Schema 压缩减少 **21.5%** Prompt Token（2042 → 1604）；覆盖截断拦截、自动修复与置信度上限校准 | [`docs/eval/agent-eval-20261201.md`](docs/eval/agent-eval-20261201.md) · [`scripts/eval_agent.py`](scripts/eval_agent.py) |
-| **故障复盘与可观测** | **6 起**真实联调故障根因闭环与防回归测试；全链路 `X-Trace-Id` + 分阶段耗时 + `/audit` 链路追踪 Drawer | [`docs/POSTMORTEM.md`](docs/POSTMORTEM.md) |
+| **RAG 端到端生成评测** | **24 题**（14 可答 + 10 负样本，`qwen3.8-27b`）Citation Precision **100.0%**（`35/35` 零幻觉引用）、Key Fact Coverage **100.0%**（`43/43`）、Refusal Accuracy **100.0%**（`10/10`）、误拒率 **0.0%** | [`docs/eval/rag-gen-eval-20261216.md`](docs/eval/rag-gen-eval-20261216.md) |
+| **多模态视觉实测** | **6 张**真实家装图文样本（报价单/水电隐患/闭水表/户型图/变更单/验收单，`AI_VISION=true`）：`640px` 结构化解析 **100% (6/6)**，`768px` 已完成 5 图关键要点 **100% (21/21)** | [`docs/eval/vision-eval-20261216.md`](docs/eval/vision-eval-20261216.md) · [`scripts/eval_vision.py`](scripts/eval_vision.py) |
+| **Agent 基线与编排对比** | **18 / 18** 真实模型基线通过（Schema 压缩降 **21.5%** Prompt Token）；**100 轮**原生状态机 vs LangGraph 1.3.3 HITL 实测对照（`2.08 ms` vs `2.05 ms` p50，0 vs +24 依赖） | [`docs/eval/agent-eval-20261201.md`](docs/eval/agent-eval-20261201.md) · [`docs/LANGGRAPH_COMPARISON.md`](docs/LANGGRAPH_COMPARISON.md) |
+| **安全护栏与 MCP 生态** | 输入 Prompt Injection 拦截 + 附件/RAG 间接注入清洗 + 输出 RBAC PII 二次脱敏；标准 **MCP 2025-03-26**（Streamable HTTP `POST /api/v1/mcp` + `stdio`）5 工具 + 知识库 Resource | [`server/app/services/guardrails.py`](server/app/services/guardrails.py) · [`server/app/services/mcp_server.py`](server/app/services/mcp_server.py) |
+| **高可用、成本与可观测** | 主备模型自动降级切换（`AI_FALLBACK_*`）+ 组织级日 Token 硬限额（`429`）；**6 起**真实故障复盘闭环 + 全链路 `X-Trace-Id` 与 `/audit` 追踪面板 | [`docs/POSTMORTEM.md`](docs/POSTMORTEM.md) · [`server/tests/test_resilience_budget.py`](server/tests/test_resilience_budget.py) |
 
 ## 系统架构
 
 ```mermaid
 flowchart TB
-  subgraph Clients["端侧入口"]
+  subgraph Clients["端侧与生态入口"]
     MP["原生微信小程序 (7 页客户端 · wx.login)"]
     ADMIN["Ant Design Pro v6 / Umi Max (公司后台 · 客户体验工作台)"]
+    MCPCLIENT["外部 AI 客户端 (Claude / Cursor · MCP 2025-03-26 HTTP/stdio)"]
   end
 
   NGINX["Nginx 同源反向代理 (/api 转发 · 静态托管 · SSE 禁缓冲)"]
 
-  subgraph API["FastAPI 应用层 (7 领域路由 + 全链路 Trace)"]
+  subgraph API["FastAPI 应用层 (8 领域路由 + 全链路 Trace + 预算/护栏)"]
     TRACE["X-Trace-Id 中间件 (ContextVar 传播 · 结构化 JSON 日志)"]
-    ROUTERS["7 领域路由 (system / auth / intakes / projects / marketing / knowledge / observability)"]
+    ROUTERS["8 领域路由 (system / auth / intakes / projects / marketing / knowledge / observability / mcp)"]
+    GUARD["安全护栏 & 组织预算 (Prompt Injection 拦截 · RBAC 输出脱敏 · 日 Token 硬限额)"]
   end
 
   subgraph Core["AI 编排、工具闸门与检索层"]
-    TOOLS["Function Calling 工具层与审批闸门 (3 只读 + 1 幂等写提案 -> 人工 /approve 物化)"]
-    RAG["PostgreSQL 16 + pgvector 混合 RAG (上下文注入 · BM25 + 向量 RRF · 校准 Rerank · HNSW/GIN)"]
-    LLM["OpenAI 兼容推理模型 & 中文 Embedding (同步/SSE 流式 · 截断拦截 · 自动修复 · bge-m3 1024d)"]
+    TOOLS["Function Calling & MCP 工具闸门 (只读查询 + 写提案 -> 人工审批 / 客户确认)"]
+    RAG["PostgreSQL 16 + pgvector 混合 RAG (BM25 + bge-m3 RRF · 校准 Rerank · 双层拒答 + 引用核验)"]
+    LLM["OpenAI 兼容推理 & 视觉模型 (同步/SSE · 主备自动降级 AI_FALLBACK_* · 自动修复 · VLM)"]
   end
 
   subgraph Obs["观测与审计层"]
-    AUDIT["/api/v1/observability 聚合接口与 /audit 面板 (P50/P95 · Token/成本 · Trace 链路 Drawer)"]
+    AUDIT["/api/v1/observability 聚合接口与 /audit 面板 (P50/P95 · Token/预算 · 降级计数 · Trace Drawer)"]
   end
 
   MP --> NGINX
   ADMIN --> NGINX
+  MCPCLIENT --> NGINX
   NGINX --> TRACE
   TRACE --> ROUTERS
-  ROUTERS --> TOOLS
-  ROUTERS --> RAG
+  ROUTERS --> GUARD
+  GUARD --> TOOLS
+  GUARD --> RAG
   TOOLS --> LLM
   TOOLS --> RAG
   RAG --> LLM
@@ -169,13 +176,15 @@ npm run dev  # Umi Max，默认 http://localhost:5174
 | `AI_PROVIDER=ollama` | 使用 Ollama 的兼容 `/v1/chat/completions` 接口 |
 | `AI_BASE_URL` | 截止 `/v1` 的地址，服务端追加 `/chat/completions` |
 | `AI_MODEL` / `AI_API_KEY` | 模型名 / 服务端密钥；Ollama 可留空密钥 |
-| `AI_VISION=true` | 仅在模型支持图片时开启；文字模型不会自动获得视觉能力 |
+| `AI_FALLBACK_BASE_URL` / `AI_FALLBACK_MODEL` / `AI_FALLBACK_API_KEY` | 可选备选降级模型；主模型在 429/5xx/超时重试耗尽后自动无缝切换并记录 `fallback_used` |
+| `AI_VISION=true` | 仅在模型支持图片时开启；内置 Pillow 等比缩放/JPEG 压缩预算控制（`AI_VISION_MAX_EDGE` 等） |
 | `AI_TIMEOUT` / `AI_MAX_TOKENS` | 模型请求超时秒数（默认 `60`）与最大输出 token（默认 `5000`） |
 | `AI_REASONING_EFFORT` | 可选透传推理模型的 `reasoning_effort`（如设 `none` 关闭思考消耗；留空不发送） |
 | `AI_MAX_RETRIES` / `AI_RETRY_BACKOFF_SECONDS` | 429/5xx/网络超时指数退避重试次数（默认 `2`）与初始退避秒数（默认 `0.5`） |
 | `AI_ENABLE_TOOLS` / `AI_MAX_TOOL_ROUNDS` | 是否启用 Function Calling 工具调用（默认 `true`）及最大轮数上限（默认 `3`） |
 | `AI_EMBEDDING_PROVIDER` / `AI_EMBEDDING_MODEL` / `AI_EMBEDDING_DIM` | RAG 向量来源：`hash`（零依赖离线默认）或 `openai`（调用 `/v1/embeddings`，默认中文向量配置 `text-embedding-bge-m3` / `1024` 维） |
 | `AI_INPUT_COST_PER_1M` / `AI_OUTPUT_COST_PER_1M` | 可选每百万 Token 估算单价，用于 `meta_json` 与日志成本统计 |
+| `DAILY_TOKEN_BUDGET_PER_ORG` | 可选组织级每日 Token 硬限额（`0` 表示不限制；`>0` 达限返回 HTTP `429` 并写入审计） |
 | `DEMO_MODE` / `DEMO_MAX_ANALYSES_PER_DAY` | 公开面试演示模式：开启独立 `demo-*` 沙箱隔离、IP 频控与每日 AI 分析额度上限 |
 | `DATABASE_URL` | 默认零配置 SQLite；可切换 `postgresql+psycopg://...`（配合 `deploy/docker-compose.pg.yml` 启用 pgvector） |
 | `APP_ENV` | 仅 `development` 允许演示登录；非开发环境（未启用 `DEMO_MODE` 时）拒绝 Mock AI |
@@ -193,8 +202,10 @@ Docker 访问本机 Ollama 通常使用 `http://host.docker.internal:11434/v1`�
   - **双本地模型服务实测**：接入局域网 LM Studio（`qwen/qwen3.8-27b` + 中文向量模型 `text-embedding-bge-m3` 1024 维，历史基线含 `text-embedding-nomic-embed-text-v1.5` 768 维对照）与本地 OpenAI 兼容网关完成同步分析、**SSE 流式输出**（`/api/v1/intakes/{id}/analyze/stream`）、指数退避重试、Token/估算成本记录及失败自动修复（`repaired=true`）实测；保留 18 条 Agent 评测基线（`18/18` 通过，见 [Agent 评测基线](docs/eval/README.md) 与 [2026-12-01 基线报告](docs/eval/agent-eval-20261201.md)）。
   - **Function Calling 与审批流衔接**：注册 4 个 JSON Schema 业务工具（只读：`query_project_history`、`lookup_renovation_standard`、`search_knowledge_base`；写提案：`propose_approval_action`），写提案仅写入带幂等去重的审批队列、经人工 `/approve` 后物化，已覆盖缺字段、错类型、重复执行、越权四类自动化失败测试，并在真实模型上完成 2 轮 5 次工具调用到审批落库验证。
   - **PostgreSQL + pgvector 与 RAG 全链路**：支持 `DATABASE_URL` 切换 PostgreSQL 16 + `pgvector`（含 Alembic 迁移 `20261210_0001` → `20261216_0002` 支持 `768→1024` 维兼容升级、`deploy/docker-compose.pg.yml`、HNSW 与 GIN 索引及 `EXPLAIN (ANALYZE, BUFFERS)` 实测），实现文档解析切片（保留来源与页码）→ 上下文注入中文 Embedding（`text-embedding-bge-m3`, dim=1024）→ BM25 + 向量 RRF 混合检索 → 量纲校准 Rerank → 带 `[文档标题 p.页码]` 引用的回答与严格租户/角色权限过滤；18 篇 / 70 切片 / 36 条分类型（18 精确术语 + 18 口语痛点）对比评测中，`hybrid_rrf_rerank` 总体 Recall@1 达 **97.2%**（MRR@5 **0.986**，口语子集 **94.4%** vs `bm25_only` **77.8%**），见 [2026-12-16 RAG 评测报告](docs/eval/rag-eval-20261216.md)（历史基线见 [2026-12-10 报告](docs/eval/rag-eval-20261210.md)）。
-  - **公开演示模式与全链路可观测性**：支持 `DEMO_MODE=true` 独立沙箱隔离、单 IP 频控与每日 AI 额度上限（见 `deploy/docker-compose.demo.yml` 与 [部署说明](deploy/README.md)）；实现全链路 `X-Trace-Id` 传播、分阶段耗时（`prepare/tool/llm/validate/repair/total`）、错误分类统计、`/api/v1/observability/{summary,traces/{id}}` 接口、后台 `/audit` 链路追踪面板，以及真实问题闭环记录（见 [工程故障复盘与可观测性说明](docs/POSTMORTEM.md)）。
-- **尚未完成（边界）**：**尚未完成公网域名 HTTPS 与真实云端商业密钥生产部署验收、视觉模型（`AI_VISION=true`）实测、并发压测、外部独立 Rerank 服务实测以及微信小程序真机/审核验收**。
+  - **RAG 端到端生成质量与多模态视觉实测**：落地确定性引用核验（`verify_citations`）与双层拒答护栏（`assess_retrieval_grounding` + 受控拒答），24 题端到端生成评测达成 Citation Precision `100.0%`、Key Fact Coverage `100.0%`、Refusal Accuracy `100.0%`（见 [RAG 生成评测报告](docs/eval/rag-gen-eval-20261216.md)）；打通 `AI_VISION` 图片压缩预处理与 VLM 多模态需求分析，完成 6 张家装图文样本实测（见 [AI_VISION 实测报告](docs/eval/vision-eval-20261216.md)）。
+  - **AI 安全护栏、MCP Server、高可用降级与 LangGraph 对比**：新增输入 Prompt Injection 阻断 + 附件/切片间接注入清洗 + 输出 RBAC PII 脱敏及 12 项红队测试；暴露遵循 `MCP 2025-03-26` 的 Streamable HTTP（`GET/POST /api/v1/mcp`）与独立 `stdio`（`python -m app.mcp_stdio`）RBAC MCP Server；实现同步/流式 `AI_FALLBACK_*` 主备自动降级与 `DAILY_TOKEN_BUDGET_PER_ORG` 组织级日 Token 硬限额；并完成 100 轮原生状态机 vs LangGraph 1.3.3 HITL 实测对照（见 [LangGraph 对比实验报告](docs/LANGGRAPH_COMPARISON.md)）。
+  - **公开演示模式与全链路可观测性**：支持 `DEMO_MODE=true` 独立沙箱隔离、单 IP 频控与每日 AI 额度上限（见 `deploy/docker-compose.demo.yml` 与 [部署说明](deploy/README.md)）；实现全链路 `X-Trace-Id` 传播、分阶段耗时（`prepare/tool/llm/validate/repair/total`）、错误分类统计、`/api/v1/observability/{summary,traces/{id}}` 接口（含 `fallback_runs` 与当日组织 Token 预算水位）、后台 `/audit` 链路追踪面板，以及真实问题闭环记录（见 [工程故障复盘与可观测性说明](docs/POSTMORTEM.md)）。
+- **尚未完成（边界）**：**尚未完成公网自有域名 HTTPS 与真实云端商业密钥长期生产部署验收、高并发压测、外部独立 Rerank 服务实测以及微信小程序真机/审核验收**。
 
 ## 验证与贡献
 
@@ -213,7 +224,8 @@ Docker 访问本机 Ollama 通常使用 `http://host.docker.internal:11434/v1`�
 - [界面参考与项目导航](docs/DESIGN.md)
 - [实际验收记录](docs/VERIFICATION.md)
 - [工程故障复盘与可观测性说明](docs/POSTMORTEM.md)（6 起真实故障闭环 + 已验证指标口径）
-- [Agent 评测基线](docs/eval/README.md)（[2026-12-01 Agent 基线](docs/eval/agent-eval-20261201.md) / [2026-12-16 RAG 升级评测](docs/eval/rag-eval-20261216.md) / [2026-12-10 RAG 历史基线](docs/eval/rag-eval-20261210.md)）
+- [LangGraph 1.x HITL 审批流对比实验](docs/LANGGRAPH_COMPARISON.md)（原生状态机 vs LangGraph 100 轮基准与选型矩阵）
+- [Agent 与 RAG 评测基线](docs/eval/README.md)（[Agent 基线](docs/eval/agent-eval-20261201.md) / [RAG 检索评测](docs/eval/rag-eval-20261216.md) / [RAG 生成评测](docs/eval/rag-gen-eval-20261216.md) / [AI_VISION 多模态实测](docs/eval/vision-eval-20261216.md)）
 - [接口与状态约定](docs/API.md)；运行后的 `/docs`、`/openapi.json` 为完整接口文档
 - [隐私与部署限制](docs/PRIVACY.md)
 - [真实试运行部署准备](deploy/README.md)
