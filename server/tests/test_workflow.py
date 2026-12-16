@@ -1589,3 +1589,274 @@ def test_rag_rerank_calibration_and_1024_dim_embedding(client, monkeypatch):
     q = client.post(P + "/knowledge/query", headers=staff, json={"query": "强弱电间距规范", "mode": "hybrid"})
     assert q.status_code == 200
     assert q.json()["embedding_model"] == "text-embedding-bge-m3"
+
+
+def test_rag_embedding_upgrade_refreshes_existing_docs_in_place(client, monkeypatch, caplog):
+    import httpx
+    from app.services import rag as rag_mod
+
+    staff = login(client, "company_admin", "向量升级管理员")
+
+    # 1. Index built-in KB and a custom non-KB document under legacy hash-768 config
+    monkeypatch.setattr(settings, "ai_embedding_provider", "hash")
+    monkeypatch.setattr(settings, "ai_embedding_dim", 768)
+
+    seeded_768 = client.post(P + "/knowledge/seed", headers=staff)
+    assert seeded_768.status_code == 200 and len(seeded_768.json()) >= 18
+    kb_ids_before = {d["title"]: d["id"] for d in seeded_768.json()}
+
+    custom_content = "# 专属验收补充\n卫生间门槛石止水墩必须现浇素混凝土止水坎并刷两遍聚合物防水涂膜。"
+    custom_resp = client.post(
+        P + "/knowledge/documents",
+        headers=staff,
+        json={"title": "定制项目防水补充说明", "content": custom_content, "visibility": "org_shared"},
+    )
+    assert custom_resp.status_code == 201
+    custom_doc_id = custom_resp.json()["id"]
+
+    with SessionLocal() as db:
+        all_chunks_before = list(db.scalars(select(m.KnowledgeChunk)).all())
+        assert all_chunks_before
+        assert all(c.embedding_dim == 768 and c.embedding_model == "hash-768" for c in all_chunks_before)
+        assert all(len(c.embedding_json) == 768 for c in all_chunks_before)
+        custom_chunk_ids_before = [
+            c.id for c in db.scalars(
+                select(m.KnowledgeChunk)
+                .where(m.KnowledgeChunk.document_id == custom_doc_id)
+                .order_by(m.KnowledgeChunk.chunk_index.asc())
+            ).all()
+        ]
+
+    # 2. Switch to 1024-dim hash without reindexing -> SQLite cosine degrades to 0.0 and emits warning
+    monkeypatch.setattr(settings, "ai_embedding_dim", 1024)
+    with caplog.at_level("WARNING", logger="renoflow.rag"):
+        stale_q = client.post(
+            P + "/knowledge/query",
+            headers=staff,
+            json={"query": "卫生间防水闭水试验48小时", "mode": "vector", "use_rerank": False},
+        )
+    assert stale_q.status_code == 200
+    assert all(hit["vector_score"] == 0.0 for hit in stale_q.json()["hits"])
+    assert any("mismatched embedding dimensions" in rec.message for rec in caplog.records)
+
+    # 3. Re-running seed_builtin_kb() preserves every doc.id and refreshes all built-in KB chunks to 1024-dim
+    seeded_1024 = client.post(P + "/knowledge/seed", headers=staff)
+    assert seeded_1024.status_code == 200
+    kb_ids_after = {d["title"]: d["id"] for d in seeded_1024.json()}
+    assert kb_ids_after == kb_ids_before
+
+    with SessionLocal() as db:
+        kb_doc_ids = set(kb_ids_before.values())
+        kb_chunks_after = list(db.scalars(
+            select(m.KnowledgeChunk).where(m.KnowledgeChunk.document_id.in_(kb_doc_ids))
+        ).all())
+        assert kb_chunks_after
+        assert all(
+            c.embedding_dim == 1024 and c.embedding_model == "hash-1024" and len(c.embedding_json) == 1024
+            for c in kb_chunks_after
+        )
+        # Non-KB custom document is still stale (768-dim) before reindex_stale_documents()
+        custom_chunks_mid = list(db.scalars(
+            select(m.KnowledgeChunk).where(m.KnowledgeChunk.document_id == custom_doc_id)
+        ).all())
+        assert all(c.embedding_dim == 768 and c.embedding_model == "hash-768" for c in custom_chunks_mid)
+
+        # 4. reindex_stale_documents() refreshes only the stale custom doc in-place (doc.id & chunk.id preserved)
+        summary = rag_mod.reindex_stale_documents(db, organization_id="default")
+        db.commit()
+        assert summary["refreshed_documents"] == 1
+        assert summary["refreshed_chunks"] == len(custom_chunk_ids_before)
+        assert summary["skipped_documents"] == len(kb_ids_before)
+
+        # Second call is a no-op
+        summary_noop = rag_mod.reindex_stale_documents(db, organization_id="default")
+        assert summary_noop["refreshed_documents"] == 0
+
+        custom_chunks_after = list(db.scalars(
+            select(m.KnowledgeChunk)
+            .where(m.KnowledgeChunk.document_id == custom_doc_id)
+            .order_by(m.KnowledgeChunk.chunk_index.asc())
+        ).all())
+        assert [c.id for c in custom_chunks_after] == custom_chunk_ids_before
+        assert all(
+            c.embedding_dim == 1024 and c.embedding_model == "hash-1024" and len(c.embedding_json) == 1024
+            for c in custom_chunks_after
+        )
+
+    refreshed_q = client.post(
+        P + "/knowledge/query",
+        headers=staff,
+        json={"query": "卫生间防水闭水试验48小时", "mode": "vector", "use_rerank": False},
+    )
+    assert refreshed_q.status_code == 200
+    assert refreshed_q.json()["hits"]
+    assert refreshed_q.json()["hits"][0]["vector_score"] > 0.0
+
+    # 5. Switch model at same 1024 dim (hash-1024 -> openai text-embedding-bge-m3): index_document & reindex_stale_documents refresh in-place
+    def fake_bge_embed(url, **kwargs):
+        inputs = kwargs["json"]["input"]
+        data = []
+        for idx, text_in in enumerate(inputs):
+            vec = [0.0] * 1024
+            vec[0] = 1.0 if "止水坎" in text_in or "防水" in text_in else 0.1
+            vec[1] = 0.0 if "止水坎" in text_in or "防水" in text_in else 0.99
+            data.append({"index": idx, "embedding": vec})
+        return httpx.Response(200, request=httpx.Request("POST", url), json={"data": data})
+
+    monkeypatch.setattr("app.services.rag.httpx.post", fake_bge_embed)
+    monkeypatch.setattr(settings, "ai_embedding_provider", "openai")
+    monkeypatch.setattr(settings, "ai_embedding_base_url", "http://mock-bge.local/v1")
+    monkeypatch.setattr(settings, "ai_embedding_model", "text-embedding-bge-m3")
+    monkeypatch.setattr(settings, "ai_embedding_dim", 1024)
+
+    # Re-indexing same custom doc via API keeps doc.id identical and updates model/vector
+    reindexed_custom = client.post(
+        P + "/knowledge/documents",
+        headers=staff,
+        json={"title": "定制项目防水补充说明", "content": custom_content, "visibility": "org_shared"},
+    )
+    assert reindexed_custom.status_code == 201
+    assert reindexed_custom.json()["id"] == custom_doc_id
+
+    with SessionLocal() as db:
+        custom_bge_chunks = list(db.scalars(
+            select(m.KnowledgeChunk).where(m.KnowledgeChunk.document_id == custom_doc_id)
+        ).all())
+        assert all(
+            c.embedding_model == "text-embedding-bge-m3" and c.embedding_dim == 1024 and c.embedding_json[0] > 0.9
+            for c in custom_bge_chunks
+        )
+
+        # Global reindex_stale_documents(db) upgrades remaining hash-1024 KB docs to text-embedding-bge-m3
+        global_summary = rag_mod.reindex_stale_documents(db)
+        db.commit()
+        assert global_summary["refreshed_documents"] == len(kb_ids_before)
+        assert global_summary["embedding_model"] == "text-embedding-bge-m3"
+
+        # Verify pgvector NULL-embedding check triggers reembed even if model & dim metadata match
+        monkeypatch.setattr(rag_mod, "has_pgvector", lambda: True)
+
+        class _NullResult:
+            def scalar(self):
+                return 1
+
+        orig_execute = db.execute
+
+        def fake_execute(stmt, params=None, *a, **kw):
+            if "embedding IS NULL" in str(stmt):
+                return _NullResult()
+            return orig_execute(stmt, params, *a, **kw)
+
+        monkeypatch.setattr(db, "execute", fake_execute)
+        assert rag_mod._chunks_need_reembed(db, custom_doc_id, custom_bge_chunks, "text-embedding-bge-m3", 1024) is True
+
+    monkeypatch.setattr(rag_mod, "has_pgvector", lambda: False)
+    bge_q = client.post(
+        P + "/knowledge/query",
+        headers=staff,
+        json={"query": "卫生间止水坎防水做法", "mode": "vector", "use_rerank": False},
+    )
+    assert bge_q.status_code == 200
+    assert bge_q.json()["embedding_model"] == "text-embedding-bge-m3"
+    assert bge_q.json()["hits"][0]["vector_score"] > 0.9
+
+
+def test_pgvector_schema_reconcile_and_migration_resets_embedding_dim_and_warns(monkeypatch, caplog):
+    from contextlib import contextmanager
+    import importlib.util
+    from types import SimpleNamespace
+    from app import db as db_mod
+
+    class _FakeResult:
+        def __init__(self, scalar_val=None, rowcount=0):
+            self._scalar = scalar_val
+            self.rowcount = rowcount
+
+        def scalar(self):
+            return self._scalar
+
+    class _FakePGConn:
+        def __init__(self, col_type="vector(768)", rowcount=5, fail_extension=False):
+            self.col_type = col_type
+            self.rowcount = rowcount
+            self.fail_extension = fail_extension
+            self.dialect = SimpleNamespace(name="postgresql")
+            self.statements: list[str] = []
+            self.nested_entered = 0
+
+        @contextmanager
+        def begin_nested(self):
+            self.nested_entered += 1
+            yield self
+
+        def execute(self, stmt, *args, **kwargs):
+            sql = str(stmt)
+            self.statements.append(sql)
+            if "CREATE EXTENSION IF NOT EXISTS vector" in sql and self.fail_extension:
+                raise RuntimeError('extension "vector" is not available')
+            if "pg_attribute" in sql:
+                return _FakeResult(scalar_val=self.col_type)
+            if sql.startswith("UPDATE knowledge_chunks"):
+                return _FakeResult(rowcount=self.rowcount)
+            return _FakeResult()
+
+    class _FakeEngine:
+        def __init__(self, conn):
+            self.conn = conn
+
+        @contextmanager
+        def begin(self):
+            yield self.conn
+
+    class _FakeInspector:
+        def get_table_names(self):
+            return ["knowledge_chunks"]
+
+    # 1. Verify ensure_compat_schema() resets embedding_dim = 0 and logs WARNING on dimension change
+    fake_conn = _FakePGConn(col_type="vector(768)", rowcount=12)
+    monkeypatch.setattr(db_mod, "IS_SQLITE", False)
+    monkeypatch.setattr(db_mod, "IS_POSTGRES", True)
+    monkeypatch.setattr(db_mod, "PGVECTOR_ENABLED", False)
+    monkeypatch.setattr(db_mod, "engine", _FakeEngine(fake_conn))
+    monkeypatch.setattr(db_mod, "inspect", lambda _eng: _FakeInspector())
+    monkeypatch.setattr(settings, "ai_embedding_dim", 1024)
+
+    with caplog.at_level("WARNING", logger="renoflow.db"):
+        db_mod.ensure_compat_schema()
+
+    assert db_mod.PGVECTOR_ENABLED is True
+    assert any("CREATE EXTENSION IF NOT EXISTS vector" in s for s in fake_conn.statements)
+    assert any("UPDATE knowledge_chunks SET embedding = NULL, embedding_dim = 0" in s for s in fake_conn.statements)
+    assert any("ALTER COLUMN embedding TYPE vector(1024)" in s for s in fake_conn.statements)
+    assert any("embedding_dim = 0" in r.message and "12" in r.message for r in caplog.records)
+
+    # 2. Verify Alembic migration 20261216_0002 with pgvector enabled
+    mig_path = Path(__file__).resolve().parents[1] / "alembic" / "versions" / "20261216_0002_embedding_dim_compat.py"
+    spec = importlib.util.spec_from_file_location("mig_20261216_0002", mig_path)
+    assert spec and spec.loader
+    mig = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mig)
+
+    caplog.clear()
+    mig_conn = _FakePGConn(col_type="vector(768)", rowcount=7, fail_extension=False)
+    monkeypatch.setattr(mig.op, "get_bind", lambda: mig_conn)
+    with caplog.at_level("WARNING", logger="renoflow.alembic.20261216_0002"):
+        mig._reconcile_vector_dim(1024)
+
+    assert mig_conn.nested_entered == 1
+    assert any("CREATE EXTENSION IF NOT EXISTS vector" in s for s in mig_conn.statements)
+    assert any("UPDATE knowledge_chunks SET embedding = NULL, embedding_dim = 0" in s for s in mig_conn.statements)
+    assert any("ALTER COLUMN embedding TYPE vector(1024)" in s for s in mig_conn.statements)
+    assert any("ix_knowledge_chunks_embedding_hnsw" in s and "CREATE INDEX" in s for s in mig_conn.statements)
+    assert any("embedding_dim = 0" in r.message and "7" in r.message for r in caplog.records)
+
+    # 3. Verify Alembic migration 20261216_0002 gracefully degrades on plain PostgreSQL without pgvector
+    caplog.clear()
+    no_vec_conn = _FakePGConn(col_type=None, rowcount=0, fail_extension=True)
+    monkeypatch.setattr(mig.op, "get_bind", lambda: no_vec_conn)
+    with caplog.at_level("WARNING", logger="renoflow.alembic.20261216_0002"):
+        mig._reconcile_vector_dim(1024)
+
+    assert no_vec_conn.nested_entered == 1
+    assert not any("ALTER TABLE" in s or "CREATE INDEX" in s for s in no_vec_conn.statements)
+    assert any("pgvector extension unavailable" in r.message for r in caplog.records)

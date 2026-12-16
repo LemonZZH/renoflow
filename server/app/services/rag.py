@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections import Counter
 import hashlib
 import json
+import logging
 import math
 from pathlib import Path
 import re
@@ -20,6 +21,8 @@ from ..db import has_pgvector
 from ..security import CurrentUser, can_view_profile, serialize_user_for_viewer
 from ..workflow import owned
 from .parsers import chunk_segments, parse_document_segments
+
+logger = logging.getLogger("renoflow.rag")
 
 
 _CJK_RE = re.compile(r"[\u4e00-\u9fff]+")
@@ -120,8 +123,61 @@ def _cosine(a: list[float], b: list[float]) -> float:
     return sum(x * y for x, y in zip(a, b))
 
 
+def _current_embedding_spec() -> tuple[str, int]:
+    dim = max(64, int(settings.ai_embedding_dim))
+    if settings.ai_embedding_provider == "openai":
+        return settings.ai_embedding_model, dim
+    return f"hash-{dim}", dim
+
+
 def _vec_literal(vec: list[float]) -> str:
     return "[" + ",".join(f"{v:.6f}" for v in vec) + "]"
+
+
+def _chunks_need_reembed(
+    db: Session,
+    doc_id: str,
+    chunk_rows: list[m.KnowledgeChunk],
+    target_model: str,
+    target_dim: int,
+) -> bool:
+    if not chunk_rows:
+        return True
+    for row in chunk_rows:
+        if row.embedding_model != target_model or row.embedding_dim != target_dim:
+            return True
+        if not isinstance(row.embedding_json, list) or len(row.embedding_json) != target_dim:
+            return True
+    if has_pgvector():
+        null_count = int(
+            db.execute(
+                sql_text("SELECT COUNT(*) FROM knowledge_chunks WHERE document_id = :doc_id AND embedding IS NULL"),
+                {"doc_id": doc_id},
+            ).scalar() or 0
+        )
+        if null_count > 0:
+            return True
+    return False
+
+
+def _refresh_chunk_embeddings(db: Session, title: str, chunk_rows: list[m.KnowledgeChunk]) -> int:
+    if not chunk_rows:
+        return 0
+    embed_inputs = [_embedding_input(title, row.section, row.content) for row in chunk_rows]
+    vectors, embed_model = embed_texts(embed_inputs)
+    dim = len(vectors[0]) if vectors else max(64, int(settings.ai_embedding_dim))
+    for row, vec in zip(chunk_rows, vectors):
+        row.embedding_json = vec
+        row.embedding_model = embed_model
+        row.embedding_dim = dim
+    db.flush()
+    if has_pgvector():
+        for row, vec in zip(chunk_rows, vectors):
+            db.execute(
+                sql_text("UPDATE knowledge_chunks SET embedding = CAST(:vec AS vector) WHERE id = :id"),
+                {"vec": _vec_literal(vec), "id": row.id},
+            )
+    return len(chunk_rows)
 
 
 def index_document(
@@ -149,6 +205,45 @@ def index_document(
         m.KnowledgeDocument.asset_id == asset_id,
     ))
     if existing:
+        target_model, target_dim = _current_embedding_spec()
+        existing_chunks = list(db.scalars(
+            select(m.KnowledgeChunk)
+            .where(m.KnowledgeChunk.document_id == existing.id)
+            .order_by(m.KnowledgeChunk.chunk_index.asc(), m.KnowledgeChunk.id.asc())
+        ).all())
+        if not _chunks_need_reembed(db, existing.id, existing_chunks, target_model, target_dim):
+            return existing
+        if existing_chunks and len(existing_chunks) == len(chunks):
+            _refresh_chunk_embeddings(db, existing.title, existing_chunks)
+            return existing
+        if existing_chunks:
+            db.execute(delete(m.KnowledgeChunk).where(m.KnowledgeChunk.document_id == existing.id))
+        embed_inputs = [_embedding_input(existing.title, c.get("section"), c["content"]) for c in chunks]
+        vectors, embed_model = embed_texts(embed_inputs)
+        dim = len(vectors[0]) if vectors else target_dim
+        rebuilt_rows: list[tuple[m.KnowledgeChunk, list[float]]] = []
+        for item, vec in zip(chunks, vectors):
+            row = m.KnowledgeChunk(
+                organization_id=organization_id,
+                document_id=existing.id,
+                chunk_index=item["chunk_index"],
+                page_number=item["page_number"],
+                section=item.get("section"),
+                content=item["content"],
+                embedding_json=vec,
+                embedding_model=embed_model,
+                embedding_dim=dim,
+            )
+            db.add(row)
+            rebuilt_rows.append((row, vec))
+        existing.chunk_count = len(chunks)
+        db.flush()
+        if has_pgvector():
+            for row, vec in rebuilt_rows:
+                db.execute(
+                    sql_text("UPDATE knowledge_chunks SET embedding = CAST(:vec AS vector) WHERE id = :id"),
+                    {"vec": _vec_literal(vec), "id": row.id},
+                )
         return existing
 
     embed_inputs = [_embedding_input(title, c.get("section"), c["content"]) for c in chunks]
@@ -168,7 +263,7 @@ def index_document(
     db.add(doc)
     db.flush()
 
-    dim = len(vectors[0]) if vectors else int(settings.ai_embedding_dim)
+    dim = len(vectors[0]) if vectors else max(64, int(settings.ai_embedding_dim))
     chunk_rows: list[tuple[m.KnowledgeChunk, list[float]]] = []
     for item, vec in zip(chunks, vectors):
         row = m.KnowledgeChunk(
@@ -193,6 +288,51 @@ def index_document(
                 {"vec": _vec_literal(vec), "id": row.id},
             )
     return doc
+
+
+def reindex_stale_documents(db: Session, organization_id: str | None = None) -> dict[str, Any]:
+    """Recompute stale chunk embeddings in-place while preserving KnowledgeDocument.id."""
+    target_model, target_dim = _current_embedding_spec()
+    stmt = select(m.KnowledgeDocument).order_by(m.KnowledgeDocument.created_at.asc(), m.KnowledgeDocument.id.asc())
+    if organization_id is not None:
+        stmt = stmt.where(m.KnowledgeDocument.organization_id == organization_id)
+    docs = list(db.scalars(stmt).all())
+
+    refreshed_documents = 0
+    refreshed_chunks = 0
+    skipped_documents = 0
+    for doc in docs:
+        chunk_rows = list(db.scalars(
+            select(m.KnowledgeChunk)
+            .where(m.KnowledgeChunk.document_id == doc.id)
+            .order_by(m.KnowledgeChunk.chunk_index.asc(), m.KnowledgeChunk.id.asc())
+        ).all())
+        if not chunk_rows:
+            skipped_documents += 1
+            continue
+        if not _chunks_need_reembed(db, doc.id, chunk_rows, target_model, target_dim):
+            skipped_documents += 1
+            continue
+        refreshed_chunks += _refresh_chunk_embeddings(db, doc.title, chunk_rows)
+        refreshed_documents += 1
+
+    if refreshed_documents:
+        logger.info(
+            "Reindexed %d stale documents (%d chunks) for org=%s using %s (dim=%d)",
+            refreshed_documents,
+            refreshed_chunks,
+            organization_id or "*",
+            target_model,
+            target_dim,
+        )
+    return {
+        "checked_documents": len(docs),
+        "refreshed_documents": refreshed_documents,
+        "refreshed_chunks": refreshed_chunks,
+        "skipped_documents": skipped_documents,
+        "embedding_model": target_model,
+        "embedding_dim": target_dim,
+    }
 
 
 def seed_builtin_kb(db: Session, organization_id: str, kb_dir: Path | None = None) -> list[m.KnowledgeDocument]:
@@ -337,9 +477,21 @@ def _vector_scores(
         ).all()
         return {str(row[0]): round(float(row[1]), 6) for row in rows}, "pgvector"
     scores: dict[str, float] = {}
+    mismatched = 0
     for chunk in chunks:
-        sim = _cosine(query_vec, chunk.embedding_json or [])
+        emb = chunk.embedding_json or []
+        if not emb or len(emb) != len(query_vec):
+            mismatched += 1
+        sim = _cosine(query_vec, emb)
         scores[chunk.id] = round(sim, 6)
+    if mismatched:
+        logger.warning(
+            "Found %d/%d chunks with missing or mismatched embedding dimensions (expected dim=%d); "
+            "run reindex_stale_documents() or re-seed knowledge base to refresh embeddings.",
+            mismatched,
+            len(chunks),
+            len(query_vec),
+        )
     return scores, "sqlite"
 
 
@@ -445,7 +597,7 @@ def retrieve_chunks(
             "mode": mode,
             "reranked": use_rerank,
             "backend": "pgvector" if has_pgvector() else "sqlite",
-            "embedding_model": settings.ai_embedding_model if settings.ai_embedding_provider == "openai" else f"hash-{settings.ai_embedding_dim}",
+            "embedding_model": _current_embedding_spec()[0],
             "latency_ms": round((time.perf_counter() - started) * 1000),
             "hits": [],
         }
@@ -462,7 +614,7 @@ def retrieve_chunks(
         return {
             "query": query, "mode": mode, "reranked": use_rerank,
             "backend": "pgvector" if has_pgvector() else "sqlite",
-            "embedding_model": settings.ai_embedding_model if settings.ai_embedding_provider == "openai" else f"hash-{settings.ai_embedding_dim}",
+            "embedding_model": _current_embedding_spec()[0],
             "latency_ms": round((time.perf_counter() - started) * 1000), "hits": [],
         }
 
@@ -470,7 +622,7 @@ def retrieve_chunks(
     bm25_map = _bm25_scores(query, chunks) if mode in {"bm25", "hybrid"} else {}
     vec_map: dict[str, float] = {}
     backend = "pgvector" if has_pgvector() else "sqlite"
-    embed_model = f"hash-{settings.ai_embedding_dim}"
+    embed_model = _current_embedding_spec()[0]
     if mode in {"vector", "hybrid"}:
         q_vecs, embed_model = embed_texts([query])
         vec_map, backend = _vector_scores(db, user.organization_id, q_vecs[0], chunks, allowed_ids, limit=max(top_k * 4, 20))

@@ -81,7 +81,7 @@
 
 | 能力维度 | 已验证事实与数据 | 对应证据文件 | 明确未完成边界 |
 | --- | --- | --- | --- |
-| **工程基线 & 质量门禁** | 后端 `pytest` **46/46** 通过；Admin Biome + TypeScript 0 报错并通过生产构建；微信小程序 7 页 TS/构建/纯逻辑单测通过 | `scripts/verify-local.sh`、`server/tests/test_workflow.py` | 微信小程序未完成真机登录/隐私弹窗/审核验收；CI 尚未在远端确认执行 |
+| **工程基线 & 质量门禁** | 后端 `pytest` **48/48** 通过；Admin Biome + TypeScript 0 报错并通过生产构建；微信小程序 7 页 TS/构建/纯逻辑单测通过 | `scripts/verify-local.sh`、`server/tests/test_workflow.py` | 微信小程序未完成真机登录/隐私弹窗/审核验收；CI 尚未在远端确认执行 |
 | **模型工程化 & 评测** | OpenAI 兼容协议 + 指数退避重试 + SSE 流式输出 + Token/成本记录 + `finish_reason=length` 截断拦截 + Pydantic 校验/自动修复 1 次 + 置信度上限校准；18/18 Agent 评测基线通过 | `docs/eval/agent-eval-20261201.md`、`server/app/services/agent.py` | 未做 `AI_VISION=true` 真实视觉模型实测；未做高并发压测 |
 | **Function Calling & 审批流** | 4 个业务工具（3 只读 + 1 带 `idempotency_key` 写提案），写动作经人工 `/approve` 后物化；Prompt Schema 压缩减少 **21.5%** Token（2042→1604）；实测 2 轮 5 次工具调用落库；覆盖 4 类失败单测 | `server/app/services/tools.py`、`server/tests/test_workflow.py` | 未接入 LangGraph 编排或外部 MCP Server |
 | **RAG + PostgreSQL/pgvector** | SQLite / PostgreSQL 16 + `pgvector`（HNSW + GIN 索引 + Alembic `768→1024` 维迁移）双引擎切换；18 篇 / 70 切片 / 36 题（18 术语 + 18 口语）实测 `text-embedding-bge-m3`（1024 维）：`bm25_only` Recall@1 `88.9%`（口语 `77.8%`）→ `hybrid_rrf_rerank` Recall@1 **`97.2%`** / Recall@3 **`100.0%`** / MRR@5 **`0.986`**（口语 **`94.4%`**，+16.6pp；同语料 `nomic` 纯向量仅 `36.1%`）；含 `EXPLAIN (ANALYZE, BUFFERS)` HNSW 验证、严格租户/角色隔离与 `/me/data` 级联清理 | `docs/eval/rag-eval-20261216.md`、`docs/eval/rag-eval-20261210.md`、`server/app/services/rag.py`、`admin/src/pages/Knowledge.tsx` | 尚未对接外部独立 Cross-Encoder Rerank API（当前支持外部接口配置 + 已校准的内置多特征 Rerank） |

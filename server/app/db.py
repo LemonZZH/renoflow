@@ -84,17 +84,34 @@ def ensure_compat_schema() -> None:
                 expected_type = f"vector({dim})"
                 if col_type is None:
                     connection.execute(text(f"ALTER TABLE knowledge_chunks ADD COLUMN embedding vector({dim})"))
-                elif col_type != expected_type:
-                    logger.info(
-                        "Reconciling knowledge_chunks.embedding column type from %s to %s",
-                        col_type,
-                        expected_type,
+                    res = connection.execute(
+                        text("UPDATE knowledge_chunks SET embedding_dim = 0 WHERE embedding IS NULL")
                     )
+                    affected = res.rowcount if res.rowcount is not None and res.rowcount >= 0 else 0
+                    if affected > 0:
+                        logger.warning(
+                            "Added knowledge_chunks.embedding (%s); marked %d existing chunks with NULL vectors as "
+                            "embedding_dim = 0. Run seed_builtin_kb() / reindex_stale_documents() to recompute embeddings.",
+                            expected_type,
+                            affected,
+                        )
+                elif col_type != expected_type:
                     connection.execute(text("DROP INDEX IF EXISTS ix_knowledge_chunks_embedding_hnsw"))
-                    connection.execute(text("UPDATE knowledge_chunks SET embedding = NULL"))
+                    res = connection.execute(
+                        text("UPDATE knowledge_chunks SET embedding = NULL, embedding_dim = 0")
+                    )
+                    affected = res.rowcount if res.rowcount is not None and res.rowcount >= 0 else 0
                     connection.execute(text(
                         f"ALTER TABLE knowledge_chunks ALTER COLUMN embedding TYPE vector({dim})"
                     ))
+                    logger.warning(
+                        "Reconciled knowledge_chunks.embedding from %s to %s; cleared %d existing chunk vectors "
+                        "(embedding = NULL, embedding_dim = 0). Run seed_builtin_kb() / reindex_stale_documents() "
+                        "to recompute embeddings.",
+                        col_type,
+                        expected_type,
+                        affected,
+                    )
                 connection.execute(text(
                     "CREATE INDEX IF NOT EXISTS ix_knowledge_chunks_embedding_hnsw "
                     "ON knowledge_chunks USING hnsw (embedding vector_cosine_ops)"
