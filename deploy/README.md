@@ -114,3 +114,89 @@ docker compose --env-file deploy/.env.demo \
 - **双角色同沙箱联动**：同一浏览器保存 `sandbox_id`，在「客户体验」与「公司工作台」之间切换可复用同一沙箱，3 分钟跑通「客户提交需求 → SSE 流式 AI 整理 → 人工修改审批 → 转项目 → 客户确认变更 → 营销草稿与撤权」。页面支持「重置独立沙箱」。
 - **预算与滥用保护**：默认开启单 IP 频控（`DEMO_RATE_LIMIT_PER_MINUTE=10`）与每日公开演示 AI 分析上限（`DEMO_MAX_ANALYSES_PER_DAY=30`，已缓存的结果复用不计入额度）；超限返回 429。
 - **SSE 透传**：`admin/nginx.conf` 已关闭 `proxy_buffering`，`deploy/Caddyfile.example` 已配置 `flush_interval -1`，确保公网 HTTPS 下流式分析实时输出。
+
+### 方案 A：Mac mini / 本机 Docker + Cloudflare Tunnel 零服务器成本上线步骤
+
+无需购买公网云服务器、无需备案或开放家庭宽带端口，`cloudflared` 以 Docker 容器形式与 `admin`/`api` 同网运行，自动提供公网 HTTPS 与证书续期。
+
+1. **外部域名接入 Cloudflare（如 Spaceship 等注册商）**
+   - 在 Cloudflare 控制台添加自有根域名（Free 套餐即可），获取 Cloudflare 分配的两组 Nameserver。
+   - 在域名注册商（如 Spaceship）将域名的自定义 DNS / Nameserver 切换为这两组 NS，等待 Cloudflare 域名状态变为 **Active**。
+
+2. **创建 Cloudflare Tunnel 与 Public Hostname**
+   - 进入 Cloudflare **Zero Trust → Networks → Tunnels → Create a tunnel**，选择 **Cloudflared** 并命名（如 `renoflow-demo`）。
+   - 在安装步骤中复制 Docker 启动命令里的 `--token <TOKEN>`（不要提交到 Git）。
+   - 在 **Public Hostname** 中新增路由：
+     - **Domain / Subdomain**：例如 `renoflow.example.com`
+     - **Service Type**：`HTTP`
+     - **URL**：`admin:80`（同 Compose 网络直连后台 Nginx，无需将宿主机端口暴露到公网）
+
+3. **配置 `deploy/.env.demo`**
+
+   ```bash
+   cp deploy/.env.demo.example deploy/.env.demo
+   openssl rand -hex 32
+   ```
+
+   在 `deploy/.env.demo` 中填写：
+   - `RENOFLOW_DOMAIN=renoflow.example.com` 与 `CORS_ORIGINS=https://renoflow.example.com`
+   - `SECRET_KEY`（上一步生成的 64 位随机十六进制串）
+   - `CLOUDFLARE_TUNNEL_TOKEN`（第 2 步复制的 Tunnel Token）
+   - 云端 OpenAI 兼容模型（推荐在服务商控制台设置月度消费上限，如 20 元/月）：
+     - **阿里云百炼（Qwen + 1024d 中文向量）**：`AI_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1`、`AI_MODEL=qwen-plus`、`AI_EMBEDDING_PROVIDER=openai`、`AI_EMBEDDING_MODEL=text-embedding-v3`、`AI_EMBEDDING_DIM=1024`
+     - **DeepSeek**：`AI_BASE_URL=https://api.deepseek.com/v1`、`AI_MODEL=deepseek-chat`（保留 `AI_EMBEDDING_PROVIDER=hash` 或单独配置百炼向量接口）
+
+4. **一键启动（二选一：SQLite 轻量版 / PostgreSQL + pgvector 完整版）**
+
+   ```bash
+   mkdir -p backups
+
+   # 选项 1：SQLite 零配置组合
+   docker compose --env-file deploy/.env.demo \
+     -f docker-compose.yml \
+     -f deploy/docker-compose.demo.yml \
+     -f deploy/docker-compose.demo-tunnel.yml \
+     up --build -d --wait
+
+   # 选项 2（推荐）：PostgreSQL 16 + pgvector 组合
+   docker compose --env-file deploy/.env.demo \
+     -f docker-compose.yml \
+     -f deploy/docker-compose.pg.yml \
+     -f deploy/docker-compose.demo.yml \
+     -f deploy/docker-compose.demo-tunnel.yml \
+     up --build -d --wait
+   ```
+
+5. **公网 4 项冒烟验收**
+
+   ```bash
+   # 完整公网验收（检查 /healthz、沙箱角色切换与隔离、SSE 响应头、知识库引用与可观测追踪）
+   python3 scripts/smoke_demo_public.py --base-url https://renoflow.example.com
+
+   # 无模型 Key 时的本地/预检模式（跳过实时 LLM 生成，仍验证隔离、SSE 与知识库引用链路）
+   python3 scripts/smoke_demo_public.py --base-url http://127.0.0.1:4188 --skip-ai
+   ```
+
+6. **过期演示沙箱定时清理（`demo-*` 留存治理）**
+
+   `scripts/cleanup_demo_sandboxes.py` 仅清理 `organization_id` 以 `demo-` 开头且超过指定天数无活动的演示沙箱及其上传文件，**绝不触碰 `default` 正式组织**。先用 `--dry-run` 预演，再正式清理：
+
+   ```bash
+   # 预演检查（仅输出待清理统计，不删除任何数据或文件）
+   docker compose --env-file deploy/.env.demo \
+     -f docker-compose.yml -f deploy/docker-compose.pg.yml \
+     -f deploy/docker-compose.demo.yml -f deploy/docker-compose.demo-tunnel.yml \
+     exec -T api python /app/scripts/cleanup_demo_sandboxes.py --days 7 --dry-run
+
+   # 正式清理超过 7 天无活动的 demo-* 沙箱（SQLite 组合去掉 -f deploy/docker-compose.pg.yml 即可）
+   docker compose --env-file deploy/.env.demo \
+     -f docker-compose.yml -f deploy/docker-compose.pg.yml \
+     -f deploy/docker-compose.demo.yml -f deploy/docker-compose.demo-tunnel.yml \
+     exec -T api python /app/scripts/cleanup_demo_sandboxes.py --days 7 --json
+   ```
+
+   可在 Mac mini 上通过 `crontab -e` 每日凌晨 4 点自动清理（将路径替换为实际仓库目录）：
+
+   ```cron
+   0 4 * * * cd /path/to/renoflow && docker compose --env-file deploy/.env.demo -f docker-compose.yml -f deploy/docker-compose.pg.yml -f deploy/docker-compose.demo.yml -f deploy/docker-compose.demo-tunnel.yml exec -T api python /app/scripts/cleanup_demo_sandboxes.py --days 7 --json >> /tmp/renoflow-demo-cleanup.log 2>&1
+   ```

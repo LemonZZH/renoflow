@@ -1,0 +1,31 @@
+# Cloudflare Tunnel overlay for public DEMO_MODE without opening host ports.
+# Combines with docker-compose.yml + deploy/docker-compose.demo.yml
+# (and optionally deploy/docker-compose.pg.yml for PostgreSQL 16 + pgvector):
+#
+#   SQLite:
+#     docker compose --env-file deploy/.env.demo \
+#       -f docker-compose.yml -f deploy/docker-compose.demo.yml \
+#       -f deploy/docker-compose.demo-tunnel.yml up --build -d --wait
+#
+#   PostgreSQL + pgvector:
+#     docker compose --env-file deploy/.env.demo \
+#       -f docker-compose.yml -f deploy/docker-compose.pg.yml \
+#       -f deploy/docker-compose.demo.yml \
+#       -f deploy/docker-compose.demo-tunnel.yml up --build -d --wait
+#
+# In Cloudflare Zero Trust -> Networks -> Tunnels -> Public Hostname, point your
+# external domain (e.g. renoflow.example.com) directly to:
+#   Service Type: HTTP
+#   URL:          admin:80
+services:
+  api:
+    volumes:
+      - ./scripts/cleanup_demo_sandboxes.py:/app/scripts/cleanup_demo_sandboxes.py:ro
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN:?set CLOUDFLARE_TUNNEL_TOKEN in deploy/.env.demo}
+    depends_on:
+      admin:
+        condition: service_healthy
