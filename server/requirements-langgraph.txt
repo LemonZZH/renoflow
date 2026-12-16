@@ -1,0 +1,4 @@
+# Optional dependency for the LangGraph HITL approval comparison experiment.
+# Keep server/requirements.txt slim for production Docker; install this file only
+# when running scripts/compare_langgraph_vs_native.py or tests/test_langgraph_approval.py.
+langgraph==1.3.3
