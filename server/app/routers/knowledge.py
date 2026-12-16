@@ -13,6 +13,7 @@ from ..deps import (
     SessionLocal,
     audit,
     can_view_profile,
+    check_org_token_budget,
     get_current_user,
     get_db,
     get_provider,
@@ -241,6 +242,8 @@ def _persist_knowledge_turn(
                 "refusal_reason": result.get("refusal_reason"),
                 "grounding": result.get("grounding"),
                 "mentioned_user_ids": [u["id"] for u in (result.get("mentioned_users") or []) if u.get("id")],
+                "fallback_used": bool(usage.get("fallback_used")),
+                "fallback_from_model": usage.get("fallback_from_model"),
                 "streamed": streamed,
             },
         )
@@ -412,6 +415,8 @@ def query_knowledge(
     db: Session = Depends(get_db),
     provider=Depends(get_provider),
 ):
+    if body.generate_answer:
+        check_org_token_budget(db, user)
     history_dicts = [turn.model_dump() for turn in body.history] or _load_session_history(db, user, body.session_id)
     trace_id = get_trace_id()
     result: dict | None = None
@@ -439,8 +444,11 @@ def query_knowledge(
 def query_knowledge_stream(
     body: s.KnowledgeQueryRequest,
     user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
     provider=Depends(get_provider),
 ):
+    if body.generate_answer:
+        check_org_token_budget(db, user)
     stream_trace_id = get_trace_id()
 
     def event_stream():

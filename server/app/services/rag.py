@@ -1627,6 +1627,10 @@ def run_knowledge_chat_stream(
             usage_totals["estimated_cost"] = round(
                 usage_totals["estimated_cost"] + float(getattr(metrics, "estimated_cost", 0.0) or 0.0), 6
             )
+            if getattr(metrics, "fallback_used", False):
+                usage_totals["fallback_used"] = True
+                usage_totals["fallback_from_model"] = getattr(metrics, "fallback_from_model", None) or settings.ai_model
+                usage_totals["model"] = getattr(metrics, "model", None) or usage_totals["model"]
             round_ms = round((time.perf_counter() - round_started) * 1000)
 
             if raw_tool_calls and not is_last_round:
@@ -1899,6 +1903,10 @@ def run_knowledge_chat_stream(
                     usage_totals["completion_tokens"] = int(getattr(lm, "completion_tokens", 0) or 0)
                     usage_totals["total_tokens"] = int(getattr(lm, "total_tokens", 0) or 0)
                     usage_totals["estimated_cost"] = float(getattr(lm, "estimated_cost", 0.0) or 0.0)
+                    if getattr(lm, "fallback_used", False):
+                        usage_totals["fallback_used"] = True
+                        usage_totals["fallback_from_model"] = getattr(lm, "fallback_from_model", None) or settings.ai_model
+                        usage_totals["model"] = getattr(lm, "model", None) or usage_totals["model"]
             syn_done = record_step({
                 **syn_running,
                 "status": "done",

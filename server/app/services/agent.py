@@ -43,6 +43,8 @@ class CallMetrics:
     tool_calls: list[dict[str, Any]] = field(default_factory=list)
     stage_timings_ms: dict[str, int] = field(default_factory=dict)
     vision: dict[str, Any] | None = None
+    fallback_used: bool = False
+    fallback_from_model: str | None = None
     error_type: str | None = None
     error_category: str | None = None
 
@@ -89,6 +91,11 @@ class CallMetrics:
             self.trace_id = other.trace_id
         if self.vision is None and other.vision is not None:
             self.vision = other.vision
+        if other.fallback_used:
+            self.fallback_used = True
+            if not self.fallback_from_model:
+                self.fallback_from_model = other.fallback_from_model or self.model
+            self.model = other.model
         if other.error_type:
             self.error_type = other.error_type
         if other.error_category:
@@ -295,8 +302,21 @@ def _prompt_schema_json(schema: dict[str, Any]) -> str:
 class OpenAICompatibleProvider:
     last_metrics: CallMetrics | None = None
 
-    def _headers(self) -> dict[str, str]:
-        return {"Authorization": f"Bearer {settings.ai_api_key}"} if settings.ai_api_key else {}
+    def _headers(self, api_key: str | None = None) -> dict[str, str]:
+        key = settings.ai_api_key if api_key is None else api_key
+        return {"Authorization": f"Bearer {key}"} if key else {}
+
+    def _fallback_target(self) -> tuple[str, dict[str, str], str] | None:
+        fb_model = settings.ai_fallback_model.strip()
+        fb_base = settings.ai_fallback_base_url.strip()
+        if not fb_model and not fb_base:
+            return None
+        target_model = fb_model or settings.ai_model
+        target_base = (fb_base or settings.ai_base_url).rstrip("/")
+        if target_base == settings.ai_base_url.rstrip("/") and target_model == settings.ai_model:
+            return None
+        target_key = settings.ai_fallback_api_key.strip() or settings.ai_api_key
+        return target_base + "/chat/completions", self._headers(target_key), target_model
 
     def _build_payload(
         self,
@@ -306,9 +326,10 @@ class OpenAICompatibleProvider:
         include_usage: bool = True,
         tools: list[dict[str, Any]] | None = None,
         tool_choice: str | None = None,
+        model_override: str | None = None,
     ) -> dict[str, Any]:
         payload: dict[str, Any] = {
-            "model": settings.ai_model,
+            "model": model_override or settings.ai_model,
             "temperature": 0.2,
             "max_tokens": settings.ai_max_tokens,
             "messages": messages,
@@ -341,6 +362,7 @@ class OpenAICompatibleProvider:
         active_tools = tools
         active_choice = tool_choice
         attempt = 0
+        primary_exc: Exception | None = None
         while attempt < max_attempts:
             metrics.attempts = attempt + 1
             try:
@@ -370,13 +392,63 @@ class OpenAICompatibleProvider:
                         time.sleep(delay)
                     attempt += 1
                     continue
-                metrics.latency_ms = round((time.perf_counter() - started) * 1000)
-                metrics.error_type = type(exc).__name__
-                metrics.error_category = classify_error(exc)
-                self.last_metrics = metrics
-                _log_llm_call(operation, metrics)
-                raise
-        raise RuntimeError("unreachable")
+                primary_exc = exc
+                break
+
+        assert primary_exc is not None
+        fallback = self._fallback_target() if _is_retryable(primary_exc) else None
+        if fallback is not None:
+            fb_url, fb_headers, fb_model = fallback
+            fb_tools = tools
+            fb_choice = tool_choice
+            logger.warning(json.dumps({
+                "event": "llm_fallback",
+                "operation": operation,
+                "trace_id": metrics.trace_id,
+                "from_model": settings.ai_model,
+                "to_model": fb_model,
+                "reason": classify_error(primary_exc),
+            }, ensure_ascii=False))
+            try:
+                for _ in range(2):
+                    metrics.attempts += 1
+                    payload = self._build_payload(
+                        messages,
+                        stream=False,
+                        tools=fb_tools,
+                        tool_choice=fb_choice,
+                        model_override=fb_model,
+                    )
+                    response = httpx.post(fb_url, headers=fb_headers, json=payload, timeout=settings.ai_timeout)
+                    if response.status_code == 400 and fb_tools:
+                        preview = response.text.lower()
+                        if "tool" in preview or "function" in preview:
+                            fb_tools = None
+                            fb_choice = None
+                            continue
+                    response.raise_for_status()
+                    body = response.json()
+                    metrics.add_usage(body.get("usage"))
+                    choice = body["choices"][0]
+                    if choice.get("finish_reason") == "length":
+                        raise ValueError("备选模型输出被截断（finish_reason=length）")
+                    message = choice["message"]
+                    metrics.fallback_used = True
+                    metrics.fallback_from_model = settings.ai_model
+                    metrics.model = fb_model
+                    metrics.latency_ms = round((time.perf_counter() - started) * 1000)
+                    self.last_metrics = metrics
+                    _log_llm_call(operation, metrics)
+                    return message, metrics
+            except Exception as fb_exc:
+                primary_exc = fb_exc
+
+        metrics.latency_ms = round((time.perf_counter() - started) * 1000)
+        metrics.error_type = type(primary_exc).__name__
+        metrics.error_category = classify_error(primary_exc)
+        self.last_metrics = metrics
+        _log_llm_call(operation, metrics)
+        raise primary_exc
 
     def _request(self, messages: list[dict], *, operation: str = "chat") -> str:
         message, _ = self._request_message(messages, operation=operation)
@@ -402,6 +474,8 @@ class OpenAICompatibleProvider:
         active_tools = tools
         active_choice = tool_choice
         attempt = 0
+        primary_exc: Exception | None = None
+        emitted_any = False
         while attempt < max_attempts:
             metrics.attempts = attempt + 1
             emitted = False
@@ -447,6 +521,7 @@ class OpenAICompatibleProvider:
                         delta = delta_obj.get("content")
                         if isinstance(delta, str) and delta:
                             emitted = True
+                            emitted_any = True
                             assembled_content.append(delta)
                             yield ("delta", delta)
                         for tc in delta_obj.get("tool_calls") or []:
@@ -476,12 +551,102 @@ class OpenAICompatibleProvider:
                         time.sleep(delay)
                     attempt += 1
                     continue
-                metrics.latency_ms = round((time.perf_counter() - started) * 1000)
-                metrics.error_type = type(exc).__name__
-                metrics.error_category = classify_error(exc)
-                self.last_metrics = metrics
-                _log_llm_call(operation, metrics)
-                raise
+                primary_exc = exc
+                break
+
+        assert primary_exc is not None
+        fallback = self._fallback_target() if (not emitted_any and _is_retryable(primary_exc)) else None
+        if fallback is not None:
+            fb_url, fb_headers, fb_model = fallback
+            fb_include_usage = True
+            fb_tools = tools
+            fb_choice = tool_choice
+            logger.warning(json.dumps({
+                "event": "llm_fallback",
+                "operation": operation,
+                "trace_id": metrics.trace_id,
+                "from_model": settings.ai_model,
+                "to_model": fb_model,
+                "reason": classify_error(primary_exc),
+            }, ensure_ascii=False))
+            try:
+                for _ in range(3):
+                    metrics.attempts += 1
+                    assembled_content = []
+                    assembled_tools = {}
+                    payload = self._build_payload(
+                        messages,
+                        stream=True,
+                        include_usage=fb_include_usage,
+                        tools=fb_tools,
+                        tool_choice=fb_choice,
+                        model_override=fb_model,
+                    )
+                    with httpx.stream("POST", fb_url, headers=fb_headers, json=payload, timeout=settings.ai_timeout) as response:
+                        if response.status_code == 400 and (fb_include_usage or fb_tools):
+                            body_preview = response.read().decode("utf-8", errors="replace").lower()
+                            if fb_include_usage and "stream_options" in body_preview:
+                                fb_include_usage = False
+                                continue
+                            if fb_tools and ("tool" in body_preview or "function" in body_preview):
+                                fb_tools = None
+                                fb_choice = None
+                                continue
+                            response.raise_for_status()
+                        response.raise_for_status()
+                        for raw_line in response.iter_lines():
+                            line = raw_line.strip()
+                            if not line or line.startswith(":") or not line.startswith("data:"):
+                                continue
+                            data_str = line[5:].strip()
+                            if data_str == "[DONE]":
+                                break
+                            chunk = json.loads(data_str)
+                            if chunk.get("usage"):
+                                metrics.add_usage(chunk["usage"])
+                            choices = chunk.get("choices") or []
+                            if not choices:
+                                continue
+                            choice = choices[0]
+                            if choice.get("finish_reason") == "length":
+                                raise ValueError("备选模型输出被截断（finish_reason=length）")
+                            delta_obj = choice.get("delta") or {}
+                            delta = delta_obj.get("content")
+                            if isinstance(delta, str) and delta:
+                                assembled_content.append(delta)
+                                yield ("delta", delta)
+                            for tc in delta_obj.get("tool_calls") or []:
+                                idx = int(tc.get("index", 0))
+                                slot = assembled_tools.setdefault(idx, {
+                                    "id": tc.get("id") or f"call_{idx}",
+                                    "type": "function",
+                                    "function": {"name": "", "arguments": ""},
+                                })
+                                if tc.get("id"):
+                                    slot["id"] = tc["id"]
+                                fn = tc.get("function") or {}
+                                if fn.get("name"):
+                                    slot["function"]["name"] += fn["name"]
+                                if fn.get("arguments"):
+                                    slot["function"]["arguments"] += fn["arguments"]
+                    metrics.fallback_used = True
+                    metrics.fallback_from_model = settings.ai_model
+                    metrics.model = fb_model
+                    metrics.latency_ms = round((time.perf_counter() - started) * 1000)
+                    self.last_metrics = metrics
+                    _log_llm_call(operation, metrics)
+                    tool_calls_list = [assembled_tools[i] for i in sorted(assembled_tools)]
+                    yield ("round_end", ("".join(assembled_content), tool_calls_list, metrics))
+                    return
+            except Exception as fb_exc:
+                primary_exc = fb_exc
+
+        metrics.latency_ms = round((time.perf_counter() - started) * 1000)
+        metrics.error_type = type(primary_exc).__name__
+        metrics.error_category = classify_error(primary_exc)
+        self.last_metrics = metrics
+        _log_llm_call(operation, metrics)
+        raise primary_exc
 
     def _analysis_messages(self, text: str, images: list[dict]) -> list[dict]:
         if images and not settings.ai_vision:

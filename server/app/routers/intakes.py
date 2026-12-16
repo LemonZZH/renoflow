@@ -16,6 +16,7 @@ from ..deps import (
     audit,
     check_demo_analysis_quota,
     check_demo_rate_limit,
+    check_org_token_budget,
     create_intake,
     failure_metrics,
     get_current_user,
@@ -154,6 +155,7 @@ def analyze_intake(
     if not cached:
         check_demo_rate_limit(request, "analyze")
         check_demo_analysis_quota(db, user)
+        check_org_token_budget(db, user)
     return run_analysis(intake, user, db, provider)
 
 
@@ -173,6 +175,7 @@ def analyze_intake_stream(
     if not cached:
         check_demo_rate_limit(request, "analyze")
         check_demo_analysis_quota(db, user)
+        check_org_token_budget(db, user)
 
     stream_trace_id = get_trace_id()
 

@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from .. import models as m, schemas as s
 from ..config import settings
-from ..deps import PREFIX, CurrentUser, get_db, require_staff
+from ..deps import PREFIX, CurrentUser, get_db, org_tokens_used_today, require_staff
 from ..tracing import classify_error
 
 router = APIRouter(prefix=PREFIX, tags=["observability"])
@@ -79,7 +79,7 @@ def observability_summary(
     errors: Counter[str] = Counter()
     total_prompt = total_completion = total_reasoning = total_tokens = 0
     total_cost = 0.0
-    repaired_runs = streamed_runs = tool_runs = 0
+    repaired_runs = streamed_runs = tool_runs = fallback_runs = 0
     completed_runs = approved_runs = needs_review_runs = 0
     recent_traces: list[dict] = []
 
@@ -103,6 +103,8 @@ def observability_summary(
             repaired_runs += 1
         if meta.get("streamed"):
             streamed_runs += 1
+        if meta.get("fallback_used"):
+            fallback_runs += 1
         tcs = meta.get("tool_calls") or []
         if tcs:
             tool_runs += 1
@@ -124,6 +126,8 @@ def observability_summary(
             "attempts": int(meta.get("attempts") or 1),
             "repaired": bool(meta.get("repaired")),
             "streamed": bool(meta.get("streamed")),
+            "fallback_used": bool(meta.get("fallback_used")),
+            "fallback_from_model": meta.get("fallback_from_model"),
             "tool_calls_count": len(tcs),
             "error_category": err_cat,
             "created_at": run.created_at,
@@ -140,6 +144,8 @@ def observability_summary(
         total_cost += float(msg.estimated_cost or 0.0)
         if (msg.meta_json or {}).get("streamed"):
             streamed_runs += 1
+        if (msg.meta_json or {}).get("fallback_used"):
+            fallback_runs += 1
         if int(msg.tool_calls_count or 0) > 0:
             tool_runs += 1
         recent_traces.append({
@@ -157,6 +163,8 @@ def observability_summary(
             "attempts": 1,
             "repaired": False,
             "streamed": bool((msg.meta_json or {}).get("streamed")),
+            "fallback_used": bool((msg.meta_json or {}).get("fallback_used")),
+            "fallback_from_model": (msg.meta_json or {}).get("fallback_from_model"),
             "tool_calls_count": int(msg.tool_calls_count or 0),
             "error_category": None,
             "created_at": msg.created_at,
@@ -184,6 +192,9 @@ def observability_summary(
         "repaired_runs": repaired_runs,
         "streamed_runs": streamed_runs,
         "tool_assisted_runs": tool_runs,
+        "fallback_runs": fallback_runs,
+        "daily_token_budget_limit": int(settings.daily_token_budget_per_org or 0),
+        "today_tokens_used": org_tokens_used_today(db, user.organization_id),
         "total_prompt_tokens": total_prompt,
         "total_completion_tokens": total_completion,
         "total_reasoning_tokens": total_reasoning,

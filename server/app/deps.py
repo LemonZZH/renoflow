@@ -55,6 +55,8 @@ __all__ = [
     "owned",
     "check_demo_rate_limit",
     "check_demo_analysis_quota",
+    "org_tokens_used_today",
+    "check_org_token_budget",
     "failure_metrics",
     "sse_frame",
     "create_intake",
@@ -96,6 +98,46 @@ def check_demo_analysis_quota(db: Session, user: CurrentUser) -> None:
         raise HTTPException(
             429,
             f"今日公开演示 AI 分析额度（{settings.demo_max_analyses_per_day} 次）已用完，请明日再试或使用本地 Docker 体验",
+        )
+
+
+def org_tokens_used_today(db: Session, organization_id: str) -> int:
+    """Total LLM tokens consumed by an organization since 00:00 UTC today."""
+    day_start = m.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    rag_tokens = int(
+        db.scalar(
+            select(func.coalesce(func.sum(m.KnowledgeMessage.total_tokens), 0)).where(
+                m.KnowledgeMessage.organization_id == organization_id,
+                m.KnowledgeMessage.role == "assistant",
+                m.KnowledgeMessage.created_at >= day_start,
+            )
+        )
+        or 0
+    )
+    run_metas = db.scalars(
+        select(m.AnalysisRun.meta_json).where(
+            m.AnalysisRun.organization_id == organization_id,
+            m.AnalysisRun.created_at >= day_start,
+        )
+    ).all()
+    analysis_tokens = sum(int((meta or {}).get("total_tokens") or 0) for meta in run_metas)
+    return rag_tokens + analysis_tokens
+
+
+def check_org_token_budget(db: Session, user: CurrentUser) -> None:
+    """Enforce hard daily per-org Token budget when DAILY_TOKEN_BUDGET_PER_ORG > 0."""
+    limit = int(settings.daily_token_budget_per_org or 0)
+    if limit <= 0:
+        return
+    used = org_tokens_used_today(db, user.organization_id)
+    if used >= limit:
+        actor = db.get(m.User, user.id)
+        if actor is not None:
+            audit(db, user, "token_budget_exceeded", actor, {"used_tokens": used, "daily_limit": limit})
+            db.commit()
+        raise HTTPException(
+            429,
+            f"今日组织 Token 预算已用尽（已用 {used} / 限额 {limit}），请明日再试或调整 DAILY_TOKEN_BUDGET_PER_ORG",
         )
 
 

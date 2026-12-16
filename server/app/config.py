@@ -15,6 +15,9 @@ class Settings(BaseSettings):
     ai_base_url: str = "http://localhost:11434/v1"
     ai_api_key: str = ""
     ai_model: str = "qwen2.5:7b"
+    ai_fallback_base_url: str = ""
+    ai_fallback_api_key: str = ""
+    ai_fallback_model: str = ""
     ai_vision: bool = False
     ai_timeout: float = 60
     ai_max_tokens: int = 5000
@@ -50,6 +53,7 @@ class Settings(BaseSettings):
     demo_mode: bool = False
     demo_max_analyses_per_day: int = 30
     demo_rate_limit_per_minute: int = 10
+    daily_token_budget_per_org: int = 0
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", case_sensitive=False)
 
