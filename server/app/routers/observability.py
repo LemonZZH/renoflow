@@ -266,6 +266,9 @@ def trace_detail(
                 "estimated_cost": rm.estimated_cost,
                 "tool_calls": (rm.meta_json or {}).get("tool_calls") or [],
                 "citations": (rm.meta_json or {}).get("citations") or [],
+                "citation_check": (rm.meta_json or {}).get("citation_check"),
+                "refused": bool((rm.meta_json or {}).get("refused")),
+                "refusal_reason": (rm.meta_json or {}).get("refusal_reason"),
                 "created_at": rm.created_at,
             }
             for rm in matched_rag

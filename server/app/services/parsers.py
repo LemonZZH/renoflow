@@ -1,10 +1,15 @@
+import base64
 from io import BytesIO
+from pathlib import Path
 import re
+from typing import Any
 from zipfile import ZipFile
 
 from docx import Document
-from PIL import Image
+from PIL import Image, ImageOps
 from pypdf import PdfReader
+
+from ..config import settings
 
 
 TYPES = {
@@ -86,11 +91,98 @@ def parse_document_segments(data: bytes, suffix: str) -> tuple[list[dict], str, 
             if img.format != expected or img.width * img.height > 25_000_000:
                 raise ValueError("图片格式不符或超过 2500 万像素")
             img.verify()
-        return [], "", "图片需配置视觉模型识别；Mock 模式不会识别图片内容。"
+        note = (
+            "图片已校验，分析时将自动压缩并交由视觉模型识别（精确尺寸与价格仍须人工核对）。"
+            if settings.ai_vision
+            else "图片需配置视觉模型识别；当前未启用 AI_VISION（或 Mock 模式）不会识别图片内容。"
+        )
+        return [], "", note
     note = "文本超过 60000 字，已截断，请拆分后重新上传。" if len(text) > MAX_TEXT else None
     if not text.strip():
         note = "没有提取到文字。扫描 PDF/嵌入图片请单独上传图片或补充文字。"
     return segments, text[:MAX_TEXT], note
+
+
+def prepare_image_for_vision(
+    path: str | Path,
+    *,
+    max_edge: int = 1280,
+    max_bytes: int = 450_000,
+    jpeg_quality: int = 82,
+) -> tuple[str, str, dict[str, Any]]:
+    """Safely validate, orient, downscale, and compress an image into an OpenAI data URL."""
+    img_path = Path(path)
+    raw = img_path.read_bytes()
+    orig_bytes = len(raw)
+    if orig_bytes == 0:
+        raise ValueError("图片文件为空")
+
+    with Image.open(BytesIO(raw)) as opened:
+        orig_format = (opened.format or "").upper()
+        if orig_format not in {"JPEG", "PNG", "WEBP"}:
+            raise ValueError(f"不支持的图片格式：{orig_format or 'unknown'}")
+        if opened.width * opened.height > 25_000_000:
+            raise ValueError("图片像素超过 2500 万上限")
+        orig_w, orig_h = opened.width, opened.height
+        orientation = opened.getexif().get(274, 1)
+        exif_changed = orientation not in {1, None}
+        img = ImageOps.exif_transpose(opened).copy() if exif_changed else opened.copy()
+
+    safe_edge = max(256, int(max_edge))
+    safe_bytes = max(32_000, int(max_bytes))
+    safe_quality = max(40, min(95, int(jpeg_quality)))
+    needs_resize = max(img.width, img.height) > safe_edge
+
+    # Fast path: already compact, valid format, no EXIF orientation fix or resize needed
+    if not needs_resize and not exif_changed and orig_bytes <= safe_bytes:
+        mime = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp"}[orig_format]
+        b64 = base64.b64encode(raw).decode("ascii")
+        return f"data:{mime};base64,{b64}", mime, {
+            "orig_bytes": orig_bytes,
+            "sent_bytes": orig_bytes,
+            "orig_dimensions": [orig_w, orig_h],
+            "sent_dimensions": [img.width, img.height],
+            "compressed": False,
+            "mime_type": mime,
+        }
+
+    if needs_resize:
+        img.thumbnail((safe_edge, safe_edge), Image.Resampling.LANCZOS)
+
+    # Flatten alpha onto white canvas before JPEG compression
+    if img.mode in {"RGBA", "LA", "P"}:
+        rgba = img.convert("RGBA")
+        bg = Image.new("RGB", rgba.size, (255, 255, 255))
+        bg.paste(rgba, mask=rgba.split()[-1])
+        img = bg
+    elif img.mode != "RGB":
+        img = img.convert("RGB")
+
+    encoded = b""
+    cur_img = img
+    for edge_cap in (safe_edge, min(safe_edge, 960), min(safe_edge, 768)):
+        if max(cur_img.width, cur_img.height) > edge_cap:
+            cur_img = cur_img.copy()
+            cur_img.thumbnail((edge_cap, edge_cap), Image.Resampling.LANCZOS)
+        for q in (safe_quality, max(55, safe_quality - 14), 50):
+            buf = BytesIO()
+            cur_img.save(buf, format="JPEG", quality=q, optimize=True)
+            encoded = buf.getvalue()
+            if len(encoded) <= safe_bytes:
+                break
+        if len(encoded) <= safe_bytes:
+            break
+
+    b64 = base64.b64encode(encoded).decode("ascii")
+    mime = "image/jpeg"
+    return f"data:{mime};base64,{b64}", mime, {
+        "orig_bytes": orig_bytes,
+        "sent_bytes": len(encoded),
+        "orig_dimensions": [orig_w, orig_h],
+        "sent_dimensions": [cur_img.width, cur_img.height],
+        "compressed": True,
+        "mime_type": mime,
+    }
 
 
 def parse_document(data: bytes, suffix: str) -> tuple[str, str | None]:

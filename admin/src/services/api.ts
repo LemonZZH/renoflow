@@ -349,6 +349,27 @@ export type KnowledgeUsage = {
   estimated_cost: number;
   model: string;
 };
+export type KnowledgeCitationCheck = {
+  status: 'verified' | 'ungrounded_detected' | 'no_citations' | 'refused' | string;
+  total_refs: number;
+  verified_count: number;
+  ungrounded_count: number;
+  verified_citations: Array<{
+    raw: string;
+    canonical: string;
+    document_id: string;
+    title: string;
+    page_number: number;
+  }>;
+  ungrounded_citations: Array<{
+    raw: string;
+    title: string;
+    page_number: number;
+    reason: string;
+  }>;
+  ungrounded_refs: string[];
+  citation_precision?: number | null;
+};
 export type KnowledgeQueryResponse = {
   query: string;
   retrieval_query?: string;
@@ -360,7 +381,10 @@ export type KnowledgeQueryResponse = {
   hits: KnowledgeHit[];
   answer: string;
   citations: KnowledgeCitation[];
-  answer_mode: 'llm_agent' | 'llm_grounded' | 'extractive' | 'no_match' | string;
+  citation_check?: KnowledgeCitationCheck;
+  refused?: boolean;
+  refusal_reason?: string | null;
+  answer_mode: 'llm_agent' | 'llm_grounded' | 'extractive' | 'no_match' | 'refused' | string;
   steps?: KnowledgeExecutionStep[];
   tool_calls?: KnowledgeToolCall[];
   mentioned_users?: DirectoryUser[];
@@ -751,6 +775,7 @@ export const label = (value: string) =>
     llm_grounded: 'LLM 原文引用回答',
     extractive: '原文摘录回答',
     no_match: '无匹配依据',
+    refused: '安全拒答',
   })[value] || value;
 export const date = (value: string) =>
   new Date(

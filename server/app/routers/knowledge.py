@@ -236,6 +236,10 @@ def _persist_knowledge_turn(
                 "tool_calls": tool_calls,
                 "hits": result.get("hits") or [],
                 "citations": result.get("citations") or [],
+                "citation_check": result.get("citation_check"),
+                "refused": bool(result.get("refused")),
+                "refusal_reason": result.get("refusal_reason"),
+                "grounding": result.get("grounding"),
                 "mentioned_user_ids": [u["id"] for u in (result.get("mentioned_users") or []) if u.get("id")],
                 "streamed": streamed,
             },
@@ -263,6 +267,7 @@ def _persist_knowledge_turn(
 
     actor_entity = db.get(m.User, user.id)
     if actor_entity is not None:
+        c_check = result.get("citation_check") or {}
         audit(db, user, "rag_query", actor_entity, {
             "mode": body.mode,
             "reranked": body.use_rerank,
@@ -278,6 +283,11 @@ def _persist_knowledge_turn(
             "session_id": session.id if session is not None else None,
             "history_turns": len(body.history),
             "streamed": streamed,
+            "refused": bool(result.get("refused")),
+            "refusal_reason": result.get("refusal_reason"),
+            "citation_status": c_check.get("status"),
+            "verified_citations_count": int(c_check.get("verified_count") or 0),
+            "ungrounded_citations_count": int(c_check.get("ungrounded_count") or 0),
         })
     db.commit()
     return result
@@ -361,6 +371,9 @@ def get_knowledge_session(
             "tool_calls": meta.get("tool_calls") or [],
             "hits": meta.get("hits") or [],
             "citations": meta.get("citations") or [],
+            "citation_check": meta.get("citation_check"),
+            "refused": bool(meta.get("refused")),
+            "refusal_reason": meta.get("refusal_reason"),
             "mentioned_users": mentioned,
             "retrieval_query": meta.get("retrieval_query"),
             "reranked": bool(meta.get("reranked")),

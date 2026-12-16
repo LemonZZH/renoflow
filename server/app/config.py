@@ -31,6 +31,13 @@ class Settings(BaseSettings):
     ai_rerank_url: str = ""
     ai_rerank_api_key: str = ""
     ai_rerank_model: str = ""
+    rag_min_vector_score: float = 0.48
+    rag_min_bm25_score: float = 1.5
+    rag_min_hash_vector_score: float = 0.15
+    ai_vision_max_images: int = 4
+    ai_vision_max_edge: int = 1280
+    ai_vision_max_bytes: int = 450_000
+    ai_vision_jpeg_quality: int = 82
     ai_input_cost_per_1m: float = 0.0
     ai_output_cost_per_1m: float = 0.0
     cors_origins: str = "http://localhost:4188,http://localhost:5174,http://localhost:5173"

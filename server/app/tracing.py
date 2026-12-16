@@ -50,8 +50,16 @@ def classify_error(exc: Exception | str | None) -> str:
         code = exc.response.status_code
         if code == 429:
             return "rate_limit"
+        if code == 413:
+            return "payload_too_large"
         if code in {401, 403}:
             return "upstream_auth"
+        if code in {400, 422}:
+            body_low = (exc.response.text or "")[:400].lower()
+            if any(k in body_low for k in ("context size has been exceeded", "context_length_exceeded", "maximum context length")):
+                return "output_truncated"
+            if any(k in body_low for k in ("image_url", "vision", "multimodal", "does not support image")):
+                return "vision_unsupported"
         if code >= 500:
             return "upstream_5xx"
         return "upstream_http"
@@ -60,8 +68,13 @@ def classify_error(exc: Exception | str | None) -> str:
     if isinstance(exc, ValidationError):
         return "schema_validation"
     msg = str(exc)
+    msg_low = msg.lower()
     if "finish_reason=length" in msg or "截断" in msg:
         return "output_truncated"
+    if "ai_vision" in msg_low or "视觉识别" in msg or "视觉模型" in msg:
+        return "vision_disabled"
+    if "图片" in msg and any(k in msg for k in ("损坏", "无法读取", "格式", "像素")):
+        return "invalid_image"
     if isinstance(exc, (ValueError, TypeError, KeyError, IndexError)):
         return "schema_validation"
     return "internal_error"

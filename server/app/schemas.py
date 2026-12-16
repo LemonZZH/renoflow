@@ -1,6 +1,6 @@
 from datetime import datetime
 from typing import Any, Literal
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class Input(BaseModel):
@@ -159,6 +159,21 @@ class AnalysisResult(Input):
     changes: list[ChangeResult] = Field(default_factory=list, max_length=20)
     confidence: float = Field(ge=0, le=1)
     requires_human_review: Literal[True] = True
+
+    @field_validator("lead_profile", mode="before")
+    @classmethod
+    def _clean_lead_profile(cls, value: Any) -> Any:
+        if not isinstance(value, dict):
+            return value
+        cleaned: dict[str, str] = {}
+        for k, v in value.items():
+            if v is None:
+                continue
+            key_str = str(k).strip()
+            val_str = str(v).strip()
+            if key_str and val_str:
+                cleaned[key_str] = val_str
+        return cleaned
 
 
 class AnalysisOut(ORMModel):
