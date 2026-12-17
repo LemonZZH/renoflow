@@ -12,9 +12,22 @@ import type {
   SpatialPlan,
   SpatialRoom,
   SpatialRoomType,
+  SpatialValidationReport,
 } from '@/services/api';
 
 export type SpatialTwinTheme = 'staff' | 'customer';
+
+export type ValidationTone = 'pass' | 'warning' | 'error';
+export function getValidationBadge(report: SpatialValidationReport): {
+  tone: ValidationTone;
+  label: string;
+} {
+  const errors = report.error_count || 0;
+  const warnings = report.warning_count || 0;
+  if (errors > 0) return { tone: 'error', label: `${errors} 处冲突` };
+  if (warnings > 0) return { tone: 'warning', label: `${warnings} 处提醒` };
+  return { tone: 'pass', label: '通过' };
+}
 export type LayerFilter = 'all' | 'mep' | 'waterproof' | 'carpentry' | 'done';
 export type ViewLayerMode = 'surface' | 'concealed' | 'all';
 export type CameraPreset = 'iso' | 'top' | 'reset';

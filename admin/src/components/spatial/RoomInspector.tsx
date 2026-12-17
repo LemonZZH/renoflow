@@ -33,6 +33,7 @@ import type {
   SpatialPinCategory,
   SpatialPinSeverity,
   SpatialRoom,
+  SpatialValidationIssue,
 } from '@/services/api';
 import CatalogPickerDrawer from './CatalogPickerDrawer';
 import {
@@ -59,6 +60,7 @@ export interface RoomInspectorProps {
   dirty: boolean;
   saving: boolean;
   viewLayer?: ViewLayerMode;
+  validationIssues?: SpatialValidationIssue[];
   onChangeViewLayer?: (mode: ViewLayerMode) => void;
   onUpdateRoom: (patchFields: Partial<SpatialRoom>) => void;
   onSave: () => void;
@@ -82,6 +84,7 @@ export default function RoomInspector({
   dirty,
   saving,
   viewLayer = 'surface',
+  validationIssues = [],
   onChangeViewLayer,
   onUpdateRoom,
   onSave,
@@ -260,6 +263,29 @@ export default function RoomInspector({
         }
         trailColor={isStaff ? '#E2E8F0' : '#EFE8DC'}
       />
+
+      {validationIssues.length > 0 && (
+        <div
+          className="spatial-inspector-validation"
+          data-testid="room-validation-alerts"
+          role="status"
+        >
+          <strong>
+            <AlertOutlined aria-hidden="true" /> 空间校核 ·{' '}
+            {validationIssues.length} 项
+          </strong>
+          {validationIssues.map((issue) => (
+            <div
+              key={issue.id}
+              className={`spatial-inspector-validation-item is-${issue.severity}`}
+            >
+              <b>{issue.title}</b>
+              {issue.detail && <span>{issue.detail}</span>}
+              {issue.suggestion && <em>建议：{issue.suggestion}</em>}
+            </div>
+          ))}
+        </div>
+      )}
 
       {canEdit && dirty && (
         <div className="spatial-editor-save-bar">

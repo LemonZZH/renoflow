@@ -6054,3 +6054,581 @@ p {
     scroll-behavior: auto !important;
   }
 }
+
+/* ============================================================
+   3D Spatial Validation Pill, Panel & Room Inspector Alerts
+   ============================================================ */
+.spatial-validation-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(15, 23, 42, 0.04);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.spatial-validation-pill b {
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 11px;
+}
+
+.spatial-validation-pill.is-pass {
+  border-color: rgba(16, 185, 129, 0.45);
+  background: rgba(16, 185, 129, 0.1);
+  color: #047857;
+}
+.spatial-validation-pill.is-pass b {
+  background: rgba(16, 185, 129, 0.18);
+  color: #065f46;
+}
+
+.spatial-validation-pill.is-warning {
+  border-color: rgba(245, 158, 11, 0.5);
+  background: rgba(245, 158, 11, 0.12);
+  color: #b45309;
+}
+.spatial-validation-pill.is-warning b {
+  background: rgba(245, 158, 11, 0.22);
+  color: #92400e;
+}
+
+.spatial-validation-pill.is-error {
+  border-color: rgba(239, 68, 68, 0.5);
+  background: rgba(239, 68, 68, 0.1);
+  color: #b91c1c;
+}
+.spatial-validation-pill.is-error b {
+  background: rgba(239, 68, 68, 0.18);
+  color: #991b1b;
+}
+
+.spatial-validation-pill:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+}
+
+.spatial-validation-panel {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line, #e2e8f0);
+  background: var(--surface, #ffffff);
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05);
+}
+
+.spatial-twin-shell.is-customer .spatial-validation-panel {
+  background: #fffcf7;
+  border-color: #e9dfd0;
+}
+
+.spatial-validation-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.spatial-validation-head strong {
+  font-size: 13.5px;
+  color: var(--ink);
+  margin-right: 10px;
+}
+
+.spatial-validation-head span {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.spatial-validation-empty {
+  margin: 0;
+  font-size: 12.5px;
+  color: #047857;
+}
+
+.spatial-validation-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 8px;
+}
+
+.spatial-validation-issue {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(248, 250, 252, 0.85);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.spatial-validation-issue:hover {
+  border-color: var(--accent, #2563eb);
+  background: rgba(37, 99, 235, 0.05);
+}
+
+.spatial-validation-issue.is-error {
+  border-left: 3px solid #ef4444;
+}
+
+.spatial-validation-issue.is-warning {
+  border-left: 3px solid #f59e0b;
+}
+
+.spatial-validation-issue-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.spatial-validation-issue-body b {
+  font-size: 12.5px;
+  color: var(--ink);
+}
+
+.spatial-validation-issue-body em,
+.spatial-validation-issue-body i {
+  font-style: normal;
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.spatial-validation-issue-body i {
+  color: #1d4ed8;
+}
+
+.spatial-room-pill-alert {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #ef4444;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  margin-left: 2px;
+}
+
+.spatial-inspector-validation {
+  margin: 10px 0 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.spatial-inspector-validation > strong {
+  font-size: 12px;
+  color: #b45309;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.spatial-inspector-validation-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.85);
+  border-left: 3px solid #f59e0b;
+  font-size: 11.5px;
+}
+
+.spatial-inspector-validation-item.is-error {
+  border-left-color: #ef4444;
+}
+
+.spatial-inspector-validation-item b {
+  color: var(--ink);
+}
+
+.spatial-inspector-validation-item span {
+  color: var(--muted);
+}
+
+.spatial-inspector-validation-item em {
+  font-style: normal;
+  color: #1d4ed8;
+}
+
+/* ============================================================
+   Handover Dossier & 10-Year Concealed Works Archive Modal
+   ============================================================ */
+.rf-dossier-modal .ant-modal-body {
+  max-height: 78vh;
+  overflow-y: auto;
+  padding: 18px 22px 22px;
+}
+
+.rf-dossier-modal-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+
+.rf-dossier {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  color: #1e293b;
+}
+
+.rf-dossier.is-customer {
+  color: #2c241e;
+}
+
+.rf-dossier-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 18px 20px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
+  color: #f8fafc;
+}
+
+.rf-dossier.is-customer .rf-dossier-head {
+  background: linear-gradient(135deg, #4b3629 0%, #8b5a3c 100%);
+  color: #fffaf3;
+}
+
+.rf-dossier-head-main {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rf-dossier-code {
+  display: inline-block;
+  align-self: flex-start;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.rf-dossier-head h2 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.3;
+  color: inherit;
+}
+
+.rf-dossier-head p {
+  margin: 0;
+  font-size: 13px;
+  opacity: 0.88;
+}
+
+.rf-dossier-head small {
+  font-size: 11.5px;
+  opacity: 0.78;
+}
+
+.rf-dossier-section {
+  padding: 16px 18px;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+}
+
+.rf-dossier.is-customer .rf-dossier-section {
+  border-color: #eadfce;
+  background: #fffdf9;
+}
+
+.rf-dossier-section h3 {
+  margin: 0 0 12px;
+  font-size: 15.5px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: inherit;
+}
+
+.rf-dossier-section h3 > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: #1e3a5f;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.rf-dossier.is-customer .rf-dossier-section h3 > span {
+  background: #c26d3d;
+}
+
+.rf-dossier-section h4 {
+  margin: 14px 0 8px;
+  font-size: 13px;
+  color: #475569;
+}
+
+.rf-dossier-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.rf-dossier-kpis > div {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rf-dossier.is-customer .rf-dossier-kpis > div {
+  background: #f7f1e7;
+  border-color: #eadfce;
+}
+
+.rf-dossier-kpis small {
+  font-size: 11.5px;
+  color: #64748b;
+}
+
+.rf-dossier-kpis strong {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.rf-dossier-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.rf-dossier-table th,
+.rf-dossier-table td {
+  padding: 7px 10px;
+  border-bottom: 1px solid #e2e8f0;
+  text-align: left;
+  vertical-align: top;
+}
+
+.rf-dossier-table th {
+  background: #f8fafc;
+  font-weight: 600;
+  color: #475569;
+}
+
+.rf-dossier.is-customer .rf-dossier-table th {
+  background: #f7f1e7;
+}
+
+.rf-dossier-table .is-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.rf-dossier-room {
+  margin-top: 12px;
+}
+
+.rf-dossier-room-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+  font-size: 13px;
+}
+
+.rf-dossier-room-head span {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.rf-dossier-callout {
+  margin-bottom: 12px;
+}
+
+.rf-dossier-issues {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rf-dossier-issues li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #f8fafc;
+  font-size: 12.5px;
+}
+
+.rf-dossier-issues p {
+  margin: 2px 0;
+  color: #475569;
+}
+
+.rf-dossier-issues em {
+  font-style: normal;
+  color: #1d4ed8;
+}
+
+.rf-dossier-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.rf-dossier-gallery figure {
+  margin: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #f8fafc;
+}
+
+.rf-dossier-gallery figcaption {
+  padding: 8px 10px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 12.5px;
+}
+
+.rf-dossier-inspections {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rf-dossier-inspections li {
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  gap: 12px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.rf-dossier-insp-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+
+.rf-dossier-insp-head small {
+  color: #64748b;
+}
+
+.rf-dossier-inspections p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.rf-dossier-warranty {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: #334155;
+}
+
+.rf-dossier-muted {
+  font-size: 12.5px;
+  color: #64748b;
+  margin: 0 0 8px;
+}
+
+.rf-dossier-foot {
+  text-align: center;
+  font-size: 12px;
+  color: #64748b;
+  padding-top: 8px;
+  border-top: 1px dashed #cbd5e1;
+}
+
+@media (max-width: 720px) {
+  .rf-dossier-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rf-dossier-inspections li {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media print {
+  body.rf-dossier-open #root {
+    display: none !important;
+  }
+  body.rf-dossier-open .ant-modal-mask,
+  body.rf-dossier-open .ant-modal-close,
+  body.rf-dossier-open .ant-modal-header,
+  body.rf-dossier-open .rf-dossier-actions {
+    display: none !important;
+  }
+  body.rf-dossier-open .ant-modal-wrap {
+    position: static !important;
+    overflow: visible !important;
+  }
+  body.rf-dossier-open .rf-dossier-modal {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    top: 0 !important;
+  }
+  body.rf-dossier-open .rf-dossier-modal .ant-modal-content {
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+  body.rf-dossier-open .rf-dossier-modal .ant-modal-body {
+    max-height: none !important;
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+  .rf-dossier-section {
+    break-inside: avoid;
+  }
+}

@@ -7,6 +7,8 @@ import {
   EyeOutlined,
   HomeOutlined,
   ReloadOutlined,
+  SafetyCertificateOutlined,
+  WarningOutlined,
 } from '@ant-design/icons';
 import { App, Button, Segmented, Space, Tag, Tooltip } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -16,7 +18,9 @@ import {
   getSpatialPlan,
   type SpatialPlan,
   type SpatialRoom,
+  type SpatialValidationReport,
   updateSpatialPlan,
+  validateSpatialPlan,
 } from '@/services/api';
 import Floorplan2D from './spatial/Floorplan2D';
 import RoomInspector from './spatial/RoomInspector';
@@ -32,6 +36,7 @@ import {
   type CameraPreset,
   CONCEALED_SYSTEM_META,
   computePlanMetrics,
+  getValidationBadge,
   type FloatingPinRef,
   LAYER_OPTIONS,
   type LayerFilter,
@@ -90,6 +95,11 @@ export default function SpatialTwin3D({
     seq: number;
   }>({ preset: 'iso', seq: 0 });
   const [engineEpoch, setEngineEpoch] = useState(0);
+  const [validation, setValidation] = useState<SpatialValidationReport | null>(
+    null,
+  );
+  const [validating, setValidating] = useState(false);
+  const [validationOpen, setValidationOpen] = useState(false);
 
   const mountRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<StudioEngineHandle | null>(null);
@@ -120,6 +130,40 @@ export default function SpatialTwin3D({
   const selectRoomWithFocusRef = useRef(selectRoomWithFocus);
   selectRoomWithFocusRef.current = selectRoomWithFocus;
 
+  const runValidate = useCallback(
+    async (target: SpatialPlan, silent = true) => {
+      if (!token) return null;
+      setValidating(true);
+      try {
+        const report = await validateSpatialPlan(projectId, token, {
+          style: target.style,
+          total_area_sqm: target.total_area_sqm,
+          unit: target.unit || 'm',
+          rooms: target.rooms,
+        });
+        setValidation(report);
+        if (!silent) {
+          message.success(
+            report.total_issues > 0
+              ? `空间校核完成：${report.total_issues} 项待处理。`
+              : '空间校核完成：全部规则通过。',
+          );
+        }
+        return report;
+      } catch (err) {
+        if (!silent) {
+          message.error(
+            err instanceof Error ? err.message : '空间校核失败，请稍后重试。',
+          );
+        }
+        return null;
+      } finally {
+        setValidating(false);
+      }
+    },
+    [projectId, token, message],
+  );
+
   const loadPlan = useCallback(async () => {
     setLoading(true);
     try {
@@ -130,6 +174,9 @@ export default function SpatialTwin3D({
         next.rooms.some((r) => r.id === prev) ? prev : next.rooms[0]?.id || '',
       );
       setDirty(false);
+      if (next.validation) setValidation(next.validation);
+      else if (remote) void runValidate(next);
+      else setValidation(null);
     } catch {
       const fb = buildFallbackSpatialPlan(projectId, detail);
       setPlan(fb);
@@ -140,7 +187,7 @@ export default function SpatialTwin3D({
     } finally {
       setLoading(false);
     }
-  }, [projectId, token, detail]);
+  }, [projectId, token, detail, runValidate]);
 
   useEffect(() => {
     void loadPlan();
@@ -255,6 +302,8 @@ export default function SpatialTwin3D({
       });
       setPlan(saved);
       setDirty(false);
+      if (saved.validation) setValidation(saved.validation);
+      else void runValidate(saved);
       message.success('3D 空间沙盘已保存并同步至业主端。');
       onSaved?.(saved);
     } catch (err) {
@@ -265,6 +314,24 @@ export default function SpatialTwin3D({
       setSaving(false);
     }
   };
+
+  const handleRevalidate = async () => {
+    if (!token) {
+      message.warning('当前会话缺少凭证，无法校核空间。');
+      return;
+    }
+    await runValidate(plan, false);
+    setValidationOpen(true);
+  };
+
+  const validationBadge = validation ? getValidationBadge(validation) : null;
+  const roomIssueCount = (roomId: string) =>
+    validation?.issues.filter((i) => i.room_id === roomId).length || 0;
+  const selectedRoomIssues = useMemo(
+    () =>
+      validation?.issues.filter((i) => i.room_id === selectedRoomId) || [],
+    [validation, selectedRoomId],
+  );
 
   const triggerCamera = (preset: CameraPreset) =>
     setCameraSignal((s) => ({ preset, seq: s.seq + 1 }));
@@ -318,6 +385,29 @@ export default function SpatialTwin3D({
           </div>
         </div>
         <Space size={6} wrap className="spatial-twin-actions">
+          {(validation || (editable && isStaff)) && (
+            <button
+              type="button"
+              className={`spatial-validation-pill is-${validationBadge?.tone || 'idle'}`}
+              data-testid="spatial-validation-pill"
+              aria-expanded={validationOpen}
+              aria-controls="spatial-validation-panel"
+              onClick={() => {
+                if (validation) setValidationOpen((o) => !o);
+                else void handleRevalidate();
+              }}
+            >
+              {validationBadge?.tone === 'pass' ? (
+                <SafetyCertificateOutlined aria-hidden="true" />
+              ) : (
+                <WarningOutlined aria-hidden="true" />
+              )}
+              <span>
+                空间校核 {validation ? `${validation.score} 分` : '未校核'}
+              </span>
+              {validationBadge && <b>{validationBadge.label}</b>}
+            </button>
+          )}
           <Segmented
             size="small"
             aria-label="切换 3D 或 2D 视图"
@@ -432,11 +522,79 @@ export default function SpatialTwin3D({
                 />
                 <span>{room.name}</span>
                 {room.pins.length > 0 && <b>{room.pins.length}</b>}
+                {roomIssueCount(room.id) > 0 && (
+                  <span
+                    className="spatial-room-pill-alert"
+                    title={`${roomIssueCount(room.id)} 项空间校核问题`}
+                  >
+                    !
+                  </span>
+                )}
               </button>
             );
           })}
         </div>
       </div>
+
+      {validationOpen && validation && (
+        <section
+          id="spatial-validation-panel"
+          className="spatial-validation-panel"
+          data-testid="spatial-validation-panel"
+          aria-label="空间动线与碰撞校核"
+        >
+          <div className="spatial-validation-head">
+            <div>
+              <strong>3D 空间动线 / 碰撞 / 规范校核</strong>
+              <span>
+                已检 {validation.rules_checked} 条规则 · {validation.error_count}{' '}
+                处冲突 · {validation.warning_count} 处提醒
+              </span>
+            </div>
+            {editable && isStaff && (
+              <Button
+                size="small"
+                icon={<ReloadOutlined aria-hidden="true" />}
+                loading={validating}
+                onClick={() => void handleRevalidate()}
+              >
+                重新校核
+              </Button>
+            )}
+          </div>
+          {validation.issues.length === 0 ? (
+            <p className="spatial-validation-empty">
+              全部规则通过，主通道与家具间距、开门/插座避让均满足要求。
+            </p>
+          ) : (
+            <ul className="spatial-validation-list">
+              {validation.issues.map((issue) => (
+                <li key={issue.id}>
+                  <button
+                    type="button"
+                    className={`spatial-validation-issue is-${issue.severity}`}
+                    onClick={() => issue.room_id && selectRoomWithFocus(issue.room_id)}
+                  >
+                    <Tag
+                      color={issue.severity === 'error' ? 'red' : 'orange'}
+                     
+                    >
+                      {issue.severity === 'error' ? '冲突' : '提醒'}
+                    </Tag>
+                    <span className="spatial-validation-issue-body">
+                      <b>
+                        {issue.room_name || issue.room_id} · {issue.title}
+                      </b>
+                      {issue.detail && <em>{issue.detail}</em>}
+                      {issue.suggestion && <i>建议：{issue.suggestion}</i>}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       <div className="spatial-twin-body">
         <div className="spatial-viewport-card">
@@ -509,6 +667,7 @@ export default function SpatialTwin3D({
           saving={saving}
           viewLayer={viewLayer}
           onChangeViewLayer={setViewLayer}
+          validationIssues={selectedRoomIssues}
           onUpdateRoom={updateSelectedRoom}
           onSave={() => void handleSave()}
         />

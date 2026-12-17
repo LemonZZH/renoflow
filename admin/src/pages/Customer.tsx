@@ -42,6 +42,7 @@ import {
 } from '@/components/common';
 import { ReportEditor } from '@/components/Editors';
 import IntakeModal from '@/components/IntakeModal';
+import HandoverDossierModal from '@/components/studio/HandoverDossierModal';
 import VoiceInputButton, {
   appendTranscribedText,
 } from '@/components/studio/VoiceInputButton';
@@ -532,6 +533,7 @@ function CustomerProject({ id }: { id: string }) {
   const { data: d, error, reload } = useRecord<Detail>('/projects/' + id);
   const { run, busy } = useJob();
   const [filter, setFilter] = useState('all');
+  const [dossierOpen, setDossierOpen] = useState(false);
   const [changeForm] = ProForm.useForm();
   if (!d)
     return error ? <LoadError error={error} reload={reload} /> : <Loading />;
@@ -563,8 +565,15 @@ function CustomerProject({ id }: { id: string }) {
           <h1>{d.project.name}</h1>
           <p>{d.project.address || '新家地址待与设计团队确认'}</p>
         </div>
-        <Space>
+        <Space wrap>
           <Status value={d.project.status} />
+          <Button
+            data-testid="open-handover-dossier-btn"
+            icon={<SafetyCertificateOutlined aria-hidden="true" />}
+            onClick={() => setDossierOpen(true)}
+          >
+            交付与隐蔽维保手册
+          </Button>
           <Button onClick={reload}>刷新进展</Button>
         </Space>
       </div>
@@ -894,6 +903,13 @@ function CustomerProject({ id }: { id: string }) {
           </ProCard>
         </div>
       </div>
+      <HandoverDossierModal
+        open={dossierOpen}
+        onClose={() => setDossierOpen(false)}
+        projectId={d.project.id}
+        token={token}
+        theme="customer"
+      />
     </>
   );
 }

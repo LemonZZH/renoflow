@@ -680,6 +680,131 @@ export type ServicePackage = {
   render_count?: number;
   published_render_count?: number;
 };
+export type SpatialValidationSeverity = 'error' | 'warning' | 'info';
+export type SpatialValidationIssue = {
+  id: string;
+  room_id: string;
+  room_name?: string;
+  rule_code: string;
+  severity: SpatialValidationSeverity | string;
+  title: string;
+  detail?: string;
+  suggestion?: string;
+  item_ids?: string[];
+};
+export type SpatialValidationReport = {
+  score: number;
+  status: 'pass' | 'warning' | 'error' | string;
+  total_issues: number;
+  error_count: number;
+  warning_count: number;
+  rules_checked: number;
+  issues: SpatialValidationIssue[];
+  checked_at?: string;
+};
+export type HandoverBomSku = {
+  sku_id?: string;
+  name?: string;
+  category?: string;
+  quantity?: number;
+  unit_price_yuan?: number;
+  subtotal_yuan?: number;
+};
+export type HandoverBomRoom = {
+  room_id?: string;
+  room_name?: string;
+  area_sqm?: number;
+  budget_yuan?: number;
+  items?: HandoverBomSku[];
+};
+export type HandoverConcealedItem = Partial<ConcealedSystem> & {
+  room_id?: string;
+  room_name?: string;
+  system_label?: string;
+  maintenance_tip?: string;
+  drilling_tip?: string;
+};
+export type HandoverConcealedRoom = {
+  room_id?: string;
+  room_name?: string;
+  systems?: HandoverConcealedItem[];
+};
+export type HandoverRenderItem = {
+  id: string;
+  room_id?: string;
+  room_name?: string;
+  style?: string;
+  status?: string;
+  image_url?: string | null;
+  created_at?: string;
+};
+export type HandoverInspectionItem = {
+  id: string;
+  room_name?: string;
+  phase?: string;
+  pass_status?: string;
+  notes?: string;
+  summary?: string;
+  asset_id?: string | null;
+  image_url?: string | null;
+  created_at?: string;
+};
+export type HandoverChangeItem = {
+  id?: string;
+  title?: string;
+  description?: string;
+  status?: string;
+  impact?: string | null;
+  cost_delta_yuan?: number | null;
+  created_at?: string;
+  confirmed_at?: string | null;
+};
+export type HandoverDossier = {
+  archive_code: string;
+  generated_at: string;
+  project?: {
+    id?: string;
+    name?: string;
+    address?: string;
+    area_sqm?: number;
+    style?: string;
+    service_tier?: string;
+    stage?: string;
+    budget_yuan?: number;
+    [key: string]: unknown;
+  };
+  customer?: { name?: string; phone_masked?: string; [key: string]: unknown };
+  budget_bom?: {
+    total_budget_yuan?: number;
+    hard_finish_base_yuan?: number;
+    optional_sku_total_yuan?: number;
+    sku_summary?: HandoverBomSku[];
+    rooms?: HandoverBomRoom[];
+    [key: string]: unknown;
+  };
+  spatial_validation?: SpatialValidationReport | null;
+  concealed_archive?: (HandoverConcealedRoom | HandoverConcealedItem)[];
+  concealed_rooms?: HandoverConcealedRoom[];
+  concealed_summary?: {
+    total?: number;
+    verified?: number;
+    issue?: number;
+    in_progress?: number;
+    planned?: number;
+    [key: string]: unknown;
+  };
+  renders?: HandoverRenderItem[];
+  inspections?: HandoverInspectionItem[];
+  tasks_summary?: {
+    total?: number;
+    done?: number;
+    in_progress?: number;
+    progress_pct?: number;
+    [key: string]: unknown;
+  };
+  changes?: HandoverChangeItem[];
+  warranty_terms?: string[];
+};
 export type SpatialPlan = {
   project_id: string;
   version: number;
@@ -689,6 +814,7 @@ export type SpatialPlan = {
   style: string;
   rooms: SpatialRoom[];
   summary?: SpatialPlanSummary;
+  validation?: SpatialValidationReport;
 };
 export type SpatialPlanUpdatePayload = {
   style?: string;
@@ -809,6 +935,21 @@ export const updateSpatialPlan = (
     '/projects/' + encodeURIComponent(projectId) + '/spatial-plan',
     token,
     data,
+  );
+export const validateSpatialPlan = (
+  projectId: string,
+  token: string,
+  payload?: SpatialPlanUpdatePayload,
+) =>
+  post<SpatialValidationReport>(
+    '/projects/' + encodeURIComponent(projectId) + '/spatial-plan/validate',
+    token,
+    payload ?? {},
+  );
+export const getHandoverDossier = (projectId: string, token: string) =>
+  api<HandoverDossier>(
+    '/projects/' + encodeURIComponent(projectId) + '/handover-dossier',
+    token,
   );
 export type CatalogItemsResponse = {
   items: CatalogItem[];

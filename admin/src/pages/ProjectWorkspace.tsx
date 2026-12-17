@@ -25,6 +25,7 @@ import {
   TaskPanel,
 } from '@/components/ProjectPanels';
 import type { SpatialSnapshotPayload } from '@/components/SpatialTwin3D';
+import HandoverDossierModal from '@/components/studio/HandoverDossierModal';
 import {
   type Detail,
   type Draft,
@@ -89,7 +90,8 @@ export default function ProjectWorkspace() {
   const [selectedReport, setReport] = useState(''),
     [selectedDraft, setDraft] = useState(''),
     [pendingRenderCapture, setPendingRenderCapture] =
-      useState<SpatialSnapshotPayload | null>(null);
+      useState<SpatialSnapshotPayload | null>(null),
+    [dossierOpen, setDossierOpen] = useState(false);
   const go = (part: string) => history.push('/projects/' + id + '/' + part);
   if (!tabs.some((t) => t.key === section))
     return (
@@ -114,6 +116,14 @@ export default function ProjectWorkspace() {
       header={{ onBack: () => history.push('/projects') }}
       extra={[
         <Status key="status" value={d.project.status} />,
+        <Button
+          key="handover-dossier"
+          data-testid="open-handover-dossier-btn"
+          icon={<FileTextOutlined aria-hidden="true" />}
+          onClick={() => setDossierOpen(true)}
+        >
+          交付与隐蔽维保手册
+        </Button>,
         section !== 'spatial' && (
           <Button
             key="spatial-jump"
@@ -371,6 +381,13 @@ export default function ProjectWorkspace() {
           </ProCard>
         </div>
       </div>
+      <HandoverDossierModal
+        open={dossierOpen}
+        onClose={() => setDossierOpen(false)}
+        projectId={d.project.id}
+        token={initialState?.token || ''}
+        theme="staff"
+      />
     </PageContainer>
   );
 }
