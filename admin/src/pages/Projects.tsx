@@ -2,17 +2,49 @@ import {
   ArrowRightOutlined,
   ArrowUpOutlined,
   CalendarOutlined,
+  ExperimentOutlined,
   FolderOpenOutlined,
   HomeOutlined,
 } from '@ant-design/icons';
 import { PageContainer, ProCard } from '@ant-design/pro-components';
-import { Link, useModel } from '@umijs/max';
-import { Button, Input, Progress } from 'antd';
+import { history, Link, useModel } from '@umijs/max';
+import { App, Button, Input, Progress } from 'antd';
 import { useState } from 'react';
 import { Blank, LoadError, Status } from '@/components/common';
-import { date } from '@/services/api';
+import { date, seedShowcaseProject } from '@/services/api';
+const SHOWCASE_TOAST =
+  '已就绪：108㎡ 旗舰样板项目（含 3D 沙盘、4 空间效果图与 3 条巡检记录）';
 export default function Projects() {
   const w = useModel('workspace');
+  const { initialState } = useModel('@@initialState');
+  const { message } = App.useApp();
+  const [seeding, setSeeding] = useState(false);
+  async function loadShowcase() {
+    const token = initialState?.token;
+    if (!token) return;
+    setSeeding(true);
+    try {
+      const res = await seedShowcaseProject(token);
+      message.success(SHOWCASE_TOAST);
+      w.refresh();
+      history.push(`/projects/${res.project_id}/spatial`);
+    } catch (e) {
+      message.error((e as Error).message || '加载样板间失败，请稍后重试。');
+    } finally {
+      setSeeding(false);
+    }
+  }
+  const showcaseButton = (primary: boolean) => (
+    <Button
+      key="showcase"
+      type={primary ? 'primary' : 'default'}
+      icon={<ExperimentOutlined aria-hidden="true" />}
+      loading={seeding}
+      onClick={loadShowcase}
+    >
+      加载 108㎡ 旗舰样板间
+    </Button>
+  );
   const [query, setQuery] = useState('');
   const filtered = w.projects.filter((p) =>
     (p.name + ' ' + p.address).includes(query),
@@ -21,6 +53,7 @@ export default function Projects() {
     <PageContainer
       title="装修项目"
       extra={[
+        showcaseButton(false),
         <Link to="/leads" key="leads">
           <Button type="primary" icon={<ArrowRightOutlined aria-hidden="true" />} iconPlacement="end">
             从客户线索创建项目
@@ -107,9 +140,12 @@ export default function Projects() {
             }
             action={
               !query ? (
-                <Link to="/leads">
-                  <Button type="primary">前往客户线索</Button>
-                </Link>
+                <>
+                  {showcaseButton(true)}{' '}
+                  <Link to="/leads">
+                    <Button>前往客户线索</Button>
+                  </Link>
+                </>
               ) : undefined
             }
           />

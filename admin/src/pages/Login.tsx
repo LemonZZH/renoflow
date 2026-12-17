@@ -264,9 +264,10 @@ export default function Login() {
                     try {
                       let session: Session;
                       if (useSandbox) {
-                        const payload: Record<string, string> = {
+                        const payload: Record<string, string | boolean> = {
                           name: values.name,
                           role: mode === 'admin' ? 'company_admin' : 'customer',
+                          seed_showcase: true,
                         };
                         if (sandboxId) payload.sandbox_id = sandboxId;
                         const demo = await post<DemoSession>(

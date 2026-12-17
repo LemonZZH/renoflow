@@ -21,6 +21,7 @@ from ..deps import (
     run_analysis,
 )
 from ..services.agent import generate_client_update
+from ..services.showcase import seed_flagship_showcase
 from ..services.spatial import get_project_spatial_plan, save_project_spatial_plan
 
 router = APIRouter(prefix=PREFIX, tags=["projects"])
@@ -58,6 +59,22 @@ def convert(
     audit(db, user, "convert_project", project)
     db.commit()
     return project
+
+
+@router.post("/projects/seed-showcase", status_code=201)
+def seed_showcase(
+    user: CurrentUser = Depends(require_staff),
+    db: Session = Depends(get_db),
+):
+    """Idempotently seed the 108㎡ flagship showcase project (renders, inspections, tasks, change order)."""
+    result = seed_flagship_showcase(db, organization_id=user.organization_id, staff_user=user)
+    return {
+        key: result[key]
+        for key in (
+            "project_id", "project_name", "created", "renders_count",
+            "inspections_count", "tasks_count", "changes_count",
+        )
+    }
 
 
 @router.get("/projects", response_model=list[s.ProjectOut])

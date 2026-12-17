@@ -22,6 +22,7 @@ from ..deps import (
     serialize_user_for_viewer,
 )
 from ..services import wechat as wechat_service
+from ..services.showcase import SHOWCASE_CUSTOMER_NAME, seed_flagship_showcase
 from ..services.passwords import hash_password, verify_password
 from ..services.wechat import WechatLoginError
 
@@ -68,6 +69,33 @@ def bootstrap_staff(db: Session) -> None:
     db.commit()
 
 
+def _ensure_sandbox_user(db: Session, sandbox_id: str, role: str, name: str) -> m.User:
+    found = db.scalar(select(m.User).where(
+        m.User.organization_id == sandbox_id,
+        m.User.role == role,
+        m.User.is_active.is_(True),
+    ).order_by(m.User.created_at))
+    if found is None:
+        found = m.User(organization_id=sandbox_id, name=name, role=role)
+        db.add(found)
+        db.flush()
+    return found
+
+
+def _seed_showcase_for_sandbox(db: Session, sandbox_id: str, login_user: m.User) -> None:
+    """Opt-in: make sure both a company_admin and a customer exist, then seed the flagship project idempotently."""
+    staff = login_user if login_user.role == "company_admin" else _ensure_sandbox_user(
+        db, sandbox_id, "company_admin", "演示店长")
+    customer = login_user if login_user.role == "customer" else _ensure_sandbox_user(
+        db, sandbox_id, "customer", SHOWCASE_CUSTOMER_NAME)
+    seed_flagship_showcase(
+        db,
+        organization_id=sandbox_id,
+        staff_user=CurrentUser(staff.id, staff.organization_id, staff.name, staff.role),
+        customer_user=customer,
+    )
+
+
 @router.post("/auth/demo-login", response_model=s.DemoLoginResponse)
 def demo_login(body: s.DemoLoginRequest, request: Request, db: Session = Depends(get_db)):
     if not settings.demo_mode:
@@ -101,6 +129,8 @@ def demo_login(body: s.DemoLoginRequest, request: Request, db: Session = Depends
         "role": body.role,
     })
     db.commit()
+    if body.seed_showcase:
+        _seed_showcase_for_sandbox(db, sandbox_id, user)
     return {"access_token": create_token(user), "user": user, "sandbox_id": sandbox_id}
 
 

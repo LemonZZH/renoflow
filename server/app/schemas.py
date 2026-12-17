@@ -18,6 +18,7 @@ class DemoLoginRequest(Input):
     name: str = Field(default="面试官体验", min_length=1, max_length=120)
     role: Literal["company_admin", "project_manager", "designer", "staff", "customer"] = "company_admin"
     sandbox_id: str | None = Field(default=None, min_length=6, max_length=64)
+    seed_showcase: bool = False
 
 
 class WechatLoginRequest(Input):

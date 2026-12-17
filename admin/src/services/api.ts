@@ -780,6 +780,17 @@ export const setStaffStatus = (token: string, id: string, is_active: boolean) =>
   patch<Staff>('/staff/' + id + '/status', token, { active: is_active });
 export const post = <T>(path: string, token: string, data: unknown = {}) =>
   api<T>(path, token, 'POST', data);
+export type ShowcaseSeedResult = {
+  project_id: string;
+  project_name: string;
+  created: boolean;
+  renders_count: number;
+  inspections_count: number;
+  tasks_count: number;
+  changes_count: number;
+};
+export const seedShowcaseProject = (token: string) =>
+  post<ShowcaseSeedResult>('/projects/seed-showcase', token, {});
 export const put = <T>(path: string, token: string, data: unknown = {}) =>
   api<T>(path, token, 'PUT', data);
 export const patch = <T>(path: string, token: string, data: unknown) =>

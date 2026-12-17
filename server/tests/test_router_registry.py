@@ -60,6 +60,7 @@ EXPECTED_DOMAIN_ROUTES: dict[str, set[tuple[str, str]]] = {
     },
     "projects": {
         ("POST", "/api/v1/leads/{lead_id}/convert-project"),
+        ("POST", "/api/v1/projects/seed-showcase"),
         ("GET", "/api/v1/projects"),
         ("GET", "/api/v1/projects/{project_id}"),
         ("PATCH", "/api/v1/projects/{project_id}"),
@@ -144,7 +145,7 @@ def test_all_domain_router_groups_mounted_and_complete():
     extra = sorted(actual_pairs - expected_all)
     assert missing == [], f"Missing expected routes: {missing}"
     assert extra == [], f"Unexpected unregistered-contract routes: {extra}"
-    assert len(actual_pairs) == 69
+    assert len(actual_pairs) == 70
 
 
 def test_main_exports_backward_compatible_symbols():

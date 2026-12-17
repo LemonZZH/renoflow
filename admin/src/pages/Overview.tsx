@@ -3,19 +3,41 @@ import {
   ArrowUpOutlined,
   BookOutlined,
   ClockCircleOutlined,
+  ExperimentOutlined,
   FileTextOutlined,
   NodeIndexOutlined,
   ProjectOutlined,
   TeamOutlined,
 } from '@ant-design/icons';
 import { PageContainer, ProCard, ProTable } from '@ant-design/pro-components';
-import { Link, useModel } from '@umijs/max';
-import { Avatar, Progress, Statistic, Tag } from 'antd';
+import { history, Link, useModel } from '@umijs/max';
+import { App, Avatar, Button, Progress, Statistic, Tag } from 'antd';
+import { useState } from 'react';
 import { Blank, LoadError, SectionTitle, Status } from '@/components/common';
 import IntakeModal from '@/components/IntakeModal';
-import { date, type Lead } from '@/services/api';
+import { date, type Lead, seedShowcaseProject } from '@/services/api';
+const SHOWCASE_TOAST =
+  '已就绪：108㎡ 旗舰样板项目（含 3D 沙盘、4 空间效果图与 3 条巡检记录）';
 export default function Overview() {
   const w = useModel('workspace');
+  const { initialState } = useModel('@@initialState');
+  const { message } = App.useApp();
+  const [seeding, setSeeding] = useState(false);
+  async function loadShowcase() {
+    const token = initialState?.token;
+    if (!token) return;
+    setSeeding(true);
+    try {
+      const res = await seedShowcaseProject(token);
+      message.success(SHOWCASE_TOAST);
+      w.refresh();
+      history.push(`/projects/${res.project_id}/spatial`);
+    } catch (e) {
+      message.error((e as Error).message || '加载样板间失败，请稍后重试。');
+    } finally {
+      setSeeding(false);
+    }
+  }
   const tasks = w.details.flatMap((d) => d.tasks),
     active = tasks.filter((t) => t.status !== 'cancelled'),
     done = active.filter((t) => t.status === 'done').length;
@@ -32,7 +54,17 @@ export default function Overview() {
   return (
     <PageContainer
       title="工作概览"
-      extra={[<IntakeModal key="intake" />]}
+      extra={[
+        <Button
+          key="showcase"
+          icon={<ExperimentOutlined aria-hidden="true" />}
+          loading={seeding}
+          onClick={loadShowcase}
+        >
+          加载 108㎡ 旗舰样板间
+        </Button>,
+        <IntakeModal key="intake" />,
+      ]}
       className="overview-page"
     >
       {w.error && <LoadError error={w.error} reload={w.refresh} />}
