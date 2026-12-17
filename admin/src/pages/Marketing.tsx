@@ -26,6 +26,7 @@ export default function Marketing() {
         <Input.Search
           aria-label="搜索营销草稿"
           placeholder="搜索标题或正文"
+          enterButton="搜索"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
@@ -63,7 +64,7 @@ export default function Marketing() {
                   <small>
                     {w.projects.find((p) => p.id === d.project_id)?.name ||
                       '装修项目'}{' '}
-                    · {label(d.draft_type)}
+                    / {label(d.draft_type)}
                   </small>
                 </span>
               </Button>

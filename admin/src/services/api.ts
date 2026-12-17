@@ -1351,6 +1351,7 @@ export const label = (value: string) =>
     material: '主材备注',
     standard: '标准节点播报',
     vip_patrol: 'VIP 每日云监理',
+    seed_showcase_project: '加载旗舰样板间',
     ai_generated: 'AI 实景生成',
     prompt_ready: '提示词已编译',
     uploaded_render: '设计师精修图',

@@ -49,7 +49,7 @@ export default function Leads() {
       search: false,
       render: (_, l) => (
         <span>
-          {Object.values(l.profile_json).join(' · ') ||
+          {Object.values(l.profile_json).join(' / ') ||
             '等待 AI 整理与人工核对'}
         </span>
       ),

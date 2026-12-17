@@ -1,5 +1,4 @@
 import {
-  ArrowRightOutlined,
   DownloadOutlined,
   FileTextOutlined,
   RobotOutlined,
@@ -55,7 +54,6 @@ export default function LeadDetail() {
         <Button
           key="convert"
           type="primary"
-          icon={<ArrowRightOutlined aria-hidden="true" />}
           loading={busy}
           onClick={() =>
             run(async () => {

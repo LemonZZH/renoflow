@@ -1,5 +1,4 @@
 import {
-  ArrowRightOutlined,
   CheckCircleFilled,
   ExclamationCircleOutlined,
   HomeOutlined,
@@ -235,7 +234,7 @@ function CustomerSpace() {
                 <HomeOutlined aria-hidden="true" />
               </span>
               <strong>
-                RenoFlow · 我的家<small>温暖透明的业主交付门户</small>
+                RenoFlow 我的家<small>业主装修交付门户</small>
               </strong>
             </Link>
             <nav className="rf-customer-nav" aria-label="业主导航">
@@ -282,7 +281,6 @@ function CustomerSpace() {
             <>
               <div className="customer-greeting">
                 <div>
-                  <span className="overline">RENOFLOW · 我的家</span>
                   <h1>
                     {initialState?.currentUser?.name
                       ? `${initialState.currentUser.name}，家的进展都在这里。`
@@ -320,7 +318,7 @@ function CustomerSpace() {
                       className="customer-project-card"
                     >
                       <span className="project-number">
-                        新家档案 · #{p.id.slice(0, 4)}
+                        新家档案 #{p.id.slice(0, 4)}
                       </span>
                       <HomeOutlined
                         aria-hidden="true"
@@ -329,10 +327,7 @@ function CustomerSpace() {
                       <Status value={p.status} />
                       <h2>{p.name}</h2>
                       <p>{p.address || '新家地址待与设计团队确认'}</p>
-                      <footer>
-                        进入 3D 沙盘与进度清单{' '}
-                        <ArrowRightOutlined aria-hidden="true" />
-                      </footer>
+                      <footer>进入 3D 沙盘与进度清单</footer>
                     </Link>
                   ))}
                 </div>
@@ -358,7 +353,7 @@ function CustomerSpace() {
                     className="intake-receipt"
                   >
                     <span className="overline">
-                      需求回执 · #{i.id.slice(0, 8)}
+                      需求回执 #{i.id.slice(0, 8)}
                     </span>
                     <p>{i.text || '附件需求'}</p>
                     <Space wrap>
@@ -561,7 +556,7 @@ function CustomerProject({ id }: { id: string }) {
 
       <div className="customer-project-heading">
         <div>
-          <span className="overline">我的家 · 新家交付档案</span>
+          <span className="overline">新家交付档案</span>
           <h1>{d.project.name}</h1>
           <p>{d.project.address || '新家地址待与设计团队确认'}</p>
         </div>
@@ -587,7 +582,7 @@ function CustomerProject({ id }: { id: string }) {
               <ExclamationCircleOutlined />
             </span>
             <div>
-              <strong>待您确认变更 · 共 {waiting} 项需要您的决定</strong>
+              <strong>待您确认变更（共 {waiting} 项需要您的决定）</strong>
               <p>
                 施工团队已提交费用与工期影响说明，请您在右侧「变更与确认」核对后签字确认或退回。
               </p>
@@ -616,11 +611,11 @@ function CustomerProject({ id }: { id: string }) {
           <Progress
             percent={pct}
             showInfo={false}
-            strokeColor={{ '0%': '#C26D3D', '100%': '#2E6F5E' }}
+            strokeColor="#C26D3D"
             trailColor="#EFE8DC"
           />
           <p>
-            已完成 {done} / {tasks.length} 项计划节点 · 具体施工细节见下方 3D 沙盘
+            已完成 {done} / {tasks.length} 项计划节点，可在下方 3D 沙盘查看各房间施工细节
           </p>
         </div>
         <div>

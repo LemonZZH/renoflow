@@ -11,7 +11,7 @@
   </view>
 
   <view class="home-greeting">
-    <view class="eyebrow">MY HOME · 业主空间</view>
+    <view class="eyebrow">业主空间</view>
     <view class="heading">把理想中的家，一步步照进现实。</view>
   </view>
 
@@ -28,7 +28,7 @@
     <view wx:else>
       <view class="row">
         <view class="hero-kicker">开启新家规划</view>
-        <view class="badge badge-sage">AI 辅助 · 人工核对</view>
+        <view class="badge badge-sage">AI 辅助，人工核对</view>
       </view>
       <view class="hero-title">告诉我们您对家的期待</view>
       <view class="hero-address">支持文字描述、户型图与灵感参考，确认后为您建立专属装修档案。</view>
@@ -131,7 +131,7 @@
       <view class="task-indicator {{item.status}}" />
       <view class="task-copy">
         <view class="task-title">{{item.title}}</view>
-        <view class="muted">{{item.owner_role || '项目组跟进'}} · {{item.due_date || '日期待排期'}}</view>
+        <view class="muted">{{item.owner_role || '项目组跟进'}} / {{item.due_date || '日期待排期'}}</view>
       </view>
       <view class="badge {{item.badgeClass}}">{{item.label}}</view>
     </view>
@@ -165,6 +165,6 @@
   </view>
 
   <view class="service-note">
-    {{logged ? '业主身份已安全连接' : '正在连接服务…'}} · AI 辅助整理，工作人员核对确认
+    {{logged ? '业主身份已连接' : '正在连接服务…'}}，AI 辅助整理并由工作人员核对确认
   </view>
 </view>

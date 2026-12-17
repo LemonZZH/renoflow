@@ -349,14 +349,11 @@ export default function SiteInspectionPanel({
                   ? 'VIP 每日云监理已开启'
                   : '标准节点交付播报'}
               </strong>
-              <Tag color={isVip ? 'gold' : 'default'}>
-                {label(pkg.service_tier)}
-              </Tag>
-              <Tag color="cyan">
+              <Tag variant="outlined">
                 隐蔽建档 {concealedStats.verified}/{concealedStats.total} 已验
               </Tag>
               {pkg.inspection_cadence && (
-                <Tag color="blue">{pkg.inspection_cadence}</Tag>
+                <Tag variant="outlined">{pkg.inspection_cadence}</Tag>
               )}
             </div>
             <div className="studio-tier-features">

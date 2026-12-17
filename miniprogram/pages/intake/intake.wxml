@@ -1,5 +1,5 @@
 <view class="page">
-  <view class="eyebrow">{{projectId ? 'SUPPLEMENT · 补充资料' : 'NEW INTAKE · 装修需求'}}</view>
+  <view class="eyebrow">{{projectId ? '补充资料' : '装修需求'}}</view>
   <view class="heading">{{projectId ? '补充项目沟通资料' : '说说理想中的家'}}</view>
   <view class="sub">AI 辅助结构化整理，所有关键行动由工作人员与您核对确认。</view>
 
@@ -48,7 +48,7 @@
           <view class="voice-dot {{recording ? 'pulsing' : (transcribing ? 'sage' : '')}}"></view>
           <text class="voice-pill-text">{{recording ? '正在聆听，点击结束转写…' : (transcribing ? '正在识别语音，请稍候…' : '语音说需求')}}</text>
         </view>
-        <text class="voice-pill-meta">{{recording ? (recordingSeconds + 's / 60s') : (transcribing ? 'AI 转写中' : '点击说话 · 自动转文字')}}</text>
+        <text class="voice-pill-meta">{{recording ? (recordingSeconds + 's / 60s') : (transcribing ? 'AI 转写中' : '点击说话自动转文字')}}</text>
       </button>
       <textarea
         aria-label="装修需求"
@@ -139,7 +139,7 @@
         <text>另行授权使用脱敏后的已确认资料生成案例草稿（可选、可随时撤回，不影响项目服务）。</text>
       </label>
     </checkbox-group>
-    <navigator class="link" url="/pages/privacy/privacy" open-type="switchTab">查看完整资料与隐私说明 →</navigator>
+    <navigator class="link" url="/pages/privacy/privacy" open-type="switchTab">查看完整资料与隐私说明</navigator>
   </view>
 
   <button

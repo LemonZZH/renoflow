@@ -1,5 +1,5 @@
 <view class="page">
-  <view class="eyebrow">PROJECTS · 装修项目</view>
+  <view class="eyebrow">装修项目</view>
   <view class="heading">让家，一步步成形。</view>
   <view class="sub">当前共有 {{projects.length}} 个专属装修项目档案</view>
 
@@ -19,7 +19,7 @@
     <view wx:if="{{index === 0 && summary}}" class="list-progress">
       <view class="row">
         <view class="muted">任务完成度</view>
-        <view class="metric-small">{{summary.done}} / {{summary.total}} · {{summary.percent}}%</view>
+        <view class="metric-small">{{summary.done}} / {{summary.total}}（{{summary.percent}}%）</view>
       </view>
       <progress
         percent="{{summary.percent}}"

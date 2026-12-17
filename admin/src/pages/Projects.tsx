@@ -1,10 +1,7 @@
 import {
-  ArrowRightOutlined,
-  ArrowUpOutlined,
   CalendarOutlined,
   ExperimentOutlined,
   FolderOpenOutlined,
-  HomeOutlined,
 } from '@ant-design/icons';
 import { PageContainer, ProCard } from '@ant-design/pro-components';
 import { history, Link, useModel } from '@umijs/max';
@@ -55,7 +52,7 @@ export default function Projects() {
       extra={[
         showcaseButton(false),
         <Link to="/leads" key="leads">
-          <Button type="primary" icon={<ArrowRightOutlined aria-hidden="true" />} iconPlacement="end">
+          <Button type="primary">
             从客户线索创建项目
           </Button>
         </Link>,
@@ -70,13 +67,14 @@ export default function Projects() {
         <Input.Search
           aria-label="搜索项目"
           placeholder="搜索项目名称或地址"
+          enterButton="搜索"
           allowClear
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
       </div>
       <div className="project-card-grid">
-        {filtered.map((p, i) => {
+        {filtered.map((p) => {
           const d = w.details.find((x) => x.project.id === p.id);
           const tasks = d?.tasks.filter((t) => t.status !== 'cancelled') || [];
           const done = tasks.filter((t) => t.status === 'done').length;
@@ -86,18 +84,14 @@ export default function Projects() {
               key={p.id}
               className="project-tile"
             >
-              <div className={'project-tile-top tone-' + (i % 3)}>
+              <div className="project-tile-top">
                 <span className="project-number">
-                  PROJECT / {p.id.slice(0, 4).toUpperCase()}
+                  #{p.id.slice(0, 4).toUpperCase()}
                 </span>
-                <div className="plan-mark">
-                  <HomeOutlined aria-hidden="true" />
-                </div>
-                <ArrowUpOutlined aria-hidden="true" />
+                <Status value={p.status} />
               </div>
               <div className="project-tile-body">
                 <div className="tile-status">
-                  <Status value={p.status} />
                   <small>
                     {d?.changes.filter((c) => c.status === 'awaiting_customer')
                       .length || 0}{' '}
@@ -123,7 +117,7 @@ export default function Projects() {
                   <span>
                     <CalendarOutlined aria-hidden="true" /> {date(p.created_at)}
                   </span>
-                  <span>进入项目 ↗</span>
+                  <span>进入项目</span>
                 </footer>
               </div>
             </Link>

@@ -200,7 +200,7 @@ function HeaderActions() {
           <Avatar
             size={26}
             style={{
-              background: 'linear-gradient(135deg, #1E3A5F, #2563EB)',
+              background: '#1E3A5F',
               color: '#FFFFFF',
               fontWeight: 600,
               fontSize: 12,
@@ -262,7 +262,7 @@ export const layout: RunTimeLayoutConfig = ({
   actionsRender: () => [<HeaderActions key="actions" />],
   footerRender: () => (
     <div className="app-footer">
-      <span>RenoFlow Pro Studio · 企业协作与 AI 运营工作台</span>
+      <span>RenoFlow Pro Studio 家装交付与知识库工作台</span>
     </div>
   ),
   unAccessible: (

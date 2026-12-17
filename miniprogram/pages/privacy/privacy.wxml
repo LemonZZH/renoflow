@@ -1,5 +1,5 @@
 <view class="page">
-  <view class="eyebrow">PRIVACY · 资料与隐私</view>
+  <view class="eyebrow">资料与隐私</view>
   <view class="heading">您的资料，透明可控。</view>
   <view class="sub">清晰记录每一项授权边界，随时可查、可撤回、可删除。</view>
 
@@ -17,7 +17,7 @@
     <view class="trust-row">
       <view class="trust-icon tint-terracotta">✦</view>
       <view class="trust-copy">
-        <view class="card-title">AI 辅助整理 · 人工核对把关</view>
+        <view class="card-title">AI 辅助整理与人工核对把关</view>
         <view class="body">提交的文本与附件会经由部署方配置的 AI 服务做结构化整理，但所有立项、预算、工期与变更均须人工与您核对确认后生效。</view>
       </view>
     </view>

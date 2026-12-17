@@ -69,7 +69,7 @@ navigator {
 .profile-mark {
   width: 76rpx;
   height: 76rpx;
-  background: linear-gradient(135deg, #C97343 0%, #B55D30 100%);
+  background: #C26D3D;
   border: 4rpx solid #FFFDF9;
   border-radius: 50%;
   display: flex;
@@ -78,15 +78,13 @@ navigator {
   color: #FFFDF9;
   font-size: 28rpx;
   font-weight: 600;
-  box-shadow: 0 6rpx 18rpx rgba(194, 109, 61, 0.24);
 }
 
 .eyebrow {
-  font-size: 20rpx;
-  font-weight: 600;
-  letter-spacing: 2rpx;
-  color: #9C8B7D;
-  margin: 8rpx 0 8rpx;
+  font-size: 22rpx;
+  font-weight: 500;
+  color: #8C7B6E;
+  margin: 6rpx 0 8rpx;
 }
 
 .heading {
@@ -278,10 +276,9 @@ navigator {
 }
 
 .primary {
-  background: linear-gradient(135deg, #C97343 0%, #B55D30 100%);
+  background: #C26D3D;
   color: #FFFDF9;
   border: 0;
-  box-shadow: 0 8rpx 22rpx rgba(194, 109, 61, 0.28);
 }
 
 .primary-spread {
@@ -352,30 +349,23 @@ button[disabled] {
 }
 
 .hero-card {
-  background: linear-gradient(160deg, #FFFDF9 0%, #FBF3E8 100%);
+  background: #FFFDF9;
   border: 1rpx solid #E6D7C6;
-  border-radius: 28rpx;
+  border-radius: 24rpx;
   padding: 32rpx;
   margin-bottom: 24rpx;
-  box-shadow: 0 12rpx 34rpx rgba(44, 36, 30, 0.08);
   position: relative;
   overflow: hidden;
 }
 
 .hero-accent-bar {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 8rpx;
-  background: linear-gradient(90deg, #C97343 0%, #2E6F5E 100%);
+  display: none;
 }
 
 .hero-kicker {
-  font-size: 21rpx;
+  font-size: 22rpx;
   font-weight: 600;
   color: #C26D3D;
-  letter-spacing: 1rpx;
 }
 
 .hero-title {
@@ -449,9 +439,8 @@ button[disabled] {
 
 .stepper-dot.active {
   background: #C26D3D;
-  border-color: #F4D5C1;
+  border-color: #C26D3D;
   color: #FFFDF9;
-  box-shadow: 0 0 0 6rpx rgba(194, 109, 61, 0.16);
 }
 
 .stepper-label {
@@ -628,7 +617,6 @@ button[disabled] {
   background: #FDF3E3;
   border: 1rpx solid #EED3A7;
   margin-bottom: 24rpx;
-  box-shadow: 0 6rpx 20rpx rgba(201, 122, 22, 0.08);
 }
 
 .callout-icon {
@@ -775,7 +763,6 @@ button[disabled] {
 .room-tile.selected {
   border: 3rpx solid #C26D3D;
   background: #FFF7F1;
-  box-shadow: 0 8rpx 22rpx rgba(194, 109, 61, 0.18);
 }
 
 .room-top {
@@ -1374,7 +1361,6 @@ checkbox {
   font-size: 46rpx;
   font-weight: 700;
   margin: 16rpx auto 20rpx;
-  box-shadow: 0 8rpx 22rpx rgba(46, 111, 94, 0.14);
 }
 
 .trust-row {
@@ -1427,9 +1413,8 @@ checkbox {
 }
 
 .service-vip {
-  background: linear-gradient(135deg, #FFF8EC 0%, #F4F9F6 100%);
+  background: #FFFDF9;
   border-color: #E2C799;
-  box-shadow: 0 8rpx 24rpx rgba(194, 109, 61, 0.09);
 }
 
 .service-standard {
@@ -1463,7 +1448,7 @@ checkbox {
 }
 
 .service-vip .service-crown {
-  background: linear-gradient(135deg, #C97343 0%, #B55D30 100%);
+  background: #C26D3D;
   color: #FFFDF9;
 }
 
@@ -1801,7 +1786,7 @@ checkbox {
 
 .render-placeholder {
   padding: 28rpx 22rpx;
-  background: linear-gradient(145deg, #FBF6EE 0%, #F2E7D9 100%);
+  background: #FBF6EE;
 }
 
 .render-placeholder-tag {
@@ -1943,7 +1928,7 @@ checkbox {
   font-size: 23rpx;
   font-weight: 600;
   border-radius: 999rpx;
-  background: linear-gradient(135deg, #C97343 0%, #B55D30 100%);
+  background: #C26D3D;
   color: #FFFDF9;
   margin: 0;
 }
@@ -1985,17 +1970,14 @@ checkbox {
 
 .timeline-dot.pass {
   background: #2E6F5E;
-  box-shadow: 0 0 0 5rpx rgba(46, 111, 94, 0.16);
 }
 
 .timeline-dot.warning {
   background: #C97A16;
-  box-shadow: 0 0 0 5rpx rgba(201, 122, 22, 0.16);
 }
 
 .timeline-dot.fail {
   background: #B84233;
-  box-shadow: 0 0 0 5rpx rgba(184, 66, 51, 0.16);
 }
 
 .timeline-line {
@@ -2177,14 +2159,13 @@ checkbox {
   gap: 12rpx;
   line-height: 1.2;
   font-weight: 600;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 
 .voice-pill.recording {
-  background: linear-gradient(135deg, #C97343 0%, #B55D30 100%);
+  background: #C26D3D;
   border-color: #B55D30;
   color: #FFFDF9;
-  box-shadow: 0 8rpx 22rpx rgba(194, 109, 61, 0.3);
 }
 
 .voice-pill.transcribing {
@@ -2201,17 +2182,15 @@ checkbox {
 }
 
 .voice-dot {
-  width: 18rpx;
-  height: 18rpx;
-  border-radius: 50%;
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 3rpx;
   background: #C26D3D;
   flex-shrink: 0;
 }
 
 .voice-dot.pulsing {
   background: #FFFDF9;
-  box-shadow: 0 0 0 6rpx rgba(255, 253, 249, 0.34);
-  animation: voicePulse 1.2s ease-in-out infinite;
 }
 
 .voice-dot.sage {

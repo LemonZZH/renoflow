@@ -1,5 +1,5 @@
 <view class="page">
-  <view class="eyebrow">CHANGE ORDER · 变更与确认</view>
+  <view class="eyebrow">变更与确认</view>
   <view class="heading">{{change ? '核对变更详情' : '提出新的变更想法'}}</view>
   <view class="tip tip-amber">
     变更不会自动调整报价或工期。项目组核对费用与工期影响后，由您最终确认生效。

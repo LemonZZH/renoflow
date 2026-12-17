@@ -35,6 +35,7 @@ import {
 
 const names: Record<string, string> = {
   demo_login: '公开沙箱登录',
+  seed_showcase_project: '加载旗舰样板间',
   password_login: '员工登录',
   wechat_login: '微信登录',
   bootstrap_admin_created: '创建初始管理员',
@@ -256,8 +257,8 @@ export default function AuditPage() {
                 />
                 <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                   共 {summary.total_runs} 次（分析{' '}
-                  {summary.analysis_runs_count ?? 0} · 对话{' '}
-                  {summary.rag_chat_runs_count ?? 0}）· 会话{' '}
+                  {summary.analysis_runs_count ?? 0}，对话{' '}
+                  {summary.rag_chat_runs_count ?? 0}），会话{' '}
                   {summary.knowledge_sessions_count ?? 0}
                 </Typography.Text>
               </div>
@@ -268,7 +269,7 @@ export default function AuditPage() {
                   suffix="ms"
                 />
                 <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                  平均 {summary.latency_ms.avg}ms · 最大 {summary.latency_ms.max}ms
+                  平均 {summary.latency_ms.avg}ms，最大 {summary.latency_ms.max}ms
                 </Typography.Text>
               </div>
               <div className="obs-metric-tile">
@@ -278,7 +279,7 @@ export default function AuditPage() {
                 />
                 <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                   入 {summary.total_prompt_tokens} / 出{' '}
-                  {summary.total_completion_tokens} · 工具调用{' '}
+                  {summary.total_completion_tokens}，工具调用{' '}
                   {summary.tool_assisted_runs} 次
                 </Typography.Text>
               </div>
@@ -311,7 +312,7 @@ export default function AuditPage() {
                 ) : null}
                 <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                   {dailyBudgetLimit > 0
-                    ? `今日已用 ${budgetPct}% · 组织级日限额保护`
+                    ? `今日已用 ${budgetPct}%（组织级日限额保护）`
                     : '未设置每日限额（可在服务端配置）'}
                 </Typography.Text>
               </div>

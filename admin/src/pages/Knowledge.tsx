@@ -423,18 +423,18 @@ export default function Knowledge() {
                 <div>
                   <strong>知识库对话助手</strong>
                   <small>
-                    {MODE_LABELS[mode]} · Top {topK}
-                    {useTools ? ' · Agent 工具' : ''}
-                    {useRerank ? ' · Rerank' : ''}
-                    {projectScope ? ' · 项目限定' : ''}
+                    {MODE_LABELS[mode]}，Top {topK}
+                    {useTools ? '，已启用工具调用' : ''}
+                    {useRerank ? '，Rerank' : ''}
+                    {projectScope ? '，限定项目范围' : ''}
                   </small>
                 </div>
               </div>
               <Space size={6}>
                 {sessionTotalTokens > 0 && (
-                  <Tag color="geekblue" style={{ marginInlineEnd: 0 }}>
+                  <Tag variant="outlined" style={{ marginInlineEnd: 0 }}>
                     本次 {sessionTotalTokens.toLocaleString()} tok
-                    {sessionTotalTools > 0 ? ` · ${sessionTotalTools} 工具` : ''}
+                    {sessionTotalTools > 0 ? `，${sessionTotalTools} 次工具` : ''}
                   </Tag>
                 )}
                 <Button
@@ -552,9 +552,6 @@ export default function Knowledge() {
 
               {messages.length === 0 ? (
                 <div className="rag-chat-welcome">
-                  <div className="rag-welcome-icon" aria-hidden="true">
-                    <RobotOutlined />
-                  </div>
                   <h3>向家装知识库提问</h3>
                   <div className="rag-starter-grid">
                     {STARTER_PROMPTS.map((item) => (
@@ -797,7 +794,7 @@ export default function Knowledge() {
                       }
                     />
                     <span className="rag-composer-hint">
-                      {docs.length} 篇文档 · {totalChunks} 切片
+                      {docs.length} 篇文档，{totalChunks} 切片
                     </span>
                   </Space>
                   <Button

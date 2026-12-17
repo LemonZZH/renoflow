@@ -1,5 +1,5 @@
 <view class="page">
-  <view class="eyebrow">MY HOME · 空间与项目进展</view>
+  <view class="eyebrow">空间与项目进展</view>
   <view class="heading project-heading">{{detail.project.name || '项目进展'}}</view>
   <view class="sub">{{detail.project.address || '施工地址待双方确认'}}</view>
 
@@ -94,7 +94,7 @@
       <view>
         <view class="card-title">户型空间进度图</view>
         <view class="muted">
-          {{spatialPlan.total_area_sqm ? spatialPlan.total_area_sqm + ' ㎡' : ''}}{{spatialPlan.style ? ' · ' + spatialPlan.style : ''}}{{spatialBudgetLabel ? ' · 估算 ' + spatialBudgetLabel : ''}}
+          {{spatialPlan.total_area_sqm ? spatialPlan.total_area_sqm + ' ㎡' : ''}}{{spatialPlan.style ? ' / ' + spatialPlan.style : ''}}{{spatialBudgetLabel ? ' / 估算 ' + spatialBudgetLabel : ''}}
         </view>
       </view>
       <view class="pill pill-sage">{{spatialSourceLabel}}</view>
@@ -124,7 +124,7 @@
           <view class="room-top">
             <view>
               <view class="room-name">{{room.name}}</view>
-              <view class="room-area">{{room.area_sqm}} ㎡{{room.budgetLabel ? ' · ' + room.budgetLabel : ''}}</view>
+              <view class="room-area">{{room.area_sqm}} ㎡{{room.budgetLabel ? ' / ' + room.budgetLabel : ''}}</view>
             </view>
             <view
               wx:if="{{room.pinBadgeText}}"
@@ -156,7 +156,7 @@
         <view>
           <view class="inspector-title">{{selectedRoom.name}}</view>
           <view class="inspector-sub">
-            {{selectedRoom.area_sqm}} ㎡ · 进度 {{selectedRoom.progress_pct}}%{{selectedRoom.budgetLabel ? ' · 参考预算 ' + selectedRoom.budgetLabel : ''}}
+            {{selectedRoom.area_sqm}} ㎡，进度 {{selectedRoom.progress_pct}}%{{selectedRoom.budgetLabel ? '，参考预算 ' + selectedRoom.budgetLabel : ''}}
           </view>
         </view>
         <view class="badge {{selectedRoom.toneClass === 'tone-done' ? 'badge-sage' : 'badge-terracotta'}}">
@@ -254,7 +254,7 @@
                 <view class="catalog-item-name">{{item.name}}</view>
               </view>
               <view class="catalog-item-meta" wx:if="{{item.variant || item.dimensionText}}">
-                {{item.variant}}{{item.variant && item.dimensionText ? ' · ' : ''}}{{item.dimensionText}}
+                {{item.variant}}{{item.variant && item.dimensionText ? ' / ' : ''}}{{item.dimensionText}}
               </view>
             </view>
             <view class="catalog-item-right">
@@ -316,7 +316,7 @@
           <view>
             <view class="render-room-title">{{item.room_name}}</view>
             <view class="muted">
-              {{item.style || '定制空间方案'}} · {{item.sourceLabel}}{{item.updatedLabel ? ' · ' + item.updatedLabel : ''}}
+              {{item.style || '定制空间方案'}}，{{item.sourceLabel}}{{item.updatedLabel ? '，' + item.updatedLabel : ''}}
             </view>
           </view>
           <view class="badge {{item.statusClass}}">{{item.statusLabel}}</view>
@@ -331,7 +331,7 @@
           />
           <view wx:else class="render-placeholder">
             <view class="render-placeholder-tag">{{item.sourceLabel}}</view>
-            <view class="render-placeholder-title">{{item.room_name}} · 空间光影与软硬装方案</view>
+            <view class="render-placeholder-title">{{item.room_name}} 空间光影与软硬装方案</view>
             <view class="render-placeholder-desc clamp-text" wx:if="{{item.prompt_zh}}">
               {{item.prompt_zh}}
             </view>
@@ -412,7 +412,7 @@
     <view class="section-title">
       <view>
         <view class="card-title">每日工地巡检直播</view>
-        <view class="muted">实拍打卡 · 工序进度 · AI 视觉质检透明留档</view>
+        <view class="muted">实拍打卡、工序进度与 AI 视觉质检透明留档</view>
       </view>
       <view class="pill {{inspections.length ? 'pill-sage' : ''}}">
         {{inspections.length ? inspections.length + ' 条巡检' : '待打卡'}}
@@ -436,7 +436,7 @@
           </view>
 
           <view class="inspection-meta">
-            {{item.dateLabel}} · 巡检人：{{item.inspectorLabel}}
+            {{item.dateLabel}}，巡检人：{{item.inspectorLabel}}
           </view>
 
           <view class="inspection-notes" wx:if="{{item.notes}}">{{item.notes}}</view>
@@ -447,7 +447,7 @@
             data-url="{{item.photoUrl}}"
             bindtap="previewInspectionPhoto"
           >
-            查看现场实拍图 →
+            查看现场实拍图
           </view>
 
           <view
@@ -520,7 +520,7 @@
         <view class="task-indicator {{item.status}}">{{item.status === 'done' ? '✓' : ''}}</view>
         <view class="task-copy">
           <view class="task-title">{{item.title}}</view>
-          <view class="muted">{{item.owner_role || '项目组跟进'}} · {{item.due_date || '日期待排期'}}</view>
+          <view class="muted">{{item.owner_role || '项目组跟进'}} / {{item.due_date || '日期待排期'}}</view>
         </view>
         <view class="badge {{item.badgeClass}}">{{item.label}}</view>
       </view>
@@ -577,5 +577,5 @@
     </button>
   </view>
 
-  <view class="service-note">重要变更由您确认 · 每一步进展透明可查</view>
+  <view class="service-note">重要变更由您确认，每一步进展透明可查</view>
 </view>
