@@ -13,6 +13,7 @@
     "format": "biome format --write src config",
     "test:e2e": "node scripts/browser-e2e.mjs",
     "test:routes": "node scripts/routes-e2e.mjs",
+    "test:studio": "node scripts/studio-e2e.mjs",
     "test:visual": "node scripts/visual-e2e.mjs",
     "test:production-login": "node scripts/production-login-smoke.mjs"
   },

@@ -94,7 +94,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm ci && npx playwright install --with-deps chromium && npm run test:e2e && npm run test:routes && node scripts/intake-recovery-e2e.mjs
+      - run: npm ci && npx playwright install --with-deps chromium && npm run test:e2e && npm run test:routes && node scripts/intake-recovery-e2e.mjs && npm run test:studio
         working-directory: admin
       - run: python3 scripts/demo.py
       - if: always()

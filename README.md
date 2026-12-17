@@ -10,7 +10,8 @@
 
 | 维度 | 已验证指标 | 证据与复现入口 |
 | --- | --- | --- |
-| **自动化测试** | **118 / 118** 核心后端 `pytest` 全绿（含 9 领域路由 / 70 条路由零冲突、一键 108㎡ 旗舰样板沙箱、VLM 自动修复与单调状态机、Whisper ASR、3D 图生图与风格锁定、外部 Cross-Encoder Rerank、语义护栏、红队与 MCP）+ **2 / 2** LangGraph 可选对照测试（共 **120 / 120**） | [`scripts/verify-local.sh`](scripts/verify-local.sh) · [`server/tests/`](server/tests/) |
+| **自动化测试与 E2E CI** | **125 / 125** 核心后端 `pytest` + **2 / 2** LangGraph 对照（共 **127 / 127**，9 领域 / 72 条路由零冲突）+ 新增 Playwright `studio-e2e.mjs` 覆盖双主题、108㎡ 旗舰样板、3D/X-Ray、空间校核、效果图、VIP 巡检与交付手册 | [`scripts/verify-local.sh`](scripts/verify-local.sh) · [`admin/scripts/studio-e2e.mjs`](admin/scripts/studio-e2e.mjs) |
+| **3D 空间校验与交付手册** | 5 规则确定性 3D 空间碰撞/动线/燃气安全校验引擎（`spatial_validator.py`）+ **《新家竣工交付与 10 年隐蔽工程维保手册》**（`GET /handover-dossier`，支持打印导 PDF 与 JSON 存档，员工/业主双端可用） | [`server/app/services/spatial_validator.py`](server/app/services/spatial_validator.py) · [`server/app/services/handover.py`](server/app/services/handover.py) |
 | **多模态模型迭代闭环** | **Whisper ASR**（`large-v3-turbo` 5 场景热加载 `~0.5s`；内置家装热词+纠偏后术语命中 **`81.2% → 100%`**、字准 **`99.2%`**）；**工地 VLM 质检**（`qwen2.5-vl-7b` 1-shot 修复 + 分阶段上限 + 单调隐蔽状态机，复测 **`15/15` 零降级、0 状态倒退**）；**二阶段语义护栏**（20 题召回 **`41.7% → 91.7% → 100%`**、良性误杀 **`0%`**、F1 **`100%`**） | [`asr-eval`](docs/eval/asr-eval-20261217.md) · [`site-vision-eval`](docs/eval/site-vision-eval-20261217.md) · [`semantic-guardrail-eval`](docs/eval/semantic-guardrail-eval-20261217.md) |
 | **双端视觉区分** | PC 员工端（**Precision Slate** 精密工程蓝）与 PC 业主端 / 微信小程序（**Warm Residential** 亚麻米白 + 赤陶 + 森绿）彻底视觉隔离，含 4 阶段装修旅程条与空间进度图 | [`docs/UI_DESIGN_SYSTEM.md`](docs/UI_DESIGN_SYSTEM.md) · [`miniprogram/`](miniprogram/) |
 | **RAG 混合检索评测** | **36 题**（18 篇 SOP / 70 切片，`pgvector` + `bge-m3` 1024d）总体 Recall@1 **97.2%** / Recall@3 **100.0%** / MRR@5 **0.986**；口语痛点 **94.4%**（vs BM25 `77.8%`，+16.6pp），均耗 **53.34 ms** | [`docs/eval/rag-eval-20261216.md`](docs/eval/rag-eval-20261216.md) · [`scripts/eval_rag.py`](scripts/eval_rag.py) |
