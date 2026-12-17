@@ -393,6 +393,7 @@ class SpatialPlanOut(BaseModel):
     style: str
     rooms: list[SpatialRoom]
     summary: dict[str, Any] = Field(default_factory=dict)
+    validation: dict[str, Any] = Field(default_factory=dict)
 
 
 class SpatialPlanUpdate(Input):

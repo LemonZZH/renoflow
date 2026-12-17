@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -21,8 +21,10 @@ from ..deps import (
     run_analysis,
 )
 from ..services.agent import generate_client_update
+from ..services.handover import build_handover_dossier
 from ..services.showcase import seed_flagship_showcase
 from ..services.spatial import get_project_spatial_plan, save_project_spatial_plan
+from ..services.spatial_validator import validate_spatial_plan
 
 router = APIRouter(prefix=PREFIX, tags=["projects"])
 
@@ -293,3 +295,27 @@ def update_spatial_plan(
     })
     db.commit()
     return plan
+
+
+@router.post("/projects/{project_id}/spatial-plan/validate")
+def validate_project_spatial_plan(
+    project_id: str,
+    body: s.SpatialPlanUpdate | None = Body(default=None),
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    project = owned(db, m.Project, project_id, user)
+    if body is not None:
+        return validate_spatial_plan({"rooms": [r.model_dump(mode="json") for r in body.rooms]})
+    plan = get_project_spatial_plan(db, project, include_draft_changes=user.role != "customer")
+    return validate_spatial_plan({"rooms": [r.model_dump(mode="json") for r in plan.rooms]})
+
+
+@router.get("/projects/{project_id}/handover-dossier")
+def read_handover_dossier(
+    project_id: str,
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    project = owned(db, m.Project, project_id, user)
+    return build_handover_dossier(db, project, user)

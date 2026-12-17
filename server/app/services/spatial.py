@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from .. import models as m, schemas as s
 from .catalog import get_catalog_item
+from .spatial_validator import validate_spatial_plan
 
 _AREA_NUM_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(?:平米|平方米|平方|㎡|sqm|m2|m²)", re.IGNORECASE)
 _BUDGET_WAN_RANGE_RE = re.compile(r"(\d+(?:\.\d+)?)\s*[-~至到]\s*(\d+(?:\.\d+)?)\s*万")
@@ -114,11 +115,11 @@ _BASE_ROOMS: tuple[dict[str, Any], ...] = (
         "color_hint": "#DCE4E8",
         "hard_finish_preset": "finish-wet-microcement",
         "default_catalog": (
-            {"id": "item-kitchen-cab", "sku_id": "cab-kitchen-l", "quantity": 1, "x": 3.5, "z": -3.55, "rotation_y": 0.0},
+            {"id": "item-kitchen-cab", "sku_id": "cab-kitchen-l", "quantity": 1, "x": 3.75, "z": -3.55, "rotation_y": 0.0},
             {"id": "item-kitchen-sink", "sku_id": "cab-kitchen-sink", "quantity": 1, "x": 4.65, "z": -2.1, "rotation_y": -1.57},
-            {"id": "item-kitchen-stove", "sku_id": "gas-stove-set", "quantity": 1, "x": 3.3, "z": -3.55, "rotation_y": 0.0},
+            {"id": "item-kitchen-stove", "sku_id": "gas-stove-set", "quantity": 1, "x": 3.55, "z": -3.55, "rotation_y": 0.0},
             {"id": "item-kitchen-dw", "sku_id": "dishwasher-builtin", "quantity": 1, "x": 4.65, "z": -1.15, "rotation_y": -1.57},
-            {"id": "item-kitchen-fridge", "sku_id": "fridge-double", "quantity": 1, "x": 1.95, "z": -3.45, "rotation_y": 0.0},
+            {"id": "item-kitchen-fridge", "sku_id": "fridge-double", "quantity": 1, "x": 1.88, "z": -3.45, "rotation_y": 0.0},
         ),
         "default_concealed": (
             {
@@ -877,6 +878,7 @@ def build_default_spatial_plan(
         ))
 
     total_area_sqm = round(sum(r.area_sqm for r in rooms), 1)
+    validation = validate_spatial_plan({"rooms": [r.model_dump(mode="json") for r in rooms]})
     return s.SpatialPlanOut(
         project_id=project.id,
         version=1,
@@ -886,6 +888,7 @@ def build_default_spatial_plan(
         style=style,
         rooms=rooms,
         summary=compute_spatial_summary(rooms),
+        validation=validation,
     )
 
 
@@ -900,6 +903,7 @@ def get_project_spatial_plan(
     if isinstance(stored, dict) and stored.get("rooms"):
         rooms = [s.SpatialRoom.model_validate(r) for r in stored["rooms"]]
         total_area = float(stored.get("total_area_sqm") or round(sum(r.area_sqm for r in rooms), 1))
+        validation = validate_spatial_plan({"rooms": [r.model_dump(mode="json") for r in rooms]})
         return s.SpatialPlanOut(
             project_id=project.id,
             version=int(stored.get("version") or 1),
@@ -909,6 +913,7 @@ def get_project_spatial_plan(
             style=str(stored.get("style") or "现代原木简约"),
             rooms=rooms,
             summary=compute_spatial_summary(rooms),
+            validation=validation,
         )
     return build_default_spatial_plan(db, project, include_draft_changes=include_draft_changes)
 
@@ -944,14 +949,16 @@ def save_project_spatial_plan(
     style = (body.style or "").strip() or str(prev.get("style") or "现代原木简约")
     summary = compute_spatial_summary(normalized_rooms)
 
+    rooms_payload = [r.model_dump(mode="json") for r in normalized_rooms]
     payload = {
         "version": next_version,
         "unit": body.unit,
         "total_area_sqm": total_area,
         "style": style,
-        "rooms": [r.model_dump(mode="json") for r in normalized_rooms],
+        "rooms": rooms_payload,
     }
     project.spatial_plan_json = payload
+    validation = validate_spatial_plan({"rooms": rooms_payload})
     return s.SpatialPlanOut(
         project_id=project.id,
         version=next_version,
@@ -961,4 +968,5 @@ def save_project_spatial_plan(
         style=style,
         rooms=normalized_rooms,
         summary=summary,
+        validation=validation,
     )

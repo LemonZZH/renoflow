@@ -1,0 +1,268 @@
+"""Deterministic 3D spatial geometry & renovation-code rules engine.
+
+Coordinates: ``catalog_items[*].x/z`` and ``rooms[*].x/z`` are WORLD coordinates in meters; a room
+is an axis-aligned rectangle centred on ``(room.x, room.z)`` with size ``width`` (x) × ``depth`` (z).
+``rotation_y`` follows three.js (front of an item at rotation 0 faces +z; front = (sin θ, cos θ)).
+"""
+from __future__ import annotations
+
+import math
+from typing import Any
+
+from .catalog import get_catalog_item
+
+OOB_TOLERANCE_M = 0.12
+OVERLAP_AREA_M2 = 0.08
+TOUCH_TOLERANCE_M = 0.05
+COVERAGE_LIMIT = 0.68
+MIN_WALKWAY_M = 0.60
+FRIDGE_FRONT_M = 0.65
+WARDROBE_FRONT_M = 0.60
+
+_TABLETOP_MODELS = {"tv", "plant_small"}
+_TABLETOP_SKUS = {"tv-65inch", "plant-desk"}
+_TUCK_IN_CHAIRS = {"dining_chair", "desk_chair"}
+_TUCK_IN_HOSTS = {"dining_table", "desk"}
+_FRIDGE_SKUS = {"fridge", "fridge-double", "fridge-single"}
+_GAS_TRIGGERS = ("暗埋", "封死")
+_GAS_NEGATIONS = ("严禁", "禁止")
+
+
+def _num(v: Any) -> float | None:
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return None
+    f = float(v)
+    return f if math.isfinite(f) else None
+
+
+def _items(room: dict[str, Any]) -> list[dict[str, Any]]:
+    """Normalize catalog items into geometry records (skips items without usable footprint)."""
+    out: list[dict[str, Any]] = []
+    for raw in room.get("catalog_items") or []:
+        if not isinstance(raw, dict):
+            continue
+        sku = get_catalog_item(str(raw.get("sku_id") or "")) or {}
+        if raw.get("category", sku.get("category")) == "hard_finish":
+            continue
+        x, z = _num(raw.get("x")), _num(raw.get("z"))
+        w = _num(raw.get("width_m")) or _num(sku.get("width_m"))
+        d = _num(raw.get("depth_m")) or _num(sku.get("depth_m"))
+        if x is None or z is None or not w or not d or w <= 0 or d <= 0:
+            continue
+        rot = _num(raw.get("rotation_y")) or 0.0
+        c, s = abs(math.cos(rot)), abs(math.sin(rot))
+        hw, hd = (w * c + d * s) / 2.0, (w * s + d * c) / 2.0
+        out.append({
+            "id": str(raw.get("id") or raw.get("sku_id") or f"item-{len(out)}"),
+            "sku_id": str(raw.get("sku_id") or ""),
+            "name": str(raw.get("name") or sku.get("name") or raw.get("sku_id") or "构件"),
+            "glb": str(raw.get("glb_model") or sku.get("glb_model") or ""),
+            "category": str(raw.get("category") or sku.get("category") or ""),
+            "qty": max(1, int(_num(raw.get("quantity")) or 1)),
+            "x": x, "z": z, "w": w, "d": d, "rot": rot, "hw": hw, "hd": hd,
+            "x0": x - hw, "x1": x + hw, "z0": z - hd, "z1": z + hd,
+        })
+    return out
+
+
+def _is_tabletop(it: dict[str, Any]) -> bool:
+    return it["glb"] in _TABLETOP_MODELS or it["sku_id"] in _TABLETOP_SKUS or it["category"] == "decor"
+
+
+def _floor_items(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [it for it in items if not _is_tabletop(it)]
+
+
+def _skip_overlap_pair(a: dict[str, Any], b: dict[str, Any]) -> bool:
+    for p, q in ((a, b), (b, a)):
+        if p["glb"] == "kitchen_stove" and q["category"] == "fixed_cabinetry":
+            return True  # hob is embedded in the counter run
+        if p["glb"] in _TUCK_IN_CHAIRS and q["glb"] in _TUCK_IN_HOSTS:
+            return True  # chair tucks under table/desk
+    return False
+
+
+def _front_axis(it: dict[str, Any]) -> tuple[int, int]:
+    fx, fz = math.sin(it["rot"]), math.cos(it["rot"])
+    if abs(fx) >= abs(fz):
+        return (1 if fx > 0 else -1, 0)
+    return (0, 1 if fz > 0 else -1)
+
+
+def _front_clearance(it: dict[str, Any], bounds: tuple[float, float, float, float], others: list[dict[str, Any]]) -> float:
+    """Free depth (m) in front of an item until a wall or another floor item (axis-snapped)."""
+    bx0, bx1, bz0, bz1 = bounds
+    dx, dz = _front_axis(it)
+    best = math.inf
+    if dx:
+        origin = it["x1"] if dx > 0 else it["x0"]
+        best = (bx1 - origin) if dx > 0 else (origin - bx0)
+        for o in others:
+            if min(o["z1"], it["z1"]) - max(o["z0"], it["z0"]) <= 0.02:
+                continue
+            gap = (o["x0"] - origin) if dx > 0 else (origin - o["x1"])
+            if gap >= -0.02:
+                best = min(best, max(0.0, gap))
+    else:
+        origin = it["z1"] if dz > 0 else it["z0"]
+        best = (bz1 - origin) if dz > 0 else (origin - bz0)
+        for o in others:
+            if min(o["x1"], it["x1"]) - max(o["x0"], it["x0"]) <= 0.02:
+                continue
+            gap = (o["z0"] - origin) if dz > 0 else (origin - o["z1"])
+            if gap >= -0.02:
+                best = min(best, max(0.0, gap))
+    return max(0.0, best)
+
+
+def _widest_passage(bounds: tuple[float, float, float, float], blockers: list[dict[str, Any]]) -> float:
+    """Diameter (m) of the largest free circle that fits between walls and floor items."""
+    bx0, bx1, bz0, bz1 = bounds
+    step = max(0.1, max(bx1 - bx0, bz1 - bz0) / 90.0)
+    best = 0.0
+    nx = max(1, int((bx1 - bx0) / step))
+    nz = max(1, int((bz1 - bz0) / step))
+    for i in range(nx + 1):
+        px = bx0 + (bx1 - bx0) * i / nx
+        for j in range(nz + 1):
+            pz = bz0 + (bz1 - bz0) * j / nz
+            r = min(px - bx0, bx1 - px, pz - bz0, bz1 - pz)
+            if r * 2 <= best:
+                continue
+            for o in blockers:
+                ddx = max(o["x0"] - px, 0.0, px - o["x1"])
+                ddz = max(o["z0"] - pz, 0.0, pz - o["z1"])
+                r = min(r, math.hypot(ddx, ddz))
+                if r * 2 <= best:
+                    break
+            best = max(best, r * 2)
+    return best
+
+
+def _has_negation(text: str) -> bool:
+    return any(n in text for n in _GAS_NEGATIONS)
+
+
+def validate_spatial_plan(plan: dict[str, Any]) -> dict[str, Any]:
+    issues: list[dict[str, Any]] = []
+
+    def add(room: dict[str, Any], rule: str, severity: str, title: str, detail: str, suggestion: str,
+            item_ids: list[str] | None = None) -> None:
+        rid = str(room.get("id") or "")
+        issues.append({
+            "id": f"{rule.lower()}-{rid}-{sum(1 for i in issues if i['rule_code'] == rule and i['room_id'] == rid) + 1}",
+            "room_id": rid,
+            "room_name": str(room.get("name") or rid),
+            "rule_code": rule,
+            "severity": severity,
+            "title": title,
+            "detail": detail,
+            "suggestion": suggestion,
+            "item_ids": item_ids or [],
+        })
+
+    for room in (plan.get("rooms") or []):
+        if not isinstance(room, dict):
+            continue
+        rx, rz = _num(room.get("x")), _num(room.get("z"))
+        rw, rd = _num(room.get("width")), _num(room.get("depth"))
+        items = _items(room)
+        concealed = [c for c in (room.get("concealed_systems") or []) if isinstance(c, dict)]
+        systems = {str(c.get("system_type") or "") for c in concealed}
+        floor = _floor_items(items)
+
+        if None not in (rx, rz, rw, rd) and rw and rd:
+            bounds = (rx - rw / 2, rx + rw / 2, rz - rd / 2, rz + rd / 2)
+
+            # 1. OUT_OF_BOUNDS
+            for it in items:
+                over = max(bounds[0] - it["x0"], it["x1"] - bounds[1], bounds[2] - it["z0"], it["z1"] - bounds[3])
+                if over > OOB_TOLERANCE_M:
+                    add(room, "OUT_OF_BOUNDS", "error", f"{it['name']} 超出房间边界",
+                        f"「{it['name']}」外轮廓超出{room.get('name')}墙体约 {over * 100:.0f}cm（容差 12cm）。",
+                        "将构件向房间内侧移动或更换更小尺寸型号，避免与墙体/相邻房间冲突。", [it["id"]])
+
+            # 2. ITEM_OVERLAP
+            half = TOUCH_TOLERANCE_M / 2
+            for i, a in enumerate(floor):
+                for b in floor[i + 1:]:
+                    if _skip_overlap_pair(a, b):
+                        continue
+                    ox = min(a["x1"], b["x1"]) - max(a["x0"], b["x0"]) - 2 * half
+                    oz = min(a["z1"], b["z1"]) - max(a["z0"], b["z0"]) - 2 * half
+                    if ox > 0 and oz > 0 and ox * oz > OVERLAP_AREA_M2:
+                        add(room, "ITEM_OVERLAP", "error", f"{a['name']} 与 {b['name']} 重叠",
+                            f"两件落地构件平面投影重叠约 {ox * oz:.2f}㎡，现场无法同时安装。",
+                            "调整其中一件的位置或尺寸，保证落地构件之间留有安装与检修缝隙。", [a["id"], b["id"]])
+
+            # 3. WALKWAY_CLEARANCE
+            area = rw * rd
+            if floor and area > 0:
+                footprint = sum(it["w"] * it["d"] * (it["qty"] if it["glb"] in _TUCK_IN_CHAIRS else 1) for it in floor)
+                coverage = footprint / area
+                passage = _widest_passage(bounds, floor)
+                reasons = []
+                if coverage > COVERAGE_LIMIT:
+                    reasons.append(f"家具占地率 {coverage * 100:.0f}% 超过 68%")
+                if passage < MIN_WALKWAY_M:
+                    reasons.append(f"最宽可通行净宽仅约 {passage * 100:.0f}cm")
+                if reasons:
+                    add(room, "WALKWAY_CLEARANCE", "warning", f"{room.get('name')}主通道过窄",
+                        "；".join(reasons) + "。",
+                        "主通道净宽应 ≥60cm：减少落地家具或改用靠墙/嵌入式方案。", [it["id"] for it in floor])
+
+            # 4. APPLIANCE_CLEARANCE
+            for it in items:
+                others = [o for o in floor if o is not it]
+                if it["sku_id"] in _FRIDGE_SKUS or it["glb"] == "fridge":
+                    free = _front_clearance(it, bounds, others)
+                    if free < FRIDGE_FRONT_M:
+                        add(room, "APPLIANCE_CLEARANCE", "warning", f"{it['name']}门前/散热空间不足",
+                            f"冰箱前方净空仅 {free * 100:.0f}cm，低于开门与取放所需 65cm。",
+                            "冰箱前留 ≥65cm 开门空间，两侧与顶部预留散热缝隙（≥ 2-5cm）。", [it["id"]])
+                elif it["sku_id"] == "cab-wardrobe-full":
+                    free = _front_clearance(it, bounds, others)
+                    if free < WARDROBE_FRONT_M:
+                        add(room, "APPLIANCE_CLEARANCE", "warning", f"{it['name']}开门空间不足",
+                            f"衣柜前方净空仅 {free * 100:.0f}cm，低于平开门所需 60cm。",
+                            "衣柜前留 ≥60cm 开门空间，或改用推拉门/缩小进深。", [it["id"]])
+                elif it["sku_id"] == "washer-tower":
+                    missing = [lbl for key, lbl in (("water_supply", "给水"), ("drainage", "排水")) if key not in systems]
+                    if missing:
+                        add(room, "APPLIANCE_CLEARANCE", "warning", f"{it['name']}缺少{'/'.join(missing)}隐蔽管线",
+                            f"{room.get('name')}布置了洗烘一体塔，但未登记{'、'.join(missing)}隐蔽工程。",
+                            "补充洗衣机给水角阀与防溢地漏/排水隐蔽节点并验收留档。", [it["id"]])
+
+            # 5b. kitchen gas stove without gas record
+            if "gas" not in systems and any(it["sku_id"] == "gas-stove-set" for it in items):
+                stove = next(it for it in items if it["sku_id"] == "gas-stove-set")
+                add(room, "GAS_SAFETY_REDLINE", "warning", "燃气灶具缺少燃气管道隐蔽记录",
+                    f"{room.get('name')}布置了燃气灶具，但未登记燃气管道（明装红线）隐蔽工程。",
+                    "补录燃气管道明装/改管验收记录，严禁暗埋封死，并预留燃气报警器电源。", [stove["id"]])
+
+        # 5a. gas concealed systems
+        for cs in concealed:
+            if str(cs.get("system_type") or "") != "gas":
+                continue
+            text_fields = [str(cs.get(k) or "") for k in ("spec", "checkpoint_note", "label")]
+            risky = any(any(t in f for t in _GAS_TRIGGERS) and not _has_negation(f) for f in text_fields)
+            if cs.get("status") == "issue" or risky:
+                add(room, "GAS_SAFETY_REDLINE", "error", "燃气管道触碰安全红线",
+                    "燃气系统存在整改问题或出现“暗埋/封死”描述，违反燃气管道必须明装、可检修的规定。",
+                    "燃气立管与表具严禁暗埋封死；由燃气公司专业人员改管、保压检漏并留存验收单。",
+                    [str(cs.get("id") or "")] if cs.get("id") else [])
+
+    errors = sum(1 for i in issues if i["severity"] == "error")
+    warnings = sum(1 for i in issues if i["severity"] == "warning")
+    return {
+        "score": max(0, 100 - 15 * errors - 6 * warnings),
+        "status": "fail" if errors else ("warning" if warnings else "pass"),
+        "total_issues": len(issues),
+        "error_count": errors,
+        "warning_count": warnings,
+        "rules_checked": 5,
+        "issues": issues,
+    }
+
+
+__all__ = ["validate_spatial_plan"]
