@@ -139,7 +139,7 @@ export default function Floorplan2D({
                 fontSize="11.5"
                 fontWeight="500"
               >
-                {phaseInfo.short} · {room.progress_pct}% · {room.area_sqm}㎡
+                {phaseInfo.short} {room.progress_pct}% / {room.area_sqm}㎡
               </text>
 
               <rect

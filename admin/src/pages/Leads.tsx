@@ -1,4 +1,4 @@
-import { ArrowRightOutlined, ExperimentOutlined } from '@ant-design/icons';
+import { ExperimentOutlined } from '@ant-design/icons';
 import {
   PageContainer,
   type ProColumns,
@@ -84,7 +84,7 @@ export default function Leads() {
       valueType: 'option',
       render: (_, l) => (
         <Link to={'/leads/' + l.id}>
-          查看需求 <ArrowRightOutlined aria-hidden="true" />
+          查看需求
         </Link>
       ),
     },

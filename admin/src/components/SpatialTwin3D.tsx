@@ -621,12 +621,12 @@ export default function SpatialTwin3D({
               {viewLayer === 'concealed'
                 ? '隐蔽工程 X-Ray 透视 · 水电 / 防水 / 燃气 / 固定柜'
                 : viewLayer === 'all'
-                  ? '全图层透视 · 实景软装 + 隐蔽管线叠加'
+                  ? '全图层透视：实景软装与隐蔽管线叠加'
                   : glbStatus === 'loading'
                     ? '正在加载 PBR 实景家具模型…'
                     : glbStatus === 'ready'
-                      ? 'PBR 实景家具 · 拖拽旋转 · 点击房间聚焦'
-                      : '几何兼容模式 · 拖拽旋转 · 点击房间聚焦'}
+                      ? 'PBR 实景家具，拖拽旋转或点击房间聚焦'
+                      : '几何兼容模式，拖拽旋转或点击房间聚焦'}
             </div>
           )}
           <div className="spatial-viewport-legend">

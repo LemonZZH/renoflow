@@ -16,7 +16,6 @@ import { ProCard } from '@ant-design/pro-components';
 import {
   Alert,
   App,
-  Badge,
   Button,
   Checkbox,
   Empty,
@@ -404,13 +403,13 @@ export default function SiteInspectionPanel({
           className="studio-inspection-form-card"
           title={
             <Space>
-              <ScanOutlined style={{ color: '#2563EB' }} />
-              <span>每日工地巡检打卡 · AI 视觉识图主动质检</span>
+              <ScanOutlined style={{ color: '#1E3A5F' }} />
+              <span>每日工地巡检打卡与 AI 视觉质检</span>
             </Space>
           }
           extra={
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              拍照上传 → AI 识图查隐患 → 一键联动 3D 进度与业主直播
+              上传实拍后自动核验隐患，并同步至 3D 进度与业主端
             </Typography.Text>
           }
         >
@@ -712,7 +711,7 @@ export default function SiteInspectionPanel({
                           />
                         </Space>
                       ) : (
-                        <Badge status="success" text="工地实拍已同步" />
+                        <Tag color="green">工地实拍已同步</Tag>
                       )}
                     </div>
 

@@ -72,17 +72,17 @@ export default function Overview() {
         <div className="pulse-left">
           <span className="pulse-status">
             <i />
-            RenoFlow Pro Studio · 企业协作与 AI 运营工作台
+            RenoFlow Pro Studio 工作台
           </span>
           <span className="pulse-date">
             {new Intl.DateTimeFormat('zh-CN', { dateStyle: 'full' }).format(
               new Date(),
             )}
-            {' · '}任务完成率{' '}
+            {'，'}任务完成率{' '}
             <b>
               {active.length ? Math.round((done / active.length) * 100) : 0}%
             </b>
-            {' · '}待核对线索 <b>{fresh.length}</b> 条
+            {'，'}待核对线索 <b>{fresh.length}</b> 条
           </span>
         </div>
         <div className="pulse-links">
@@ -96,7 +96,7 @@ export default function Overview() {
             <NodeIndexOutlined aria-hidden="true" /> 链路观测
           </Link>
           <Link to="/projects" className="pulse-primary-link">
-            进入项目空间 <ArrowRightOutlined aria-hidden="true" />
+            进入项目空间
           </Link>
         </div>
       </div>
@@ -182,7 +182,7 @@ export default function Overview() {
                 percent={
                   active.length ? Math.round((done / active.length) * 100) : 0
                 }
-                strokeColor={{ '0%': '#1E3A5F', '100%': '#2563EB' }}
+                strokeColor="#1E3A5F"
                 trailColor="#E2E8F0"
                 size={154}
                 format={(n) => (
@@ -234,7 +234,7 @@ export default function Overview() {
           title="最近客户需求"
           extra={
             <Link to="/leads">
-              全部线索 <ArrowRightOutlined aria-hidden="true" />
+              全部线索
             </Link>
           }
         />
@@ -281,7 +281,7 @@ export default function Overview() {
               valueType: 'option',
               render: (_, l) => (
                 <Link to={'/leads/' + l.id}>
-                  查看 <ArrowRightOutlined aria-hidden="true" />
+                  查看
                 </Link>
               ),
             },

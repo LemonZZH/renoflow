@@ -424,7 +424,7 @@ function CustomerSpace() {
         </Layout.Content>
 
         <Layout.Footer className="customer-footer">
-          RenoFlow · 我的家 · AI 辅助梳理，经专业管家核对与您确认后生效。
+          RenoFlow 我的家：AI 辅助梳理，经专业管家核对与您确认后生效。
           <br />
           支持微信小程序微信登录与独立隔离沙箱体验。
         </Layout.Footer>

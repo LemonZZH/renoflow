@@ -967,7 +967,7 @@ export function buildFallbackSpatialPlan(
       budget_estimate_yuan: 68000,
       phase: basePct >= 80 ? 'finishing' : 'carpentry',
       progress_pct: Math.min(95, basePct + 12),
-      material_note: '原木人字拼地板 · 柔光奶油艺术漆 · 无主灯线性灯带',
+      material_note: '原木人字拼地板、柔光奶油艺术漆、无主灯线性灯带',
       color_hint: '#E6DAC8',
       hard_finish: {
         sku_id: 'hf-cream-wood',
@@ -1087,7 +1087,7 @@ export function buildFallbackSpatialPlan(
       budget_estimate_yuan: 48000,
       phase: pendingChange ? 'carpentry' : 'mep',
       progress_pct: Math.min(85, Math.max(45, basePct)),
-      material_note: 'L 型定制橱柜 · 岩板台面 · 13 套嵌入式洗碗机预留',
+      material_note: 'L 型定制橱柜、岩板台面、13 套嵌入式洗碗机预留',
       color_hint: '#D8CFC2',
       hard_finish: {
         sku_id: 'hf-wet-microcement',
@@ -1200,7 +1200,7 @@ export function buildFallbackSpatialPlan(
       budget_estimate_yuan: 32000,
       phase: 'waterproof',
       progress_pct: 58,
-      material_note: '柔光微水泥砖 · 淋浴区 1.8m 柔性防水 · 壁龛预埋',
+      material_note: '柔光微水泥砖、淋浴区 1.8m 柔性防水、壁龛预埋',
       color_hint: '#C8D6D0',
       hard_finish: {
         sku_id: 'hf-wet-microcement',
@@ -1301,7 +1301,7 @@ export function buildFallbackSpatialPlan(
       budget_estimate_yuan: 38000,
       phase: basePct >= 70 ? 'done' : 'finishing',
       progress_pct: Math.min(100, basePct + 20),
-      material_note: '实木多层地板 · 静音磁吸门 · 到顶隐形拉手衣柜',
+      material_note: '实木多层地板、静音磁吸门、到顶隐形拉手衣柜',
       color_hint: '#EAE0D2',
       hard_finish: {
         sku_id: 'hf-cream-wood',
@@ -1386,7 +1386,7 @@ export function buildFallbackSpatialPlan(
       budget_estimate_yuan: 26000,
       phase: 'mep',
       progress_pct: 42,
-      material_note: '双人悬浮书桌 · 书柜嵌入式灯带 · 六类屏蔽网线双口',
+      material_note: '双人悬浮书桌、书柜嵌入式灯带、六类屏蔽网线双口',
       color_hint: '#DDE3EB',
       hard_finish: {
         sku_id: 'hf-nordic-oak',
@@ -1471,7 +1471,7 @@ export function buildFallbackSpatialPlan(
       budget_estimate_yuan: 18000,
       phase: 'carpentry',
       progress_pct: 68,
-      material_note: '洗烘一体叠放柜 · 断桥铝系统窗 · 隐形防风晾衣架',
+      material_note: '洗烘一体叠放柜、断桥铝系统窗、隐形防风晾衣架',
       color_hint: '#DCE7DE',
       hard_finish: {
         sku_id: 'hf-wet-microcement',

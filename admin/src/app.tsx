@@ -163,23 +163,19 @@ function HeaderActions() {
     <div className="header-actions-bar">
       {healthState?.model && (
         <Tooltip title={`当前接入模型：${healthState.model}`}>
-          <Tag
-            variant="filled"
-            color="blue"
-            className="header-pill header-model-tag"
-          >
+          <Tag variant="outlined" className="header-pill header-model-tag">
             <span className="header-model-tag-text">{healthState.model}</span>
           </Tag>
         </Tooltip>
       )}
       <Tag
-        variant="filled"
-        color={healthState?.demo_mode ? 'orange' : 'geekblue'}
+        variant={healthState?.demo_mode ? 'filled' : 'outlined'}
+        color={healthState?.demo_mode ? 'orange' : undefined}
         className="header-pill"
       >
         {envLabel}
       </Tag>
-      <Tag variant="filled" color="purple" className="header-pill">
+      <Tag variant="outlined" className="header-pill">
         {label(currentRole)}
       </Tag>
       <span className="header-divider" aria-hidden="true" />

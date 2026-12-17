@@ -1,5 +1,4 @@
 import {
-  ArrowRightOutlined,
   ExperimentOutlined,
   HomeOutlined,
   LockOutlined,
@@ -8,7 +7,7 @@ import {
 } from '@ant-design/icons';
 import { ProForm, ProFormText } from '@ant-design/pro-components';
 import { history, useModel, useSearchParams } from '@umijs/max';
-import { Alert, App, Button, ConfigProvider, Divider, Segmented, Tag } from 'antd';
+import { Alert, App, Button, ConfigProvider, Divider, Segmented } from 'antd';
 import { useEffect, useState } from 'react';
 import {
   type DemoSession,
@@ -77,13 +76,13 @@ export default function Login() {
   const customerUnavailable = isCustomer && !demoEnabled;
 
   const heading = isCustomer
-    ? '欢迎回家，随时查看装修进展'
+    ? '查看您的新家装修进度'
     : useSandbox
       ? '进入公开沙箱工作室'
       : '登录 RenoFlow Pro Studio';
   const subtitle = isCustomer
-    ? '提交新家想法、漫游 3D 施工沙盘，亲手确认每一笔重要变更。'
-    : '企业协作与 AI 运营工作台：线索核对、项目推进、知识库 RAG 与全链路观测。';
+    ? '查看各房间 3D 施工进度、实拍巡检记录，并亲自确认每一笔变更。'
+    : '面向家装团队的协作工作台，集中处理线索核对、项目推进与知识库检索。';
 
   return (
     <ConfigProvider
@@ -102,9 +101,6 @@ export default function Login() {
 
           {isCustomer ? (
             <div className="login-story-copy">
-              <Tag className="login-eyebrow">
-                RENOFLOW · 我的家 · HOMEOWNER PORTAL
-              </Tag>
               <h1>
                 把家的每一次蜕变，
                 <br />
@@ -124,79 +120,47 @@ export default function Login() {
                   <span>费用与工期影响公开透明，拒绝口头增项</span>
                 </div>
                 <div className="login-pillar">
-                  <strong>四阶段交付旅程</strong>
-                  <span>需求提交 → 方案核对 → 施工交付 → 竣工验收</span>
-                </div>
-                <div className="login-pillar">
                   <strong>隐私与授权由您掌控</strong>
                   <span>独立营销授权可随时撤回，并支持一键清除资料</span>
                 </div>
               </div>
-              <div className="login-workflow">
-                <span>01 需求提交</span>
-                <span>02 方案核对</span>
-                <span>03 施工交付</span>
-                <span>04 竣工验收</span>
-              </div>
             </div>
           ) : (
             <div className="login-story-copy">
-              <Tag className="login-eyebrow">
-                RENOFLOW PRO STUDIO · ARCHITECTURAL AI WORKBENCH
-              </Tag>
               <h1>
                 把分散的装修沟通，
                 <br />
                 变成可核对、可追踪的交付。
               </h1>
               <p>
-                客户需求与图纸上传 → AI 结构化整理与工具调用 →
-                人工审批生成正式任务与变更 → 3D 空间沙盘同步与全链路 Trace
-                审计可回溯。
+                从客户需求与图纸上传出发，先由 AI 整理结构化草稿，再经人工审批生成正式任务、变更单与 3D 空间进度记录。
               </p>
               <div className="login-pillars">
                 <div className="login-pillar">
-                  <strong>SSE 流式 &amp; 校准</strong>
-                  <span>结构化校验 · 失败自动修复 · 置信度上限校准</span>
+                  <strong>需求核对与人工审批</strong>
+                  <span>结构化校验、失败自动修复与置信度上限校准</span>
                 </div>
                 <div className="login-pillar">
-                  <strong>3D 空间孪生沙盘</strong>
-                  <span>多空间工序进度可视化 · 风险与变更点位联动</span>
+                  <strong>3D 空间孪生与隐蔽工程建档</strong>
+                  <span>多房间工序进度可视化，水电防水隐蔽管线可追溯</span>
                 </div>
                 <div className="login-pillar">
-                  <strong>pgvector 混合 RAG</strong>
-                  <span>BM25 + 向量 RRF · Rerank · 原文页码引用</span>
+                  <strong>混合检索知识库与全链路观测</strong>
+                  <span>BM25 与向量混合检索、原文页码引用及 Trace 审计</span>
                 </div>
-                <div className="login-pillar">
-                  <strong>全链路可观测</strong>
-                  <span>X-Trace-Id · Token 预算 · 主备降级与延迟监控</span>
-                </div>
-              </div>
-              <div className="login-workflow">
-                <span>01 收集需求</span>
-                <span>02 人工核对</span>
-                <span>03 空间交付</span>
               </div>
             </div>
           )}
 
           <footer>
             {isCustomer
-              ? '温暖透明的业主交付门户 · 您的每一条意见与决定都被认真记录'
-              : 'AI 辅助整理 · 人工确认每个重要决定 · 开源可自托管'}
+              ? '业主交付门户：您的每一条意见与确认决定都留有记录'
+              : 'AI 辅助整理，人工确认每个重要决定，开源可自托管'}
           </footer>
         </section>
 
         <section className="login-form-area">
           <div className="login-card">
-            <div className="login-portal-badge">
-              <span className="login-portal-dot" aria-hidden="true" />
-              <span>
-                {isCustomer
-                  ? '业主交付门户 · RenoFlow 我的家'
-                  : '企业协作工作台 · RenoFlow Pro Studio'}
-              </span>
-            </div>
             <Segmented
               aria-label="选择体验身份"
               size="large"
@@ -257,7 +221,6 @@ export default function Login() {
                       type: 'primary',
                       size: 'large',
                       block: true,
-                      icon: <ArrowRightOutlined aria-hidden="true" />,
                     },
                   }}
                   onFinish={async (values) => {
@@ -411,8 +374,8 @@ export default function Login() {
           </div>
           <footer>
             {isCustomer
-              ? 'RenoFlow · 我的家 · Transparent & Warm Home Renovation Delivery.'
-              : 'RenoFlow Pro Studio · Open source, built for transparent renovation delivery.'}
+              ? 'RenoFlow 我的家，透明可追溯的业主装修交付门户'
+              : 'RenoFlow Pro Studio — Open source renovation delivery workbench'}
           </footer>
         </section>
       </div>

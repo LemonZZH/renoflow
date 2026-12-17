@@ -128,7 +128,7 @@ export function ProjectOverview({
             title="接下来推进"
             extra={
               <Button type="link" onClick={() => go('tasks')}>
-                全部任务 →
+                全部任务
               </Button>
             }
           />
@@ -162,7 +162,7 @@ export function ProjectOverview({
             title="已核对的风险"
             extra={
               <Button type="link" onClick={() => go('materials')}>
-                核对资料 →
+                核对资料
               </Button>
             }
           />
@@ -184,7 +184,7 @@ export function ProjectOverview({
           title="最近沟通"
           extra={
             <Button type="link" onClick={() => go('materials')}>
-              查看原始资料 →
+              查看原始资料
             </Button>
           }
         />

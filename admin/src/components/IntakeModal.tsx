@@ -210,7 +210,7 @@ export default function IntakeModal({
         </p>
         <p>点击选择，或拖拽资料到这里</p>
         <p className="ant-upload-hint">
-          最多 6 个 · 每个 20MB · TXT / PDF / DOCX / 图片
+          最多 6 个文件，单个不超过 20MB，支持 TXT / PDF / DOCX / 图片
           <br />旧 DOC 请转为 DOCX，Mock 不识别图片内容。
         </p>
       </Upload.Dragger>

@@ -14,7 +14,6 @@ import { ProCard } from '@ant-design/pro-components';
 import {
   Alert,
   App,
-  Badge,
   Button,
   Empty,
   Input,
@@ -834,16 +833,10 @@ export default function RenderStudioPanel({
                             </Button>
                           )}
                         {render.status === 'published' && (
-                          <Badge
-                            status="processing"
-                            text="已发布，等待业主确认"
-                          />
+                          <Tag color="blue">已发布，等待业主确认</Tag>
                         )}
                         {render.status === 'approved' && (
-                          <Badge
-                            status="success"
-                            text="业主已签认，可按此方案深化落地"
-                          />
+                          <Tag color="green">业主已签认，可按此方案深化落地</Tag>
                         )}
                       </Space>
                     ) : (
@@ -905,6 +898,7 @@ export default function RenderStudioPanel({
           请告诉我们您希望调整的色调、灯光、柜体布局或家具样式，专属设计师会基于您的意见快速迭代。
         </Typography.Paragraph>
         <Input.TextArea
+          aria-label="修改意见"
           rows={4}
           maxLength={500}
           showCount

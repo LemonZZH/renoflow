@@ -256,6 +256,7 @@ export default function CatalogPickerDrawer({
         <div className="catalog-picker-search-row">
           <Input
             allowClear
+            aria-label="搜索产品名称、型号或风格"
             prefix={<SearchOutlined aria-hidden="true" />}
             placeholder="搜索产品名称、型号或风格（如：双开门冰箱、摇椅、绿植、原木）"
             value={query}

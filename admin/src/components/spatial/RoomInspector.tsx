@@ -422,6 +422,7 @@ export default function RoomInspector({
                   <label htmlFor={`pin-label-${selectedRoom.id}`}>点位标题</label>
                   <Input
                     id={`pin-label-${selectedRoom.id}`}
+                    aria-label="点位标题"
                     size="small"
                     maxLength={40}
                     placeholder="例如：烟道止逆阀密封复核"
@@ -467,6 +468,7 @@ export default function RoomInspector({
                   </label>
                   <Input.TextArea
                     id={`pin-detail-${selectedRoom.id}`}
+                    aria-label="说明备注"
                     rows={2}
                     maxLength={200}
                     placeholder="补充验收标准、风险点或待确认变更说明"
@@ -700,6 +702,7 @@ export default function RoomInspector({
                 <label htmlFor={`cs-label-${selectedRoom.id}`}>项目名称</label>
                 <Input
                   id={`cs-label-${selectedRoom.id}`}
+                  aria-label="项目名称"
                   size="small"
                   placeholder="例如：阳台洗烘区独立冷水管"
                   value={sysLabel}
@@ -710,6 +713,7 @@ export default function RoomInspector({
                 <label htmlFor={`cs-spec-${selectedRoom.id}`}>工艺规范</label>
                 <Input.TextArea
                   id={`cs-spec-${selectedRoom.id}`}
+                  aria-label="工艺规范"
                   rows={2}
                   placeholder="填写打压参数、线径规范或复尺要求"
                   value={sysSpec}
