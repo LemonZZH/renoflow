@@ -180,3 +180,27 @@ Run 2 输出（成功推进厨房工序 `mep → carpentry` 并同步隐蔽工�
 1. **为 `inspect_site_photo` 接入 1-shot Schema 自修复 + `temperature=0.0`**：预计可将 7B 本地 VLM 的结构化解析一次成功率从 `83%` 提升至 `98%+`。
 2. **在 `sync_inspection_to_spatial_plan` 增加阶段进度上界与隐蔽状态单调守卫**：例如 `waterproof` 阶段单次同步进度上限钳制在 `68%`；隐蔽系统状态按 `planned < in_progress < verified` 单调递增（仅 `issue` 可覆盖任意状态）。
 3. **生产分层视觉路由**：日常每日打卡用本地 7B VLM 实现 `2.5s` 实时初检与工序归档；关键隐蔽验收节点（水电封槽前、48h 闭水前、竣工交付）自动升级至 **27B/72B 或云端强 VLM** 做细粒度多隐患全检（锡箔屏蔽、水电同槽、底盒保护盖、空鼓/缝隙对齐等）。
+
+---
+
+## 6. 迭代修复后复测对比（Before → After）
+
+**修复内容**（`server/app/services/vision_inspector.py`）：
+1. **1-shot 自修复**：VLM 首次输出校验失败时，发送 1 次纯文本修复请求（校验错误 + 原始输出 + 紧凑 Schema；`operation=site_inspection_repair`），成功则 `ai_vision_json.repaired=true`；仍失败才降级 `checklist_fallback`。修复阶段若仍有越界枚举（实测：7B 把隐蔽工程 `status` 写成 `not_visible`），确定性剔除该非法数组元素而不臆造值。
+2. **阶段进度上界**（`sync_inspection_to_spatial_plan`）：`demolition≤25 / mep≤55 / waterproof≤70 / carpentry≤85 / finishing≤95 / done≤100`，且保持 `max(旧进度, min(VLM估值, 上界))` 单调不回退。
+3. **隐蔽工程状态单调守卫**：`planned < in_progress < verified` 不回退；`issue` 始终覆盖上报。
+
+复测：同 3 张照片、同 `qwen2.5-vl-7b-instruct`、`temperature` 等参数不变，`2026-12-17 09:24–09:28`，另用 `inspect_site_photo` 直连真实 VLM 做 12 次稳定性循环（4 轮 × 3 图）。
+
+| 指标 | Before（Run 1 / Run 2） | After（修复后） |
+| --- | :---: | :---: |
+| 结构化解析成功（`vision_vlm`） | Run 1 `2/3`；合计 6 次 `5/6`（83.3%，1 次 `ValidationError` 降级） | 评测脚本 5 次复测依次 `2/3`（仅含自修复的首版）、`3/3`、`3/3`、`3/3`（含已回滚的提示词实验）、`3/3`（末版）；稳定性循环 `12/12`（含一次真实 `repaired=true` 恢复）；末版代码 `15/15` 无降级 |
+| 主卫（闭水阶段）房间进度 | `55% → 100%`（VLM 误判，`completed_rooms` `0→1`） | **`55% → 70%`**（`waterproof` 上界，多次复测稳定；`completed_rooms` 保持 `0`） |
+| 隐蔽工程状态回退（`in_progress → planned`） | 2 处（主卫防水、厨房给水） | **0 处**（单调守卫；单测覆盖，`issue` 仍可覆盖） |
+| 厨房保守估值回退保护 | 保持原 40% | 保持（`max` 机制不变） |
+| 平均端到端耗时 | Run 2 `2510 ms` | `2601 ms`（末版）；`3.3 s`（含并行波动） |
+| 业主可见 / 跨客户隔离 | 3/3 PASS | 3/3 PASS（未改动） |
+
+**修复前一版代码的真实失败样本**：`01-mep-conduits.jpg` 在首次修复版本复测中仍降级，原始输出为合法 JSON，但 `concealed_findings[1].status="not_visible"` 越界，修复请求中 7B 未删除该元素，因此增加了「修复后仍越界则剔除非法元素」与更明确的修复提示词；此后无降级。曾尝试在主提示词中禁止输出 `not_visible` 隐蔽状态，结果 7B 不再输出任何隐蔽工程发现（`cs=0`），属于过度抑制，已回滚。
+
+**诚实边界**：样本仅 3 图 × 少量轮次，`repaired` 触发仅实测 1 次，不足以给出统计置信的成功率；末版代码隐蔽工程联动条数波动较大（0–2），属 7B 采样差异。关键隐蔽验收节点仍建议升级 27B/72B 或云端 VLM。

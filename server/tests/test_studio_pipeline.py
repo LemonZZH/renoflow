@@ -9,6 +9,7 @@ import httpx
 from PIL import Image, ImageDraw
 
 from app import models as m
+from app import schemas as s
 from app.config import settings
 from app.db import SessionLocal
 from app.security import create_token
@@ -435,7 +436,8 @@ def test_site_inspection_fallback_vlm_spatial_sync_and_customer_photo_access(cli
     plan_after = client.get(f"{P}/projects/{ctx['project_id']}/spatial-plan", headers=ctx["staff_headers"]).json()
     assert plan_after["source"] == "custom"
     bath = {r["id"]: r for r in plan_after["rooms"]}["bathroom-master"]
-    assert bath["progress_pct"] >= 72
+    # VLM claimed 72% but the deterministic waterproof-phase ceiling clamps it to 70%
+    assert 70 >= bath["progress_pct"] >= 58
     assert any(p["category"] == "risk" and "门槛石右侧防水局部露底" in p["label"] for p in bath["pins"])
     wp_cs = next(cs for cs in bath["concealed_systems"] if cs["system_type"] == "waterproofing")
     assert wp_cs["status"] == "issue"
@@ -469,6 +471,147 @@ def test_site_inspection_fallback_vlm_spatial_sync_and_customer_photo_access(cli
         headers=ctx["owner_headers"],
         json={"published_to_customer": False},
     ).status_code == 403
+
+
+def _vlm_payload(**over) -> dict:
+    base = {
+        "ai_mode": "vision_vlm",
+        "detected_phase": "waterproof",
+        "estimated_progress_pct": 100,
+        "pass_status": "pass",
+        "summary": "主卫防水涂刷完成，待闭水试验。",
+        "checklist_items": [],
+        "detected_defects": [],
+        "concealed_findings": [],
+    }
+    base.update(over)
+    return base
+
+
+def test_inspect_site_photo_one_shot_repair_recovers_malformed_vlm_json(tmp_path, monkeypatch):
+    from app.services.vision_inspector import inspect_site_photo
+
+    img = tmp_path / "site.png"
+    img.write_bytes(_make_png_bytes(480, 360))
+    monkeypatch.setattr(settings, "ai_vision", True)
+
+    calls: list[dict] = []
+
+    class FlakyProvider:
+        def _request_message(self, messages, *, operation="chat", **kw):
+            calls.append({"op": operation, "messages": messages})
+            if operation == "site_inspection_vision":
+                # estimated_progress_pct out of range -> ValidationError
+                bad = _vlm_payload(estimated_progress_pct=180)
+                return {"content": json.dumps(bad, ensure_ascii=False)}, None
+            return {"content": json.dumps(_vlm_payload(estimated_progress_pct=60), ensure_ascii=False)}, None
+
+    res = inspect_site_photo(FlakyProvider(), img, "主卫", "waterproof", "")
+    assert res.ai_mode == "vision_vlm"
+    assert res.estimated_progress_pct == 60
+    assert [c["op"] for c in calls] == ["site_inspection_vision", "site_inspection_repair"]
+    # Repair request is text-only (no image payload)
+    assert all(isinstance(m_["content"], str) for m_ in calls[1]["messages"])
+    assert res.model_dump(mode="json")["repaired"] is True
+
+    # Clean first attempt: no repair call, repaired=False
+    calls.clear()
+
+    class GoodProvider:
+        def _request_message(self, messages, *, operation="chat", **kw):
+            calls.append(operation)
+            return {"content": json.dumps(_vlm_payload(estimated_progress_pct=60))}, None
+
+    ok = inspect_site_photo(GoodProvider(), img, "主卫", "waterproof", "")
+    assert calls == ["site_inspection_vision"]
+    assert ok.model_dump(mode="json")["repaired"] is False
+
+    # Repair output still carries an out-of-enum concealed status -> invalid element pruned, not invented
+    class StubbornProvider:
+        def _request_message(self, messages, *, operation="chat", **kw):
+            findings = [
+                {"system_type": "water_supply", "status": "in_progress", "note": "ok"},
+                {"system_type": "gas", "status": "not_visible", "note": "无法确认"},
+            ]
+            if operation == "site_inspection_vision":
+                return {"content": json.dumps(_vlm_payload(concealed_findings=findings, estimated_progress_pct=180))}, None
+            return {"content": json.dumps(_vlm_payload(concealed_findings=findings))}, None
+
+    pr = inspect_site_photo(StubbornProvider(), img, "主卫", "waterproof", "")
+    assert pr.ai_mode == "vision_vlm" and pr.model_dump(mode="json")["repaired"] is True
+    assert [f.system_type for f in pr.concealed_findings] == ["water_supply"]
+
+    # Repair also fails -> honest checklist_fallback
+    class BrokenProvider:
+        def _request_message(self, messages, *, operation="chat", **kw):
+            return {"content": "not json at all"}, None
+
+    fb = inspect_site_photo(BrokenProvider(), img, "主卫", "waterproof", "")
+    assert fb.ai_mode == "checklist_fallback"
+
+
+def _run_sync(monkeypatch, room, ai_result):
+    from app.services import vision_inspector as vi
+
+    plan = s.SpatialPlanOut(
+        project_id="p1", source="custom", total_area_sqm=10, style="现代", rooms=[room]
+    )
+    saved: list[s.SpatialPlanUpdate] = []
+    monkeypatch.setattr(vi, "get_project_spatial_plan", lambda *a, **k: plan)
+    monkeypatch.setattr(vi, "save_project_spatial_plan", lambda proj, upd: saved.append(upd))
+    assert vi.sync_inspection_to_spatial_plan(
+        None, None, room_id=room.id, ai_result=ai_result, inspection_id="insp12345678"
+    )
+    return saved[0].rooms[0]
+
+
+def _room(**over) -> s.SpatialRoom:
+    data = dict(
+        id="bath", name="主卫", room_type="bathroom", x=0, z=0, width=2.0, depth=2.0, area_sqm=4.0,
+        phase="waterproof", progress_pct=40,
+        concealed_systems=[
+            {"id": "cs1", "system_type": "waterproofing", "status": "in_progress", "checkpoint_note": "原备注"},
+            {"id": "cs2", "system_type": "electrical", "status": "verified", "checkpoint_note": ""},
+        ],
+    )
+    data.update(over)
+    return s.SpatialRoom(**data)
+
+
+def test_sync_clamps_progress_to_phase_ceiling_and_never_regresses(monkeypatch):
+    # VLM claims 100% during waterproof phase -> capped at 70
+    out = _run_sync(monkeypatch, _room(), s.SiteInspectionAIResult(**_vlm_payload(estimated_progress_pct=100)))
+    assert out.progress_pct == 70
+    # Low VLM estimate never lowers existing progress
+    out = _run_sync(monkeypatch, _room(progress_pct=65), s.SiteInspectionAIResult(**_vlm_payload(estimated_progress_pct=30)))
+    assert out.progress_pct == 65
+    # mep ceiling 55
+    out = _run_sync(
+        monkeypatch, _room(phase="mep", progress_pct=10),
+        s.SiteInspectionAIResult(**_vlm_payload(detected_phase="mep", estimated_progress_pct=99)),
+    )
+    assert out.progress_pct == 55
+
+
+def test_sync_concealed_status_is_monotonic_but_issue_surfaces(monkeypatch):
+    findings = [
+        {"system_type": "waterproofing", "status": "planned", "note": "VLM 误判为计划中"},
+        {"system_type": "electrical", "status": "in_progress", "note": "回退尝试"},
+    ]
+    out = _run_sync(monkeypatch, _room(), s.SiteInspectionAIResult(**_vlm_payload(concealed_findings=findings)))
+    by_type = {cs["system_type"]: cs for cs in out.concealed_systems}
+    assert by_type["waterproofing"]["status"] == "in_progress"  # not regressed to planned
+    assert by_type["electrical"]["status"] == "verified"  # not regressed to in_progress
+
+    # Forward progress is allowed
+    fwd = [{"system_type": "waterproofing", "status": "verified", "note": "闭水通过"}]
+    out = _run_sync(monkeypatch, _room(), s.SiteInspectionAIResult(**_vlm_payload(concealed_findings=fwd)))
+    assert {cs["system_type"]: cs for cs in out.concealed_systems}["waterproofing"]["status"] == "verified"
+
+    # `issue` always overrides, even over verified
+    iss = [{"system_type": "electrical", "status": "issue", "note": "强弱电间距不足"}]
+    out = _run_sync(monkeypatch, _room(), s.SiteInspectionAIResult(**_vlm_payload(concealed_findings=iss)))
+    assert {cs["system_type"]: cs for cs in out.concealed_systems}["electrical"]["status"] == "issue"
 
 
 def test_delete_my_data_succeeds_with_renders_and_inspections(client):

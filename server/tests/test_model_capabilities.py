@@ -211,6 +211,42 @@ def test_whisper_asr_endpoint_validation_unconfigured_and_success(client, monkey
         assert "fake-webm-payload" not in json.dumps(meta, ensure_ascii=False)
 
 
+def test_asr_default_glossary_injection_and_homophone_normalization(monkeypatch):
+    from app.services import asr as asr_mod
+
+    captured: list[dict] = []
+
+    def fake_post(url, **kwargs):
+        captured.append(kwargs["data"])
+        return httpx.Response(
+            200,
+            request=httpx.Request("POST", url),
+            json={"text": "客厅墙弱电交叉处未贴锡薄纸，石鹿安插座，闭水实验，石英史台面，主位淋浴区。", "language": "zh"},
+        )
+
+    monkeypatch.setattr(settings, "ai_asr_base_url", "http://asr.test/v1")
+    monkeypatch.setattr("app.services.asr.httpx.post", fake_post)
+
+    res = asr_mod.transcribe_audio(b"RIFFfakewav", filename="a.wav", prompt="")
+    assert captured[0]["prompt"] == asr_mod.DEFAULT_RENOVATION_ASR_PROMPT
+    assert res["text"] == "客厅强弱电交叉处未贴锡箔纸，16A插座，闭水试验，石英石台面，主卫淋浴区。"
+
+    # Caller prompt is merged after the default glossary, within the 500-char budget.
+    asr_mod.transcribe_audio(b"RIFFfakewav", filename="a.wav", prompt="止水墩" * 400)
+    merged = captured[1]["prompt"]
+    assert merged.startswith(asr_mod.DEFAULT_RENOVATION_ASR_PROMPT) and "止水墩" in merged
+    assert len(merged) <= 500
+
+
+def test_normalize_renovation_transcript_variants_and_no_false_positive():
+    from app.services.asr import normalize_renovation_transcript as norm
+
+    assert norm("强弱店间距、十六安插座、16安插座、石路安") == "强弱电间距、16A插座、16A插座、16A"
+    assert norm("10英时台面") == "石英石台面"
+    assert norm("十六安全员到场，16A插座，强弱电") == "十六安全员到场，16A插座，强弱电"
+    assert norm("") == ""
+
+
 def test_render_studio_i2i_auto_fallback_and_multi_room_style_reference(client, monkeypatch):
     ctx = _seed_capability_fixture()
     snap_png = _make_png_bytes(320, 200, color=(215, 205, 190))

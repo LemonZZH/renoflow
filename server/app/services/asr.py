@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import re
 import time
 from typing import Any
 
@@ -25,6 +26,43 @@ ALLOWED_AUDIO_EXTENSIONS: frozenset[str] = frozenset({
 })
 
 MAX_ASR_AUDIO_BYTES: int = 25 * 1024 * 1024
+
+DEFAULT_RENOVATION_ASR_PROMPT: str = (
+    "家装施工巡检：主卫、次卫、客厅、厨房、阳台、强弱电、锡箔纸、闭水试验、防水、"
+    "石英石、岩板、洗碗机、洗烘一体、双地漏、16A插座、PPR水管。"
+)
+
+# High-frequency Whisper homophone errors observed in live renovation evals.
+_HOMOPHONE_FIXES: tuple[tuple[re.Pattern[str], str], ...] = tuple(
+    (re.compile(pat), repl)
+    for pat, repl in (
+        (r"墙弱电|强弱店|墙弱店", "强弱电"),
+        (r"石鹿安|石路安|十六安(?!全)|(?<!\d)16安(?!全)", "16A"),
+        (r"闭水实验", "闭水试验"),
+        (r"石英史|(?:十|10)英时", "石英石"),
+        (r"锡薄纸|锡脖纸|锡泊纸", "锡箔纸"),
+        (r"研板", "岩板"),
+        (r"主位(?=淋浴|卫生间|马桶|浴室)", "主卫"),
+    )
+)
+
+
+def normalize_renovation_transcript(text: str) -> str:
+    """Deterministically fix known Whisper homophone errors for renovation vocabulary."""
+    if not text:
+        return text
+    for pattern, repl in _HOMOPHONE_FIXES:
+        text = pattern.sub(repl, text)
+    return text
+
+
+def _build_asr_prompt(prompt: str | None) -> str:
+    """Default renovation glossary, merged with (and kept within budget alongside) the caller prompt."""
+    caller = (prompt or "").strip()
+    if not caller:
+        return DEFAULT_RENOVATION_ASR_PROMPT
+    room = 500 - len(DEFAULT_RENOVATION_ASR_PROMPT) - 1
+    return f"{DEFAULT_RENOVATION_ASR_PROMPT} {caller[:room]}"
 
 _EXT_TO_MIME: dict[str, str] = {
     ".wav": "audio/wav",
@@ -123,9 +161,7 @@ def transcribe_audio(
     clean_lang = (language or "").strip()[:16]
     if clean_lang:
         form_data["language"] = clean_lang
-    clean_prompt = (prompt or "").strip()[:500]
-    if clean_prompt:
-        form_data["prompt"] = clean_prompt
+    form_data["prompt"] = _build_asr_prompt(prompt)
 
     url = f"{base_url}/audio/transcriptions"
     started = time.perf_counter()
@@ -147,7 +183,7 @@ def transcribe_audio(
     else:
         body = {"text": resp.text}
 
-    text = str(body.get("text") or "").strip()
+    text = normalize_renovation_transcript(str(body.get("text") or "").strip())
     detected_lang = str(body.get("language") or clean_lang or "zh")
     raw_duration = body.get("duration")
     if raw_duration is None:
@@ -172,7 +208,9 @@ def transcribe_audio(
 __all__ = [
     "ALLOWED_AUDIO_EXTENSIONS",
     "ASRNotConfiguredError",
+    "DEFAULT_RENOVATION_ASR_PROMPT",
     "MAX_ASR_AUDIO_BYTES",
+    "normalize_renovation_transcript",
     "transcribe_audio",
     "validate_audio_upload",
 ]
