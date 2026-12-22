@@ -62,6 +62,13 @@ const DEFAULT_WARRANTY = [
   '凿墙、打孔、挂重物前请先对照本手册「隐蔽工程」章节避让管线位置。',
 ];
 
+const SKU_CATEGORY_LABELS: Record<string, string> = {
+  fixed_cabinetry: '定制柜体',
+  appliance: '家电设备',
+  furniture: '软装家具',
+  hard_finish: '硬装主材',
+};
+
 function SkuTable({ rows }: { rows: HandoverBomSku[] }) {
   if (!rows.length) return <span className="rf-dossier-muted">暂无选配 SKU</span>;
   return (
@@ -78,10 +85,13 @@ function SkuTable({ rows }: { rows: HandoverBomSku[] }) {
       <tbody>
         {rows.map((it, idx) => {
           const qty = it.quantity ?? 1;
+          const catLabel = it.category
+            ? SKU_CATEGORY_LABELS[it.category] || it.category
+            : '—';
           return (
             <tr key={`${it.sku_id || it.name}-${idx}`}>
               <td>{it.name || it.sku_id || '—'}</td>
-              <td>{it.category || '—'}</td>
+              <td>{catLabel}</td>
               <td className="is-num">{qty}</td>
               <td className="is-num">{yuan(it.unit_price_yuan)}</td>
               <td className="is-num">

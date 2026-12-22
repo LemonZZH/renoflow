@@ -12,7 +12,7 @@ import { Blank, LoadError, SectionTitle, Status } from '@/components/common';
 import IntakeModal from '@/components/IntakeModal';
 import { date, type Lead, seedShowcaseProject } from '@/services/api';
 const SHOWCASE_TOAST =
-  '已就绪：108㎡ 旗舰样板项目（含 3D 沙盘、4 空间效果图与 3 条巡检记录）';
+  '已就绪：108㎡ 旗舰样板项目（含 3D 沙盘、6 份效果图含 360° 全景与 3 条巡检记录）';
 export default function Overview() {
   const w = useModel('workspace');
   const { initialState } = useModel('@@initialState');
@@ -42,9 +42,13 @@ export default function Overview() {
     0,
   );
   const fresh = w.leads.filter((l) => l.status === 'new');
+  const matchesTaskStatus = (taskStatus: string, bucket: string) =>
+    bucket === 'doing'
+      ? taskStatus === 'doing' || taskStatus === 'in_progress'
+      : taskStatus === bucket;
   const counts = ['todo', 'doing', 'done'].map((status) => ({
     status,
-    count: tasks.filter((t) => t.status === status).length,
+    count: active.filter((t) => matchesTaskStatus(t.status, status)).length,
   }));
   return (
     <PageContainer

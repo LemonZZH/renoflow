@@ -176,6 +176,7 @@ export default function IntakeModal({
         )
       }
       modalProps={{
+        rootClassName: customer ? 'rf-intake-modal-customer' : undefined,
         maskClosable: !busy,
         closable: !busy,
         okButtonProps: { loading: busy },

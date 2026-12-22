@@ -709,7 +709,13 @@ function CustomerProject({ id }: { id: string }) {
               ]}
             />
             {d.tasks
-              .filter((t) => filter === 'all' || t.status === filter)
+              .filter(
+                (t) =>
+                  filter === 'all' ||
+                  (filter === 'doing'
+                    ? t.status === 'doing' || t.status === 'in_progress'
+                    : t.status === filter),
+              )
               .map((t) => (
                 <div className="next-action" key={t.id}>
                   <span className={'task-check ' + t.status} />
@@ -723,7 +729,13 @@ function CustomerProject({ id }: { id: string }) {
                   <Status value={t.status} />
                 </div>
               ))}
-            {!d.tasks.some((t) => filter === 'all' || t.status === filter) && (
+            {!d.tasks.some(
+              (t) =>
+                filter === 'all' ||
+                (filter === 'doing'
+                  ? t.status === 'doing' || t.status === 'in_progress'
+                  : t.status === filter),
+            ) && (
               <Blank text="当前筛选下暂无计划事项。" />
             )}
           </ProCard>
