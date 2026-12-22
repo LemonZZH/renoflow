@@ -5992,6 +5992,203 @@ p {
   font-weight: 700;
 }
 
+/* ============================================================
+   360-Degree Equirectangular & Wide-Angle Panorama Viewer Modal
+   ============================================================ */
+.rf-pano-modal .ant-modal-body {
+  padding: 14px 18px 18px;
+}
+
+.rf-pano-header-title {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.rf-pano-style-meta {
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.rf-pano-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rf-pano-stage {
+  position: relative;
+  width: 100%;
+  height: 540px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: #0f172a;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.rf-pano-stage:active {
+  cursor: grabbing;
+}
+
+.rf-pano-shell.is-customer .rf-pano-stage {
+  border-color: #e8dfd3;
+  background: #f5efe6;
+}
+
+.rf-pano-canvas-host {
+  width: 100%;
+  height: 100%;
+}
+
+.rf-pano-canvas-host canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.rf-pano-overlay-state {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: rgba(15, 23, 42, 0.88);
+  color: #f8fafc;
+  font-size: 13.5px;
+}
+
+.rf-pano-shell.is-customer .rf-pano-overlay-state {
+  background: rgba(250, 247, 242, 0.94);
+  color: #2c241e;
+}
+
+.rf-pano-fallback-wrap {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #0f172a;
+}
+
+.rf-pano-fallback-img {
+  max-width: 100%;
+  max-height: calc(100% - 36px);
+  object-fit: contain;
+}
+
+.rf-pano-fallback-note {
+  padding: 6px 12px;
+  font-size: 12px;
+  color: #cbd5e1;
+}
+
+.rf-pano-hud {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: #0f172a;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  color: #e2e8f0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.rf-pano-shell.is-customer .rf-pano-hud {
+  background: #fffdf9;
+  border-color: #e5dacb;
+  color: #4b3d32;
+}
+
+.rf-pano-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+
+.rf-pano-rooms {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.rf-pano-room-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--surface-subtle);
+  color: var(--ink-secondary);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease;
+}
+
+.rf-pano-room-btn small {
+  font-size: 11px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+}
+
+.rf-pano-room-btn:hover {
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+
+.rf-pano-room-btn.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--brand);
+  font-weight: 600;
+}
+
+.rf-pano-shell.is-customer .rf-pano-room-btn {
+  background: #fbf7f1;
+  border-color: #e6dacb;
+  color: #5c4f43;
+}
+
+.rf-pano-shell.is-customer .rf-pano-room-btn.is-active {
+  background: #fdf0e6;
+  border-color: #c26d3d;
+  color: #9a4a20;
+}
+
+.rf-pano-shell:fullscreen {
+  padding: 16px;
+  background: #0f172a;
+}
+
+.rf-pano-shell.is-customer:fullscreen {
+  background: #faf7f2;
+}
+
+.rf-pano-shell:fullscreen .rf-pano-stage {
+  height: calc(100vh - 96px);
+}
+
 .rf-dossier {
   display: flex;
   flex-direction: column;

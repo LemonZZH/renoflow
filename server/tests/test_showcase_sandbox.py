@@ -41,7 +41,7 @@ def test_seed_showcase_endpoint_idempotent_and_rbac(client):
     body = first.json()
     assert body["created"] is True
     assert body["project_name"] == SHOWCASE_PROJECT_NAME
-    assert body["renders_count"] == 4
+    assert body["renders_count"] == 6
     assert body["inspections_count"] == 3
     assert body["tasks_count"] == 5
     assert body["changes_count"] == 1
@@ -51,7 +51,7 @@ def test_seed_showcase_endpoint_idempotent_and_rbac(client):
     assert second.status_code == 201
     assert second.json()["created"] is False
     assert second.json()["project_id"] == pid
-    assert second.json()["renders_count"] == 4
+    assert second.json()["renders_count"] == 6
 
     with SessionLocal() as db:
         assert db.scalar(select(func.count()).select_from(m.Project).where(
@@ -129,7 +129,8 @@ def test_demo_login_seed_showcase_both_roles_see_project_and_images(client, monk
             m.Project.organization_id == sandbox)) == 1
 
     renders = client.get(f"{P}/projects/{pid}/renders", headers=cust_h).json()
-    assert len(renders) == 4
+    assert len(renders) == 6
+    assert sum(1 for r in renders if r["projection_mode"] == "equirectangular_360") == 2
     inspections = client.get(f"{P}/projects/{pid}/inspections", headers=cust_h).json()
     assert len(inspections) == 3
     assert all(i["published_to_customer"] for i in inspections)
@@ -147,7 +148,7 @@ def test_demo_login_seed_showcase_both_roles_see_project_and_images(client, monk
         assert i["ai_vision_json"]["ai_mode"] == "vision_vlm"
     from app.services import showcase
     if showcase._RENDER_SAMPLE_DIR.is_dir() and showcase._INSPECTION_SAMPLE_DIR.is_dir():
-        assert len(with_image) == 4
+        assert len(with_image) == 6
         assert len(with_asset) == 3
 
     # Customer sees the awaiting_customer change and can approve a render.
@@ -160,4 +161,4 @@ def test_demo_login_seed_showcase_both_roles_see_project_and_images(client, monk
         "name": "面试官", "role": "company_admin", "sandbox_id": sandbox, "seed_showcase": True})
     assert again.status_code == 200
     assert len(client.get(P + "/projects", headers=staff_h).json()) == 1
-    assert len(client.get(f"{P}/projects/{pid}/renders", headers=staff_h).json()) == 4
+    assert len(client.get(f"{P}/projects/{pid}/renders", headers=staff_h).json()) == 6

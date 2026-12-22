@@ -407,6 +407,7 @@ class SpatialPlanUpdate(Input):
 ServiceTier = Literal["standard", "vip_patrol"]
 RenderSource = Literal["ai_generated", "prompt_ready", "uploaded_render"]
 RenderStatus = Literal["draft", "published", "approved", "revision_requested"]
+RenderProjectionMode = Literal["perspective", "equirectangular_360"]
 InspectionPassStatus = Literal["pending", "pass", "warning", "fail"]
 ConcealedSystemType = Literal[
     "water_supply", "drainage", "electrical", "waterproofing", "gas", "fixed_cabinetry"
@@ -437,6 +438,7 @@ class RoomRenderGenerateRequest(Input):
     extra_notes: str = Field(default="", max_length=1000)
     snapshot_b64: str | None = Field(default=None, max_length=12_000_000)
     reference_render_id: str | None = Field(default=None, max_length=64)
+    projection_mode: RenderProjectionMode = "perspective"
     publish_to_customer: bool = False
 
 
@@ -468,6 +470,7 @@ class RoomRenderOut(ORMModel):
     spec_json: dict[str, Any] = Field(default_factory=dict)
     source: str
     status: str
+    projection_mode: RenderProjectionMode = "perspective"
     has_image: bool = False
     has_snapshot: bool = False
     image_url: str | None = None

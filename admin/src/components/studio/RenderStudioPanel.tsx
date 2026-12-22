@@ -2,6 +2,7 @@ import {
   CameraOutlined,
   CheckCircleOutlined,
   CloudUploadOutlined,
+  CompassOutlined,
   CopyOutlined,
   EditOutlined,
   PictureOutlined,
@@ -18,6 +19,7 @@ import {
   Empty,
   Input,
   Modal,
+  Segmented,
   Select,
   Space,
   Spin,
@@ -34,6 +36,7 @@ import {
   getSpatialPlan,
   label,
   patchRoomRender,
+  type RenderProjectionMode,
   type RoomRender,
   renderImageUrl,
   type SpatialPlan,
@@ -47,6 +50,7 @@ import {
   normalizeSpatialPlan,
 } from '../spatial/types';
 import AuthImage from './AuthImage';
+import PanoramaViewerModal from './PanoramaViewerModal';
 
 export interface RenderStudioPanelProps {
   projectId: string;
@@ -130,6 +134,9 @@ export default function RenderStudioPanel({
     initialRoomId || (isStaff ? 'living-dining' : 'all'),
   );
   const [extraNotes, setExtraNotes] = useState('');
+  const [projectionMode, setProjectionMode] =
+    useState<RenderProjectionMode>('equirectangular_360');
+  const [panoramaRender, setPanoramaRender] = useState<RoomRender | null>(null);
   const [referenceRenderId, setReferenceRenderId] = useState<
     string | undefined
   >(undefined);
@@ -235,6 +242,7 @@ export default function RenderStudioPanel({
         extra_notes: extraNotes.trim() || undefined,
         style: selectedRoom.hard_finish?.style_palette || plan.style,
         reference_render_id: referenceRenderId || undefined,
+        projection_mode: projectionMode,
       });
       setRenders((prev) => [created, ...prev]);
       if (created.source === 'ai_generated') {
@@ -273,6 +281,7 @@ export default function RenderStudioPanel({
         'style',
         selectedRoom.hard_finish?.style_palette || plan.style || '定制方案',
       );
+      formData.set('projection_mode', projectionMode);
       if (extraNotes.trim()) {
         formData.set('notes', extraNotes.trim());
       }
@@ -577,8 +586,24 @@ export default function RenderStudioPanel({
                 }
                 options={referenceRenderCandidates.map((r) => ({
                   value: r.id,
-                  label: `${r.room_name} · ${r.style || plan.style}（${label(r.status)} · ${date(r.created_at)}）`,
+                  label: `${r.room_name}（${r.style || plan.style}，${label(r.status)}，${date(r.created_at)}）`,
                 }))}
+              />
+            </div>
+
+            <div className="studio-form-row" style={{ marginTop: 10 }}>
+              <label htmlFor="render-projection-mode">视角与投影模式</label>
+              <Segmented
+                id="render-projection-mode"
+                value={projectionMode}
+                onChange={(v) => setProjectionMode(v as RenderProjectionMode)}
+                options={[
+                  {
+                    label: '360° 全景图（2:1 球面环视）',
+                    value: 'equirectangular_360',
+                  },
+                  { label: '普通透视图（16:9 广角）', value: 'perspective' },
+                ]}
               />
             </div>
 
@@ -655,6 +680,8 @@ export default function RenderStudioPanel({
               const isBusy = busyRenderId === render.id;
               const isImageToImage =
                 render.spec_json?.generation_mode === 'image_to_image';
+              const isPanorama =
+                render.projection_mode === 'equirectangular_360';
               const styleRefLabel = getStyleReferenceLabel(render.spec_json);
 
               return (
@@ -666,16 +693,21 @@ export default function RenderStudioPanel({
                     <div>
                       <h4>{render.room_name}</h4>
                       <small>
-                        {render.style || plan.style} · {date(render.created_at)}
-                        {render.model ? ` · ${render.model}` : ''}
+                        {render.style || plan.style}，{date(render.created_at)}
+                        {render.model ? `，${render.model}` : ''}
                       </small>
                     </div>
                     <Space size={4} wrap>
+                      {isPanorama && (
+                        <Tag variant="outlined" color="geekblue">
+                          360° 全景
+                        </Tag>
+                      )}
                       <Tag color={SOURCE_TAG_COLORS[render.source] || 'default'}>
                         {label(render.source)}
                       </Tag>
                       {isImageToImage ? (
-                        <Tag color="geekblue">图生图 · 3D 构图锁定</Tag>
+                        <Tag color="geekblue">图生图 3D 构图锁定</Tag>
                       ) : render.source === 'ai_generated' ? (
                         <Tag color="blue">文生图</Tag>
                       ) : null}
@@ -820,6 +852,20 @@ export default function RenderStudioPanel({
                   <div className="studio-render-card-actions">
                     {isStaff ? (
                       <Space wrap>
+                        {showRenderImg && (
+                          <Button
+                            size="small"
+                            data-testid={
+                              isPanorama
+                                ? 'open-panorama-360-btn'
+                                : 'open-immersive-btn'
+                            }
+                            icon={<CompassOutlined aria-hidden="true" />}
+                            onClick={() => setPanoramaRender(render)}
+                          >
+                            {isPanorama ? '360° 全景查看' : '广角沉浸查看'}
+                          </Button>
+                        )}
                         {render.status !== 'published' &&
                           render.status !== 'approved' && (
                             <Button
@@ -841,6 +887,20 @@ export default function RenderStudioPanel({
                       </Space>
                     ) : (
                       <Space wrap>
+                        {showRenderImg && (
+                          <Button
+                            size="small"
+                            data-testid={
+                              isPanorama
+                                ? 'open-panorama-360-btn'
+                                : 'open-immersive-btn'
+                            }
+                            icon={<CompassOutlined aria-hidden="true" />}
+                            onClick={() => setPanoramaRender(render)}
+                          >
+                            {isPanorama ? '360° 全景漫游' : '广角沉浸查看'}
+                          </Button>
+                        )}
                         {render.status !== 'approved' ? (
                           <>
                             <Button
@@ -884,6 +944,16 @@ export default function RenderStudioPanel({
           </div>
         )}
       </Spin>
+
+      <PanoramaViewerModal
+        open={Boolean(panoramaRender)}
+        render={panoramaRender}
+        renders={renders}
+        token={token}
+        theme={theme}
+        onClose={() => setPanoramaRender(null)}
+        onSelectRender={(next) => setPanoramaRender(next)}
+      />
 
       <Modal
         title={`为「${feedbackModal?.roomName || ''}」提出修改建议`}

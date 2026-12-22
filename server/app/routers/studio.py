@@ -27,6 +27,7 @@ from ..services.catalog import CATALOG_CATEGORIES, list_catalog
 from ..services.render_studio import (
     compile_room_render_spec,
     generate_room_render,
+    prepare_equirectangular_image,
     save_validated_image_bytes,
     serialize_room_render,
 )
@@ -247,6 +248,7 @@ def create_ai_room_render(
         snapshot_b64=body.snapshot_b64,
         extra_notes=body.extra_notes,
         reference_render=reference_render,
+        projection_mode=body.projection_mode,
         publish_to_customer=body.publish_to_customer,
     )
     audit(
@@ -258,6 +260,7 @@ def create_ai_room_render(
             "room_id": room.id,
             "source": render.source,
             "status": render.status,
+            "projection_mode": render.projection_mode,
             "generation_mode": (render.spec_json or {}).get("generation_mode"),
             "reference_render_id": reference_render.id if reference_render else None,
         },
@@ -273,6 +276,7 @@ async def upload_room_render(
     room_id: str = Form(...),
     style: str | None = Form(None),
     notes: str = Form(""),
+    projection_mode: Literal["perspective", "equirectangular_360"] = Form("perspective"),
     publish_to_customer: bool = Form(False),
     user: CurrentUser = Depends(require_staff),
     db: Session = Depends(get_db),
@@ -280,16 +284,24 @@ async def upload_room_render(
     project = owned(db, m.Project, project_id, user)
     plan, room = _find_spatial_room(db, project, room_id)
     raw_bytes = await file.read()
-    image_path, _ = save_validated_image_bytes(raw_bytes, prefix="uploaded_render")
+    pano_meta: dict | None = None
+    if projection_mode == "equirectangular_360":
+        blended_bytes, pano_meta = prepare_equirectangular_image(raw_bytes)
+        image_path, _ = save_validated_image_bytes(blended_bytes, prefix="uploaded_pano")
+    else:
+        image_path, _ = save_validated_image_bytes(raw_bytes, prefix="uploaded_render")
     compiled = compile_room_render_spec(
         project,
         room,
         style=(style or "").strip() or plan.style,
         extra_notes=notes,
+        projection_mode=projection_mode,
     )
     spec_json = dict(compiled["spec_json"])
     spec_json["uploaded_filename"] = (file.filename or "render.png")[:200]
     spec_json["image_generation_mode"] = "designer_uploaded"
+    if pano_meta is not None:
+        spec_json["panorama_meta"] = pano_meta
 
     now_ts = m.now()
     render = m.RoomRender(
@@ -303,6 +315,7 @@ async def upload_room_render(
         spec_json=spec_json,
         source="uploaded_render",
         status="published" if publish_to_customer else "draft",
+        projection_mode=projection_mode,
         image_path=image_path,
         snapshot_path=None,
         model=None,
@@ -319,7 +332,7 @@ async def upload_room_render(
             user,
             "upload_room_render",
             render,
-            {"room_id": room.id, "status": render.status},
+            {"room_id": room.id, "status": render.status, "projection_mode": projection_mode},
         )
         db.commit()
     except Exception:

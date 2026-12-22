@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import base64
 from io import BytesIO
+import math
 from pathlib import Path
 import time
 from typing import Any
@@ -75,6 +76,79 @@ def save_validated_image_bytes(raw: bytes, *, prefix: str = "render") -> tuple[s
     return str(out_path), mime
 
 
+def prepare_equirectangular_image(
+    raw: bytes,
+    *,
+    blend_px: int = 32,
+) -> tuple[bytes, dict[str, Any]]:
+    """Normalize an image to 2:1 equirectangular aspect ratio and cosine-feather the horizontal wrap seam."""
+    if not raw:
+        raise HTTPException(400, "图片内容为空")
+    if len(raw) > settings.max_upload_bytes:
+        raise HTTPException(413, "图片大小超过系统上限")
+    try:
+        with Image.open(BytesIO(raw)) as src:
+            fmt = (src.format or "").upper()
+            if fmt not in {"PNG", "JPEG", "WEBP"}:
+                raise ValueError(f"unsupported format {fmt}")
+            if src.width * src.height > 25_000_000:
+                raise ValueError("image dimensions exceed 25MP limit")
+            rgb = src.convert("RGB")
+    except Exception as exc:
+        raise HTTPException(422, "无效的图片文件，仅支持 PNG、JPEG 或 WebP") from exc
+
+    width, height = rgb.size
+    ratio = width / max(1, height)
+    normalized = False
+
+    # Normalize to 2:1 equirectangular framing without stretching furniture geometry.
+    if ratio < 1.88:
+        target_h = max(64, int(round(width / 2.0)))
+        if target_h < height:
+            top = (height - target_h) // 2
+            rgb = rgb.crop((0, top, width, top + target_h))
+            height = target_h
+            normalized = True
+    elif ratio > 2.12:
+        target_w = max(128, int(round(height * 2.0)))
+        if target_w < width:
+            left = (width - target_w) // 2
+            rgb = rgb.crop((left, 0, left + target_w, height))
+            width = target_w
+            normalized = True
+
+    half = min(max(0, blend_px), width // 16)
+    if half >= 2:
+        pixels = bytearray(rgb.tobytes())
+        stride = width * 3
+        weights = [0.25 * (1.0 + math.cos(math.pi * i / half)) for i in range(half)]
+        for y in range(height):
+            row_off = y * stride
+            for i, alpha in enumerate(weights):
+                inv = 1.0 - alpha
+                l_idx = row_off + i * 3
+                r_idx = row_off + (width - 1 - i) * 3
+                lr, lg, lb = pixels[l_idx], pixels[l_idx + 1], pixels[l_idx + 2]
+                rr, rg, rb = pixels[r_idx], pixels[r_idx + 1], pixels[r_idx + 2]
+                pixels[l_idx] = int(round(inv * lr + alpha * rr))
+                pixels[l_idx + 1] = int(round(inv * lg + alpha * rg))
+                pixels[l_idx + 2] = int(round(inv * lb + alpha * rb))
+                pixels[r_idx] = int(round(inv * rr + alpha * lr))
+                pixels[r_idx + 1] = int(round(inv * rg + alpha * lg))
+                pixels[r_idx + 2] = int(round(inv * rb + alpha * lb))
+        rgb = Image.frombytes("RGB", (width, height), bytes(pixels))
+
+    out = BytesIO()
+    rgb.save(out, format="JPEG", quality=90, optimize=True)
+    return out.getvalue(), {
+        "width": width,
+        "height": height,
+        "aspect_ratio": round(width / max(1, height), 2),
+        "seam_blended_px": half,
+        "normalized_2_to_1": normalized,
+    }
+
+
 def _save_snapshot_b64(snapshot_b64: str) -> str:
     raw_str = snapshot_b64.strip()
     if raw_str.startswith("data:"):
@@ -96,8 +170,13 @@ def compile_room_render_spec(
     style: str | None = None,
     extra_notes: str = "",
     reference_render: m.RoomRender | None = None,
+    projection_mode: s.RenderProjectionMode = "perspective",
 ) -> dict[str, Any]:
     """Compile a room's hard finishes, catalog SKUs, fixed cabinetry & lighting into bilingual render prompts + spec."""
+    resolved_projection: s.RenderProjectionMode = (
+        "equirectangular_360" if projection_mode == "equirectangular_360" else "perspective"
+    )
+    is_panorama = resolved_projection == "equirectangular_360"
     resolved_style = (style or "").strip() or "现代原木奶油风"
     hf = room.hard_finish if isinstance(room.hard_finish, dict) else {}
     floor_mat = str(hf.get("floor_material") or room.material_note or "柔光砖/实木地板")
@@ -192,9 +271,15 @@ def compile_room_render_spec(
         )
     if notes_clean:
         prompt_zh_parts.append(f"【补充要求】{notes_clean}")
-    prompt_zh_parts.append(
-        "【摄影质感】真实建筑室内精装摄影，24mm 移轴广角平视构图，柔和自然窗光叠加 3500K 暖色氛围洗墙光，材质纹理真实无畸变，无水印文字。"
-    )
+    if is_panorama:
+        prompt_zh_parts.append(
+            "【360° 全景投影要求】2:1 等距柱状投影（Equirectangular 360° 全景室内摄影），相机位于房间中心 1.5m 视平线，"
+            "四面墙体、顶面线性灯槽与地面材质完整连续环绕，左右边缘无缝衔接，柔和自然窗光叠加 3500K 暖色洗墙灯，无水印文字。"
+        )
+    else:
+        prompt_zh_parts.append(
+            "【摄影质感】真实建筑室内精装摄影，24mm 移轴广角平视构图，柔和自然窗光叠加 3500K 暖色氛围洗墙光，材质纹理真实无畸变，无水印文字。"
+        )
     prompt_zh = "\n".join(prompt_zh_parts)
 
     room_en = _ROOM_EN_LABELS.get(room.room_type, "modern residential room")
@@ -215,15 +300,26 @@ def compile_room_render_spec(
             "so both rooms belong seamlessly to the same residence."
         )
     extra_en_clause = f" Additional designer note: {notes_clean}." if notes_clean else ""
-    prompt_en = (
-        f"Architectural interior photography of a {room_en} ({room.area_sqm:.1f} sqm, "
-        f"{room.width:.1f}m x {room.depth:.1f}m, ceiling height {room.height:.1f}m), {style_en}. "
-        f"Hard finishes: {hf_en}. "
-        f"{items_en_clause}{style_ref_en_clause}{extra_en_clause} "
-        "Shot on full-frame 24mm tilt-shift architectural lens at eye level, balanced soft natural daylight "
-        "blended with warm 3500K indirect cove and recessed lighting, ultra-realistic wood grain, matte plaster, "
-        "fabric and stone reflections, editorial Architectural Digest quality, photorealistic, no text, no watermark."
-    )
+    if is_panorama:
+        prompt_en = (
+            f"360-degree equirectangular interior panorama (2:1 spherical projection) of a {room_en} ({room.area_sqm:.1f} sqm, "
+            f"{room.width:.1f}m x {room.depth:.1f}m, ceiling height {room.height:.1f}m), {style_en}. "
+            f"Hard finishes: {hf_en}. "
+            f"{items_en_clause}{style_ref_en_clause}{extra_en_clause} "
+            "Camera centered in the room at 1.5m eye level capturing all four walls, continuous ceiling and flooring with "
+            "seamless horizontal 360-degree wrap-around edges, balanced soft natural daylight blended with warm 3500K indirect "
+            "cove lighting, ultra-realistic wood grain, matte plaster, fabric and stone reflections, photorealistic, no text, no watermark."
+        )
+    else:
+        prompt_en = (
+            f"Architectural interior photography of a {room_en} ({room.area_sqm:.1f} sqm, "
+            f"{room.width:.1f}m x {room.depth:.1f}m, ceiling height {room.height:.1f}m), {style_en}. "
+            f"Hard finishes: {hf_en}. "
+            f"{items_en_clause}{style_ref_en_clause}{extra_en_clause} "
+            "Shot on full-frame 24mm tilt-shift architectural lens at eye level, balanced soft natural daylight "
+            "blended with warm 3500K indirect cove and recessed lighting, ultra-realistic wood grain, matte plaster, "
+            "fabric and stone reflections, editorial Architectural Digest quality, photorealistic, no text, no watermark."
+        )
 
     spec_json: dict[str, Any] = {
         "project_name": project.name,
@@ -233,6 +329,7 @@ def compile_room_render_spec(
         "area_sqm": room.area_sqm,
         "dimensions_m": {"width": room.width, "depth": room.depth, "height": room.height},
         "style": resolved_style,
+        "projection_mode": resolved_projection,
         "hard_finish": {
             "preset_id": hf.get("preset_id"),
             "preset_name": hf.get("preset_name"),
@@ -246,7 +343,11 @@ def compile_room_render_spec(
         "appliance_skus": appliance_items,
         "cabinetry_skus": cabinetry_items,
         "concealed_highlights": concealed_highlights,
-        "lighting_camera": "24mm 移轴平视 · 自然窗光 + 3500K 暖色洗墙灯",
+        "lighting_camera": (
+            "360° 等距柱状全景（2:1） · 室内中心 1.5m 视平线 + 3500K 暖色洗墙灯"
+            if is_panorama
+            else "24mm 移轴平视 · 自然窗光 + 3500K 暖色洗墙灯"
+        ),
         "extra_notes": notes_clean,
         "estimated_budget_yuan": room.budget_estimate_yuan,
     }
@@ -254,6 +355,7 @@ def compile_room_render_spec(
         spec_json["style_reference"] = style_reference
     return {
         "style": resolved_style,
+        "projection_mode": resolved_projection,
         "prompt_zh": prompt_zh,
         "prompt_en": prompt_en,
         "spec_json": spec_json,
@@ -349,6 +451,7 @@ def generate_room_render(
     snapshot_b64: str | None = None,
     extra_notes: str = "",
     reference_render: m.RoomRender | None = None,
+    projection_mode: s.RenderProjectionMode = "perspective",
     publish_to_customer: bool = False,
 ) -> m.RoomRender:
     """Compile room spec, persist optional 3D snapshot, and invoke OpenAI-compatible image API (I2I or T2I) if configured."""
@@ -358,7 +461,9 @@ def generate_room_render(
         style=style,
         extra_notes=extra_notes,
         reference_render=reference_render,
+        projection_mode=projection_mode,
     )
+    resolved_projection: s.RenderProjectionMode = compiled["projection_mode"]
     snapshot_path = _save_snapshot_b64(snapshot_b64) if snapshot_b64 else None
 
     image_path: str | None = None
@@ -366,6 +471,15 @@ def generate_room_render(
     model_used: str | None = None
     latency_ms = 0
     spec_json = dict(compiled["spec_json"])
+
+    def _persist_generated_bytes(raw_bytes: bytes) -> str:
+        if resolved_projection == "equirectangular_360":
+            blended_bytes, pano_meta = prepare_equirectangular_image(raw_bytes)
+            spec_json["panorama_meta"] = pano_meta
+            path, _ = save_validated_image_bytes(blended_bytes, prefix="ai_pano")
+            return path
+        path, _ = save_validated_image_bytes(raw_bytes, prefix="ai_render")
+        return path
 
     if settings.ai_image_base_url.strip() and settings.ai_image_model.strip():
         edit_mode = settings.ai_image_edit_mode
@@ -377,7 +491,7 @@ def generate_room_render(
                         compiled["prompt_en"],
                         snapshot_path,
                     )
-                    image_path, _ = save_validated_image_bytes(raw_bytes, prefix="ai_render")
+                    image_path = _persist_generated_bytes(raw_bytes)
                     source = "ai_generated"
                     spec_json["generation_mode"] = "image_to_image"
                     spec_json["image_generation_mode"] = "image_to_image"
@@ -385,7 +499,7 @@ def generate_room_render(
                     status_code = edits_exc.response.status_code if edits_exc.response is not None else 0
                     if edit_mode == "auto" and status_code in _EDITS_FALLBACK_STATUSES:
                         raw_bytes, model_used, latency_ms = _call_openai_image_api(compiled["prompt_en"])
-                        image_path, _ = save_validated_image_bytes(raw_bytes, prefix="ai_render")
+                        image_path = _persist_generated_bytes(raw_bytes)
                         source = "ai_generated"
                         spec_json["generation_mode"] = "text_to_image_fallback"
                         spec_json["image_generation_mode"] = "text_to_image_fallback"
@@ -396,7 +510,7 @@ def generate_room_render(
                         raise
             else:
                 raw_bytes, model_used, latency_ms = _call_openai_image_api(compiled["prompt_en"])
-                image_path, _ = save_validated_image_bytes(raw_bytes, prefix="ai_render")
+                image_path = _persist_generated_bytes(raw_bytes)
                 source = "ai_generated"
                 spec_json["generation_mode"] = "text_to_image"
                 spec_json["image_generation_mode"] = "openai_compatible_api"
@@ -427,6 +541,7 @@ def generate_room_render(
         spec_json=spec_json,
         source=source,
         status="published" if publish_to_customer else "draft",
+        projection_mode=resolved_projection,
         image_path=image_path,
         snapshot_path=snapshot_path,
         model=model_used,
@@ -443,6 +558,11 @@ def generate_room_render(
 def serialize_room_render(render: m.RoomRender) -> s.RoomRenderOut:
     has_image = bool(render.image_path and Path(render.image_path).is_file())
     has_snapshot = bool(render.snapshot_path and Path(render.snapshot_path).is_file())
+    proj: s.RenderProjectionMode = (
+        "equirectangular_360"
+        if getattr(render, "projection_mode", "perspective") == "equirectangular_360"
+        else "perspective"
+    )
     return s.RoomRenderOut(
         id=render.id,
         project_id=render.project_id,
@@ -454,6 +574,7 @@ def serialize_room_render(render: m.RoomRender) -> s.RoomRenderOut:
         spec_json=render.spec_json or {},
         source=render.source,
         status=render.status,
+        projection_mode=proj,
         has_image=has_image,
         has_snapshot=has_snapshot,
         image_url=f"/api/v1/renders/{render.id}/image" if has_image else None,
@@ -470,6 +591,7 @@ def serialize_room_render(render: m.RoomRender) -> s.RoomRenderOut:
 __all__ = [
     "compile_room_render_spec",
     "generate_room_render",
+    "prepare_equirectangular_image",
     "save_validated_image_bytes",
     "serialize_room_render",
 ]

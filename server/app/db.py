@@ -71,6 +71,12 @@ def ensure_compat_schema() -> None:
                     connection.execute(text("ALTER TABLE projects ADD COLUMN spatial_plan_json JSON"))
                 if "service_tier" not in proj_columns:
                     connection.execute(text("ALTER TABLE projects ADD COLUMN service_tier VARCHAR(40) NOT NULL DEFAULT 'standard'"))
+            if "room_renders" in tables:
+                render_columns = {column["name"] for column in inspector.get_columns("room_renders")}
+                if "projection_mode" not in render_columns:
+                    connection.execute(
+                        text("ALTER TABLE room_renders ADD COLUMN projection_mode VARCHAR(32) NOT NULL DEFAULT 'perspective'")
+                    )
         if "projects" in tables and hasattr(engine, "_run_ddl_visitor"):
             missing_studio = [name for name in ("room_renders", "site_inspections") if name not in tables]
             if missing_studio:
@@ -87,6 +93,12 @@ def ensure_compat_schema() -> None:
                 connection.execute(text("ALTER TABLE projects ADD COLUMN spatial_plan_json JSON"))
             if "service_tier" not in proj_columns:
                 connection.execute(text("ALTER TABLE projects ADD COLUMN service_tier VARCHAR(40) NOT NULL DEFAULT 'standard'"))
+            if "room_renders" in tables:
+                render_columns = {column["name"] for column in inspector.get_columns("room_renders")}
+                if "projection_mode" not in render_columns:
+                    connection.execute(
+                        text("ALTER TABLE room_renders ADD COLUMN projection_mode VARCHAR(32) NOT NULL DEFAULT 'perspective'")
+                    )
         if hasattr(engine, "_run_ddl_visitor"):
             missing_studio = [name for name in ("room_renders", "site_inspections") if name not in tables]
             if missing_studio:

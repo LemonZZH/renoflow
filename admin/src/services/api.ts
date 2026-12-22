@@ -598,6 +598,7 @@ export type RenderStatus =
   | 'published'
   | 'approved'
   | 'revision_requested';
+export type RenderProjectionMode = 'perspective' | 'equirectangular_360';
 export type RoomRender = {
   id: string;
   project_id: string;
@@ -609,6 +610,7 @@ export type RoomRender = {
   spec_json: Record<string, unknown>;
   source: RenderSource | string;
   status: RenderStatus | string;
+  projection_mode?: RenderProjectionMode;
   has_image?: boolean;
   has_snapshot?: boolean;
   image_url?: string | null;
@@ -1000,6 +1002,7 @@ export const generateRoomRender = (
     extra_notes?: string;
     style?: string;
     reference_render_id?: string | null;
+    projection_mode?: RenderProjectionMode;
   },
 ) =>
   post<RoomRender>(
@@ -1355,6 +1358,8 @@ export const label = (value: string) =>
     ai_generated: 'AI 实景生成',
     prompt_ready: '提示词已编译',
     uploaded_render: '设计师精修图',
+    perspective: '普通透视图',
+    equirectangular_360: '360° 全景',
     revision_requested: '需调整修改',
     pass: '质检通过',
     warning: '存在提醒项',

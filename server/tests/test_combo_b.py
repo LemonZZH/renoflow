@@ -291,7 +291,7 @@ def test_spatial_plan_validate_and_handover_dossier_end_to_end(client):
     assert len(dossier["concealed_rooms"]) >= 4
 
     # 4 seeded renders & 3 seeded published inspections
-    assert len(dossier["renders"]) == 4
+    assert len(dossier["renders"]) == 6
     assert all(r["status"] in {"published", "approved", "revision_requested"} for r in dossier["renders"])
     assert len(dossier["inspections"]) == 3
     assert all(i["inspector_name"] for i in dossier["inspections"])

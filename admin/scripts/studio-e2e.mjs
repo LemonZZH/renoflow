@@ -98,13 +98,23 @@ try {
   await checkDossier('staff');
   pass('3D twin, spatial validation, X-Ray, handover dossier');
 
-  // 3. Render studio
+  // 3. Render studio + 360° Panorama viewer
   await gotoTab('效果图方案', 'renders');
   await page.locator('.studio-panel-shell.is-staff .studio-render-card, .studio-render-card').first().waitFor();
   assert.ok((await page.locator('.studio-render-card').count()) >= 1, 'no seeded render cards');
   await seen(/风格一致性参照房间/);
   await page.screenshot({path: `${out}/staff-renders.png`, fullPage: true});
-  pass('render studio cards + style consistency reference');
+  const panoBtn = page.locator('[data-testid="open-panorama-360-btn"]').first();
+  await panoBtn.waitFor({state: 'visible', timeout: T});
+  await panoBtn.click();
+  const panoModal = page.locator('[data-testid="panorama-viewer-modal"]').first();
+  await panoModal.waitFor({state: 'visible', timeout: T});
+  await seen('360° 全景环视');
+  await page.waitForTimeout(800);
+  await page.screenshot({path: `${out}/staff-panorama-360.png`});
+  await page.keyboard.press('Escape');
+  await panoModal.waitFor({state: 'hidden', timeout: T});
+  pass('render studio cards + 360 panorama viewer + style consistency reference');
 
   // 4. VIP site patrol + voice input
   await gotoTab('工地巡检', 'inspections');

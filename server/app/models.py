@@ -278,6 +278,7 @@ class RoomRender(Base):
     spec_json: Mapped[dict] = mapped_column(JSON, default=dict)
     source: Mapped[str] = mapped_column(String(32), default="prompt_ready")
     status: Mapped[str] = mapped_column(String(32), default="draft")
+    projection_mode: Mapped[str] = mapped_column(String(32), default="perspective")
     image_path: Mapped[str | None] = mapped_column(String(500), nullable=True)
     snapshot_path: Mapped[str | None] = mapped_column(String(500), nullable=True)
     model: Mapped[str | None] = mapped_column(String(120), nullable=True)

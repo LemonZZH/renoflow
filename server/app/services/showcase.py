@@ -35,12 +35,14 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 _RENDER_SAMPLE_DIR = _REPO_ROOT / "docs" / "assets" / "renders"
 _INSPECTION_SAMPLE_DIR = _REPO_ROOT / "examples" / "site-inspections"
 
-# (room_id, sample file, status, designer note)
-_RENDER_PLAN: tuple[tuple[str, str, str, str], ...] = (
-    ("living-dining", "living-room-render.jpg", "approved", "客餐厅一体化方案，业主已确认：奶油白墙面 + 浅橡木地板 + 无主灯线性灯带。"),
-    ("kitchen", "kitchen-render.jpg", "published", "L 型厨房，嵌入式洗碗机与 20mm 岩板台面升级方案待业主确认。"),
-    ("bedroom-master", "bedroom-render.jpg", "published", "主卧暖光氛围，床头背景采用原木格栅 + 3000K 灯带。"),
-    ("balcony", "balcony-render.jpg", "published", "封阳台洗衣 + 休闲一体：洗烘柜、折叠晾衣杆与休闲摇椅。"),
+# (room_id, sample file, status, projection_mode, designer note)
+_RENDER_PLAN: tuple[tuple[str, str, str, str, str], ...] = (
+    ("living-dining", "living-room-render.jpg", "approved", "perspective", "客餐厅一体化方案，业主已确认：奶油白墙面 + 浅橡木地板 + 无主灯线性灯带。"),
+    ("kitchen", "kitchen-render.jpg", "published", "perspective", "L 型厨房，嵌入式洗碗机与 20mm 岩板台面升级方案待业主确认。"),
+    ("bedroom-master", "bedroom-render.jpg", "published", "perspective", "主卧暖光氛围，床头背景采用原木格栅 + 3000K 灯带。"),
+    ("balcony", "balcony-render.jpg", "published", "perspective", "封阳台洗衣 + 休闲一体：洗烘柜、折叠晾衣杆与休闲摇椅。"),
+    ("living-dining", "living-room-panorama-360.jpg", "approved", "equirectangular_360", "客餐厅 360° 球面全景效果：支持任意角度环视沙发区、电视背景墙、餐厨与落地窗采光。"),
+    ("bedroom-master", "bedroom-panorama-360.jpg", "published", "equirectangular_360", "主卧 360° 球面全景效果：环视原木格栅床头、隐形拉手衣柜、飘窗与卫浴玻璃门。"),
 )
 
 _TASKS: tuple[tuple[str, str, str, int], ...] = (
@@ -373,17 +375,24 @@ def seed_flagship_showcase(
     rooms_by_id = {r.id: r for r in plan.rooms}
 
     # Room renders: real sample images when available, otherwise honest prompt-ready records.
-    for room_id, filename, status, note in _RENDER_PLAN:
+    for idx, (room_id, filename, status, projection_mode, note) in enumerate(_RENDER_PLAN):
         room = rooms_by_id.get(room_id)
         if room is None:
             continue
-        compiled = compile_room_render_spec(project, room, style=SHOWCASE_STYLE, extra_notes=note)
+        compiled = compile_room_render_spec(
+            project,
+            room,
+            style=SHOWCASE_STYLE,
+            extra_notes=note,
+            projection_mode="equirectangular_360" if projection_mode == "equirectangular_360" else "perspective",
+        )
         spec_json = dict(compiled["spec_json"])
         spec_json["showcase_seed"] = True
         image_path = _save_render_image(_RENDER_SAMPLE_DIR / filename)
         if image_path:
             spec_json["image_generation_mode"] = "designer_uploaded"
             spec_json["uploaded_filename"] = filename
+        render_ts = now_ts + timedelta(seconds=idx)
         db.add(m.RoomRender(
             organization_id=organization_id,
             project_id=project.id,
@@ -395,11 +404,12 @@ def seed_flagship_showcase(
             spec_json=spec_json,
             source="uploaded_render" if image_path else "prompt_ready",
             status=status,
+            projection_mode=compiled["projection_mode"],
             image_path=image_path,
             customer_feedback="整体很喜欢，确认按此方案施工。" if status == "approved" else None,
             created_by=staff_user.id,
-            created_at=now_ts,
-            updated_at=now_ts,
+            created_at=render_ts,
+            updated_at=render_ts,
         ))
 
     # Site inspections with real Asset rows when sample photos are available.
