@@ -11,12 +11,10 @@
   </view>
 
   <view class="home-greeting">
-    <view class="eyebrow">业主空间</view>
     <view class="heading">把理想中的家，一步步照进现实。</view>
   </view>
 
   <view class="hero-card">
-    <view class="hero-accent-bar" />
     <view wx:if="{{project}}">
       <view class="row">
         <view class="hero-kicker">当前装修项目</view>
@@ -103,18 +101,18 @@
 
   <view class="quick-grid">
     <button class="quick-card" hover-class="button-hover" bindtap="projects">
-      <view class="quick-icon tint-sage">⌂</view>
+      <view class="quick-kicker">档案</view>
       <view class="quick-title">我的项目</view>
-      <view class="quick-sub">{{projectCount}} 个档案</view>
+      <view class="quick-sub">{{projectCount}} 个在建</view>
     </button>
-    <button class="quick-card" hover-class="button-hover" bindtap="openPendingChange">
+    <button class="quick-card {{summary && summary.waiting ? 'is-alert' : ''}}" hover-class="button-hover" bindtap="openPendingChange">
       <view wx:if="{{summary && summary.waiting}}" class="quick-dot">{{summary.waiting}}</view>
-      <view class="quick-icon tint-amber">!</view>
-      <view class="quick-title">待确认变更</view>
-      <view class="quick-sub">{{summary && summary.waiting ? summary.waiting + ' 项待处理' : '当前无待办'}}</view>
+      <view class="quick-kicker">确认</view>
+      <view class="quick-title">工程变更</view>
+      <view class="quick-sub">{{summary && summary.waiting ? summary.waiting + ' 项待确认' : '当前无待办'}}</view>
     </button>
     <navigator class="quick-card" hover-class="button-hover" url="/pages/privacy/privacy" open-type="switchTab">
-      <view class="quick-icon tint-terracotta">✓</view>
+      <view class="quick-kicker">权限</view>
       <view class="quick-title">资料与隐私</view>
       <view class="quick-sub">授权可控</view>
     </navigator>

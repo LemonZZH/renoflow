@@ -34,25 +34,34 @@ export default function Leads() {
       title: '客户 / 联系方式',
       dataIndex: 'customer_name',
       fieldProps: { placeholder: '搜索客户或联系方式' },
-      render: (_, l) => (
-        <Link to={'/leads/' + l.id} className="person-cell">
-          <Avatar shape="square">{l.customer_name[0]}</Avatar>
-          <span>
-            <strong>{l.customer_name}</strong>
-            <small>{l.contact || '未填写联系方式'}</small>
-          </span>
-        </Link>
-      ),
+      render: (_, l) => {
+        const initial = Array.from((l.customer_name || '客').trim())[0] || '客';
+        return (
+          <Link to={'/leads/' + l.id} className="person-cell">
+            <Avatar shape="square">{initial}</Avatar>
+            <span>
+              <strong title={l.customer_name}>{l.customer_name}</strong>
+              <small title={l.contact || ''}>
+                {l.contact || '未填写联系方式'}
+              </small>
+            </span>
+          </Link>
+        );
+      },
     },
     {
       title: '需求画像',
       search: false,
-      render: (_, l) => (
-        <span>
-          {Object.values(l.profile_json).join(' / ') ||
-            '等待 AI 整理与人工核对'}
-        </span>
-      ),
+      render: (_, l) => {
+        const summary =
+          Object.values(l.profile_json).filter(Boolean).join(' / ') ||
+          '等待 AI 整理与人工核对';
+        return (
+          <span className="lead-profile-cell" title={summary}>
+            {summary}
+          </span>
+        );
+      },
     },
     {
       title: '状态',

@@ -1,5 +1,4 @@
 <view class="page">
-  <view class="eyebrow">{{projectId ? '补充资料' : '装修需求'}}</view>
   <view class="heading">{{projectId ? '补充项目沟通资料' : '说说理想中的家'}}</view>
   <view class="sub">点选房屋档案或语音口述，AI 辅助结构化整理，工作人员与您逐项核对。</view>
 

@@ -310,24 +310,26 @@ function CustomerSpace() {
                   </div>
                   <Tag color="orange">{projects.length} 套在建新家</Tag>
                 </div>
-                <div className="customer-project-grid">
+                <div
+                  className={`customer-project-grid ${projects.length === 1 ? 'is-single' : ''}`}
+                >
                   {projects.map((p) => (
                     <Link
                       key={p.id}
                       to={'/customer/projects/' + p.id}
                       className="customer-project-card"
                     >
-                      <span className="project-number">
-                        新家档案 #{p.id.slice(0, 4)}
-                      </span>
-                      <HomeOutlined
-                        aria-hidden="true"
-                        className="home-outline"
-                      />
-                      <Status value={p.status} />
-                      <h2>{p.name}</h2>
-                      <p>{p.address || '新家地址待与设计团队确认'}</p>
-                      <footer>进入 3D 沙盘与进度清单</footer>
+                      <div className="customer-project-card-main">
+                        <div className="customer-project-card-top">
+                          <span className="project-number">
+                            新家档案 #{p.id.slice(0, 4)}
+                          </span>
+                          <Status value={p.status} />
+                        </div>
+                        <h2>{p.name}</h2>
+                        <p>{p.address || '新家地址待与设计团队确认'}</p>
+                      </div>
+                      <footer>进入 3D 沙盘与进度清单 →</footer>
                     </Link>
                   ))}
                 </div>
@@ -556,9 +558,11 @@ function CustomerProject({ id }: { id: string }) {
 
       <div className="customer-project-heading">
         <div>
-          <span className="overline">新家交付档案</span>
           <h1>{d.project.name}</h1>
-          <p>{d.project.address || '新家地址待与设计团队确认'}</p>
+          <p>
+            {d.project.address || '新家地址待与设计团队确认'} · 档案 #
+            {d.project.id.slice(0, 4)}
+          </p>
         </div>
         <Space wrap>
           <Status value={d.project.status} />

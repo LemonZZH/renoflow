@@ -536,43 +536,48 @@ button[disabled] {
 
 .quick-card {
   flex: 1;
+  min-width: 0;
   background: #FFFDF9;
-  border: 1rpx solid #EAE0D5;
-  border-radius: 22rpx;
-  padding: 22rpx 14rpx;
+  border: 1rpx solid #E6DCD0;
+  border-radius: 20rpx;
+  padding: 20rpx 18rpx;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
+  align-items: flex-start;
+  justify-content: space-between;
+  text-align: left;
   margin: 0;
   line-height: 1.4;
-  box-shadow: 0 6rpx 20rpx rgba(44, 36, 30, 0.04);
   position: relative;
+  transition:
+    transform 120ms cubic-bezier(0.23, 1, 0.32, 1),
+    border-color 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    background-color 160ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-.quick-icon {
-  width: 72rpx;
-  height: 72rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 20rpx;
-  font-size: 32rpx;
-  font-weight: 700;
-  margin-bottom: 12rpx;
+.quick-card.is-alert {
+  background: #FDF7EE;
+  border-color: #EED4AD;
+}
+
+.quick-kicker {
+  font-size: 20rpx;
+  font-weight: 600;
+  color: #8C7B6E;
+  margin-bottom: 10rpx;
 }
 
 .quick-title {
-  font-size: 24rpx;
-  font-weight: 600;
+  font-size: 25rpx;
+  font-weight: 700;
   color: #2C241E;
 }
 
 .quick-sub {
-  font-size: 19rpx;
-  color: #8C7B6E;
+  font-size: 20rpx;
+  color: #7A6B5F;
   margin-top: 4rpx;
+  font-variant-numeric: tabular-nums;
 }
 
 .quick-dot {
@@ -1381,27 +1386,33 @@ checkbox {
   margin: 16rpx auto 20rpx;
 }
 
-.trust-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 18rpx;
+.result-header {
+  margin: 8rpx 0 24rpx;
 }
 
-.trust-icon {
-  width: 64rpx;
-  height: 64rpx;
-  border-radius: 18rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 28rpx;
-  font-weight: 700;
-  flex-shrink: 0;
+.result-header .heading {
+  margin-top: 12rpx;
 }
 
-.trust-copy {
-  flex: 1;
-  min-width: 0;
+.trust-ledger {
+  padding: 0 28rpx;
+}
+
+.trust-ledger-item {
+  padding: 26rpx 0;
+  border-bottom: 1rpx solid #EFE6DA;
+}
+
+.trust-ledger-item:last-child {
+  border-bottom: 0;
+}
+
+.trust-head {
+  margin-bottom: 12rpx;
+}
+
+.trust-ledger-item .card-title {
+  margin-bottom: 10rpx;
 }
 
 .consent-card {

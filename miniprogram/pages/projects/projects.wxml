@@ -1,5 +1,4 @@
 <view class="page">
-  <view class="eyebrow">装修项目</view>
   <view class="heading">让家，一步步成形。</view>
   <view class="sub">当前共有 {{projects.length}} 个专属装修项目档案</view>
 
@@ -10,7 +9,7 @@
 
   <view class="card project-list-card" wx:for="{{projects}}" wx:key="id">
     <view class="row">
-      <view class="project-symbol">⌂</view>
+      <view class="pill pill-terracotta">新家档案 #{{index + 1}}</view>
       <view class="badge {{item.badgeClass}}">{{item.label}}</view>
     </view>
     <view class="hero-title" style="font-size: 32rpx; margin-top: 16rpx;">{{item.name}}</view>
@@ -40,7 +39,6 @@
   </view>
 
   <view class="empty-card" wx:if="{{!projects.length}}">
-    <view class="empty-icon">⌂</view>
     <view class="card-title">还没有建立装修项目</view>
     <view class="muted">先提交您的装修需求，工作人员核对并立项后会同步显示在这里。</view>
     <button class="primary" hover-class="button-hover" bindtap="start">提交装修需求</button>

@@ -6,7 +6,7 @@ import {
 } from '@ant-design/icons';
 import { PageContainer, ProCard, ProTable } from '@ant-design/pro-components';
 import { history, Link, useModel } from '@umijs/max';
-import { App, Avatar, Button, Progress, Statistic, Tag } from 'antd';
+import { App, Avatar, Button, Statistic, Tag } from 'antd';
 import { useState } from 'react';
 import { Blank, LoadError, SectionTitle, Status } from '@/components/common';
 import IntakeModal from '@/components/IntakeModal';
@@ -50,6 +50,12 @@ export default function Overview() {
     status,
     count: active.filter((t) => matchesTaskStatus(t.status, status)).length,
   }));
+  const completionPct = active.length
+    ? Math.round((done / active.length) * 100)
+    : 0;
+  const todoCount = counts.find((c) => c.status === 'todo')?.count ?? 0;
+  const doingCount = counts.find((c) => c.status === 'doing')?.count ?? 0;
+  const doneCount = counts.find((c) => c.status === 'done')?.count ?? 0;
   return (
     <PageContainer
       title="工作概览"
@@ -99,34 +105,42 @@ export default function Overview() {
           </Link>
         </div>
       </div>
-      <div className="metric-grid">
+      <div className="metric-grid" role="region" aria-label="核心运营指标">
         {[
           {
             title: '客户线索',
             value: w.leads.length,
             note: `${fresh.length} 条等待整理与核对`,
             href: '/leads',
+            emphasis: fresh.length > 0 ? 'is-active' : '',
           },
           {
             title: '装修项目',
             value: w.projects.length,
             note: '需求、资料和行动集中跟进',
             href: '/projects',
+            emphasis: w.projects.length > 0 ? 'is-active' : '',
           },
           {
             title: '待客户确认',
             value: waiting,
             note: '重要变更由客户本人决定',
             href: '/projects',
+            emphasis: waiting > 0 ? 'is-attention' : '',
           },
           {
             title: '营销草稿',
             value: w.drafts.length,
             note: '已取得授权的内容灵感',
             href: '/marketing',
+            emphasis: w.drafts.length > 0 ? 'is-active' : '',
           },
         ].map((x) => (
-          <Link className="metric-card" to={x.href} key={x.title}>
+          <Link
+            className={`metric-card ${x.emphasis} ${x.value === 0 ? 'is-zero' : ''}`}
+            to={x.href}
+            key={x.title}
+          >
             <Statistic title={x.title} value={x.value} loading={w.loading} />
             <span className="metric-note">{x.note}</span>
           </Link>
@@ -136,9 +150,50 @@ export default function Overview() {
         <ProCard variant="outlined" className="task-distribution">
           <SectionTitle
             title="项目任务进展"
-            extra={<Tag>当前工作区</Tag>}
+            extra={
+              <Tag>
+                {doneCount} / {active.length} 项已完成
+              </Tag>
+            }
           />
           <div className="distribution-body">
+            <div className="completion-summary">
+              <strong>
+                {completionPct}
+                <span>%</span>
+              </strong>
+              <small>有效任务总体完成率</small>
+              <div
+                className="distribution-stacked-bar"
+                role="img"
+                aria-label={`已完成 ${doneCount} 项，进行中 ${doingCount} 项，待处理 ${todoCount} 项`}
+              >
+                <span
+                  className="seg-done"
+                  style={{
+                    width: active.length
+                      ? `${(doneCount / active.length) * 100}%`
+                      : '0%',
+                  }}
+                />
+                <span
+                  className="seg-doing"
+                  style={{
+                    width: active.length
+                      ? `${(doingCount / active.length) * 100}%`
+                      : '0%',
+                  }}
+                />
+                <span
+                  className="seg-todo"
+                  style={{
+                    width: active.length
+                      ? `${(todoCount / active.length) * 100}%`
+                      : '0%',
+                  }}
+                />
+              </div>
+            </div>
             <div className="distribution-chart">
               {counts.map((x) => (
                 <div key={x.status} className={'distribution-row ' + x.status}>
@@ -162,23 +217,6 @@ export default function Overview() {
                   <strong>{x.count}</strong>
                 </div>
               ))}
-            </div>
-            <div className="completion-circle">
-              <Progress
-                type="dashboard"
-                percent={
-                  active.length ? Math.round((done / active.length) * 100) : 0
-                }
-                strokeColor="#1E3A5F"
-                trailColor="#E2E8F0"
-                size={154}
-                format={(n) => (
-                  <div>
-                    <strong>{n}%</strong>
-                    <small>已完成任务</small>
-                  </div>
-                )}
-              />
             </div>
           </div>
         </ProCard>
@@ -220,20 +258,34 @@ export default function Overview() {
             {
               title: '客户',
               dataIndex: 'customer_name',
-              render: (_, l) => (
-                <Link to={'/leads/' + l.id} className="person-cell">
-                  <Avatar shape="square">{l.customer_name[0]}</Avatar>
-                  <span>
-                    <strong>{l.customer_name}</strong>
-                    <small>{l.contact || '暂未填写联系方式'}</small>
-                  </span>
-                </Link>
-              ),
+              render: (_, l) => {
+                const initial =
+                  Array.from((l.customer_name || '客').trim())[0] || '客';
+                return (
+                  <Link to={'/leads/' + l.id} className="person-cell">
+                    <Avatar shape="square">{initial}</Avatar>
+                    <span>
+                      <strong title={l.customer_name}>{l.customer_name}</strong>
+                      <small title={l.contact || ''}>
+                        {l.contact || '暂未填写联系方式'}
+                      </small>
+                    </span>
+                  </Link>
+                );
+              },
             },
             {
               title: '需求画像',
-              render: (_, l) =>
-                Object.values(l.profile_json).join(' / ') || '等待核对原始资料',
+              render: (_, l) => {
+                const summary =
+                  Object.values(l.profile_json).filter(Boolean).join(' / ') ||
+                  '等待核对原始资料';
+                return (
+                  <span className="lead-profile-cell" title={summary}>
+                    {summary}
+                  </span>
+                );
+              },
             },
             {
               title: '状态',
