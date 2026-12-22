@@ -7,6 +7,7 @@ import {
 } from "../../utils/api";
 import {
   appendTranscribedText,
+  buildStructuredIntakeText,
   selectFiles,
   uploadFiles,
   requestId,
@@ -15,6 +16,38 @@ import {
 
 const VOICE_PROMPT =
   "家庭装修需求：三室两厅、精装微改、开放式厨房、水电改造、全屋定制、收纳、环保材料、原木风、奶油风、预算、工期";
+
+const RENO_TYPES = ["毛坯新房", "精装微改", "旧房翻新", "局部改造"];
+const LAYOUT_TYPES = ["两室一厅", "三室两厅", "四室两厅", "复式 / 别墅"];
+const AREA_PRESETS = ["89㎡", "108㎡", "125㎡", "145㎡+"];
+const BUDGET_PRESETS = ["15万以内", "15-25万", "25-40万", "40万以上"];
+const TIMELINE_OPTIONS = ["随时开工", "1-3个月内", "半年内", "先看方案"];
+const STYLE_OPTIONS = [
+  "现代原木奶油",
+  "意式极简",
+  "北欧暖木",
+  "侘寂自然",
+  "中古复古",
+];
+const HOUSEHOLD_LABELS = [
+  "夫妻二人",
+  "有学龄儿童",
+  "老人同住",
+  "有宠物",
+  "居家办公",
+];
+const PRIORITY_LABELS = [
+  "客餐厅一体化",
+  "无主灯设计",
+  "全屋高收纳",
+  "厨房岩板与洗碗机",
+  "主卫干湿分离",
+  "全屋环保低VOC",
+  "封阳台洗烘",
+  "全屋智能",
+];
+
+type ToggleItem = { label: string; selected: boolean };
 
 async function authorizeRecord(): Promise<boolean> {
   if (wx.requirePrivacyAuthorize) {
@@ -61,10 +94,28 @@ Page({
   data: {
     name: "",
     contact: "",
+    address: "",
     text: "",
+    renovationType: "",
+    layoutType: "",
     area: "",
     budget: "",
+    timeline: "",
     style: "",
+    renoTypes: RENO_TYPES,
+    layoutTypes: LAYOUT_TYPES,
+    areaPresets: AREA_PRESETS,
+    budgetPresets: BUDGET_PRESETS,
+    timelineOptions: TIMELINE_OPTIONS,
+    styleOptions: STYLE_OPTIONS,
+    householdItems: HOUSEHOLD_LABELS.map((label) => ({
+      label,
+      selected: false,
+    })) as ToggleItem[],
+    priorityItems: PRIORITY_LABELS.map((label) => ({
+      label,
+      selected: false,
+    })) as ToggleItem[],
     consent: false,
     marketing: false,
     files: [] as SelectedFile[],
@@ -259,6 +310,30 @@ Page({
   input(e: WechatMiniprogram.Input) {
     this.setData({ [e.currentTarget.dataset.field]: e.detail.value });
   },
+  pickSingle(e: WechatMiniprogram.TouchEvent) {
+    if (this.data.busy) return;
+    const field = String(e.currentTarget.dataset.field || "");
+    const value = String(e.currentTarget.dataset.value || "");
+    if (!field) return;
+    const current = String(
+      (this.data as Record<string, unknown>)[field] || "",
+    );
+    this.setData({ [field]: current === value ? "" : value });
+  },
+  toggleHousehold(e: WechatMiniprogram.TouchEvent) {
+    if (this.data.busy) return;
+    const idx = Number(e.currentTarget.dataset.index);
+    const item = this.data.householdItems[idx];
+    if (!item) return;
+    this.setData({ [`householdItems[${idx}].selected`]: !item.selected });
+  },
+  togglePriority(e: WechatMiniprogram.TouchEvent) {
+    if (this.data.busy) return;
+    const idx = Number(e.currentTarget.dataset.index);
+    const item = this.data.priorityItems[idx];
+    if (!item) return;
+    this.setData({ [`priorityItems[${idx}].selected`]: !item.selected });
+  },
   consent(e: WechatMiniprogram.CheckboxGroupChange) {
     this.setData({ consent: e.detail.value.includes("yes") });
   },
@@ -302,9 +377,27 @@ Page({
       return;
     }
     const d = this.data;
+    const composedText = d.projectId
+      ? d.text.trim()
+      : buildStructuredIntakeText({
+          text: d.text,
+          address: d.address,
+          renovationType: d.renovationType,
+          layoutType: d.layoutType,
+          area: d.area,
+          budget: d.budget,
+          timeline: d.timeline,
+          style: d.style,
+          household: d.householdItems
+            .filter((i) => i.selected)
+            .map((i) => i.label),
+          priorities: d.priorityItems
+            .filter((i) => i.selected)
+            .map((i) => i.label),
+        });
     if (
       !d.consent ||
-      (!d.text.trim() && !d.files.length) ||
+      (!composedText && !d.files.length) ||
       (!d.projectId && !d.name.trim())
     ) {
       showError(new Error("请填写称呼和需求或选择附件，并同意资料处理说明"));
@@ -316,21 +409,13 @@ Page({
       const asset_ids = await uploadFiles(d.files, (files) =>
         this.setData({ files }),
       );
-      const text = [
-        d.text,
-        d.area && "面积：" + d.area,
-        d.budget && "预算：" + d.budget,
-        d.style && "风格：" + d.style,
-      ]
-        .filter(Boolean)
-        .join("\n");
       const intake = d.pending
         ? { id: d.pending }
         : await request<Intake>("/intakes", "POST", {
             request_id: d.requestId,
             customer_name: d.name || "项目客户",
             contact: d.contact || null,
-            text,
+            text: composedText,
             asset_ids,
             project_id: d.projectId || null,
             processing_consent: true,

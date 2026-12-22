@@ -2,7 +2,7 @@
   <view class="app-header">
     <view>
       <view class="brand-row">
-        <view class="brand">RenoFlow<text class="brand-dot">.</text></view>
+        <view class="brand">RenoFlow</view>
         <view class="brand-tag">我的家</view>
       </view>
       <view class="muted">温暖透明的每一步装修交付</view>
@@ -74,18 +74,16 @@
           <view class="muted">进度汇报</view>
         </view>
       </view>
-      <button class="primary primary-spread" hover-class="button-hover" bindtap="openProject">
+      <button class="primary" hover-class="button-hover" bindtap="openProject">
         <text>查看空间进度与详情</text>
-        <text>→</text>
       </button>
       <button class="soft-button" hover-class="button-hover" bindtap="start" disabled="{{busy}}">
-        ＋ 提交装修需求
+        提交装修需求
       </button>
     </view>
     <view wx:else>
-      <button class="primary primary-spread" hover-class="button-hover" bindtap="start" disabled="{{busy}}">
+      <button class="primary" hover-class="button-hover" bindtap="start" disabled="{{busy}}">
         <text>提交装修需求</text>
-        <text>→</text>
       </button>
     </view>
   </view>
@@ -152,14 +150,12 @@
     </view>
     <view class="body clamp-text">{{item.text || '图片 / 文档附件需求'}}</view>
     <view class="muted receipt-id">编号 {{item.id}}</view>
-    <button class="secondary secondary-spread" hover-class="button-hover" data-id="{{item.id}}" bindtap="result">
+    <button class="secondary" hover-class="button-hover" data-id="{{item.id}}" bindtap="result">
       <text>查看整理结果与授权</text>
-      <text>↗</text>
     </button>
   </view>
 
   <view wx:if="{{!intakes.length}}" class="empty-card">
-    <view class="empty-icon">✦</view>
     <view class="card-title">还没有装修需求记录</view>
     <view class="muted">先写下您的户型、预算或风格想法，我们将为您整理清晰方案。</view>
   </view>

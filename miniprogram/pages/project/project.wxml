@@ -319,7 +319,10 @@
               {{item.style || '定制空间方案'}}，{{item.sourceLabel}}{{item.updatedLabel ? '，' + item.updatedLabel : ''}}
             </view>
           </view>
-          <view class="badge {{item.statusClass}}">{{item.statusLabel}}</view>
+          <view class="row" style="gap: 8rpx;">
+            <view wx:if="{{item.isPanorama}}" class="badge badge-terracotta">360° 全景</view>
+            <view class="badge {{item.statusClass}}">{{item.statusLabel}}</view>
+          </view>
         </view>
 
         <view class="render-media-box" data-id="{{item.id}}" bindtap="previewRender">
@@ -339,7 +342,9 @@
               高清效果图正在同步渲染或待设计师上传精修成图。
             </view>
           </view>
-          <view class="render-preview-hint" wx:if="{{item.previewSrc}}">点击预览大图</view>
+          <view class="render-preview-hint" wx:if="{{item.previewSrc}}">
+            {{item.isPanorama ? '点击进入 360° 全景横滑' : '点击预览大图'}}
+          </view>
         </view>
 
         <view class="render-highlights" wx:if="{{item.highlights.length}}">
@@ -578,4 +583,44 @@
   </view>
 
   <view class="service-note">重要变更由您确认，每一步进展透明可查</view>
+</view>
+
+<!-- Lightweight Native 360° Horizontal Panorama Modal -->
+<view wx:if="{{panoRender}}" class="pano-mask" bindtap="closePanorama">
+  <view class="pano-sheet" catchtap="noop">
+    <view class="pano-head">
+      <view>
+        <view class="pano-title">{{panoRender.room_name}}（360° 全景）</view>
+        <view class="muted">左右拖动画面环视房间四面墙体与软硬装</view>
+      </view>
+      <button class="file-remove" size="mini" bindtap="closePanorama">关闭</button>
+    </view>
+
+    <scroll-view
+      class="pano-scroll"
+      scroll-x
+      enhanced
+      show-scrollbar="{{false}}"
+      scroll-left="{{panoScrollLeft}}"
+    >
+      <view class="pano-strip">
+        <image class="pano-img" src="{{panoRender.previewSrc}}" mode="heightFix" />
+        <image class="pano-img" src="{{panoRender.previewSrc}}" mode="heightFix" />
+      </view>
+    </scroll-view>
+
+    <view class="pano-foot">
+      <view class="pano-rooms">
+        <view
+          wx:for="{{renders}}"
+          wx:key="id"
+          wx:if="{{item.previewSrc}}"
+          class="chip-btn {{panoRender.id === item.id ? 'active' : ''}}"
+          data-id="{{item.id}}"
+          bindtap="switchPanorama"
+        >{{item.room_name}}{{item.isPanorama ? ' 360°' : ''}}</view>
+      </view>
+      <button class="secondary" size="mini" bindtap="previewPanoRaw">原图缩放</button>
+    </view>
+  </view>
 </view>

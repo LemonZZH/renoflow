@@ -61,6 +61,8 @@ Page({
     roomTab: "construction" as RoomInspectorTab,
     renders: [] as DecoratedRender[],
     inspections: [] as DecoratedInspection[],
+    panoRender: null as DecoratedRender | null,
+    panoScrollLeft: 0,
     feedbackRenderId: "",
     feedbackText: "",
     reviewBusyId: "",
@@ -231,6 +233,14 @@ Page({
       return;
     }
 
+    if (target.isPanorama) {
+      this.setData({
+        panoRender: { ...target, previewSrc: current },
+        panoScrollLeft: 180,
+      });
+      return;
+    }
+
     const urls = this.data.renders
       .map((r) => r.previewSrc)
       .filter((src): src is string => Boolean(src));
@@ -238,6 +248,21 @@ Page({
       current,
       urls: urls.length ? urls : [current],
     });
+  },
+  noop() {},
+  closePanorama() {
+    this.setData({ panoRender: null });
+  },
+  switchPanorama(e: WechatMiniprogram.TouchEvent) {
+    const renderId = String(e.currentTarget.dataset.id || "");
+    const next = this.data.renders.find((r) => r.id === renderId && r.previewSrc);
+    if (!next) return;
+    this.setData({ panoRender: next, panoScrollLeft: 180 });
+  },
+  previewPanoRaw() {
+    const cur = this.data.panoRender?.previewSrc;
+    if (!cur) return;
+    wx.previewImage({ current: cur, urls: [cur] });
   },
   async previewInspectionPhoto(e: WechatMiniprogram.TouchEvent) {
     const url = String(e.currentTarget.dataset.url || "");

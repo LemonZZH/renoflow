@@ -7,6 +7,16 @@
 
   <view wx:if="{{error}}" class="tip tip-amber">{{error}}</view>
 
+  <view wx:if="{{briefItems.length}}" class="card">
+    <view class="card-title">已提交房屋与需求档案</view>
+    <view class="brief-grid">
+      <view wx:for="{{briefItems}}" wx:key="label" class="brief-item">
+        <view class="brief-item-label">{{item.label}}</view>
+        <view class="brief-item-val">{{item.value}}</view>
+      </view>
+    </view>
+  </view>
+
   <view wx:if="{{detail}}" class="card">
     <view class="row" style="margin-bottom: 16rpx;">
       <view class="card-title" style="margin-bottom: 0;">AI 需求整理摘要</view>

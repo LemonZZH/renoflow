@@ -2230,3 +2230,135 @@ checkbox {
     opacity: 0.75;
   }
 }
+
+/* ---------- Structured Intake Quick-Select Chips & Brief Summary ---------- */
+
+.chip-section {
+  margin-bottom: 24rpx;
+}
+
+.chip-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+}
+
+.chip-btn {
+  padding: 12rpx 22rpx;
+  border-radius: 12rpx;
+  border: 1rpx solid #E2D5C5;
+  background: #FAF6F0;
+  color: #5B4E44;
+  font-size: 24rpx;
+  font-weight: 500;
+}
+
+.chip-btn.active {
+  background: #C26D3D;
+  border-color: #C26D3D;
+  color: #FFFDF9;
+}
+
+.brief-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14rpx;
+}
+
+.brief-item {
+  width: calc(50% - 7rpx);
+  box-sizing: border-box;
+  padding: 16rpx 18rpx;
+  border-radius: 14rpx;
+  background: #FAF6F0;
+  border: 1rpx solid #EAE0D3;
+}
+
+.brief-item-label {
+  font-size: 21rpx;
+  color: #8C7B6E;
+  margin-bottom: 6rpx;
+}
+
+.brief-item-val {
+  font-size: 25rpx;
+  font-weight: 600;
+  color: #2C241E;
+  line-height: 1.4;
+}
+
+/* ---------- Lightweight Native 360° Horizontal Panorama Modal ---------- */
+
+.pano-mask {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 999;
+  background: rgba(28, 22, 18, 0.78);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28rpx;
+  box-sizing: border-box;
+}
+
+.pano-sheet {
+  width: 100%;
+  background: #FFFDF9;
+  border: 1rpx solid #E8DFD3;
+  border-radius: 24rpx;
+  padding: 24rpx;
+  box-sizing: border-box;
+}
+
+.pano-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin-bottom: 18rpx;
+}
+
+.pano-title {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #2C241E;
+  margin-bottom: 4rpx;
+}
+
+.pano-scroll {
+  width: 100%;
+  height: 540rpx;
+  border-radius: 16rpx;
+  overflow: hidden;
+  background: #2C241E;
+  border: 1rpx solid #E5DACB;
+}
+
+.pano-strip {
+  display: inline-flex;
+  flex-direction: row;
+  height: 540rpx;
+}
+
+.pano-img {
+  height: 540rpx;
+  display: block;
+}
+
+.pano-foot {
+  margin-top: 18rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+
+.pano-rooms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
+  flex: 1;
+}

@@ -1,10 +1,10 @@
 <view class="page">
   <view class="eyebrow">{{projectId ? '补充资料' : '装修需求'}}</view>
   <view class="heading">{{projectId ? '补充项目沟通资料' : '说说理想中的家'}}</view>
-  <view class="sub">AI 辅助结构化整理，所有关键行动由工作人员与您核对确认。</view>
+  <view class="sub">点选房屋档案或语音口述，AI 辅助结构化整理，工作人员与您逐项核对。</view>
 
   <view wx:if="{{!projectId}}" class="card">
-    <view class="card-title">联系信息</view>
+    <view class="card-title">联系与房屋信息</view>
     <view class="field">
       <view class="label">您的称呼（必填）</view>
       <input
@@ -31,12 +31,170 @@
         disabled="{{busy}}"
       />
     </view>
+    <view class="field">
+      <view class="label">小区 / 房屋地址（选填）</view>
+      <input
+        aria-label="小区地址"
+        placeholder="例如：南山海岸城 3 栋"
+        placeholder-class="input-placeholder"
+        data-field="address"
+        bindinput="input"
+        maxlength="160"
+        value="{{address}}"
+        disabled="{{busy}}"
+      />
+    </view>
+  </view>
+
+  <view wx:if="{{!projectId}}" class="card">
+    <view class="card-title">房屋概况与预算</view>
+
+    <view class="chip-section">
+      <view class="label">装修类型</view>
+      <view class="chip-wrap">
+        <view
+          wx:for="{{renoTypes}}"
+          wx:key="*this"
+          class="chip-btn {{renovationType === item ? 'active' : ''}}"
+          data-field="renovationType"
+          data-value="{{item}}"
+          bindtap="pickSingle"
+        >{{item}}</view>
+      </view>
+    </view>
+
+    <view class="chip-section">
+      <view class="label">户型格局</view>
+      <view class="chip-wrap">
+        <view
+          wx:for="{{layoutTypes}}"
+          wx:key="*this"
+          class="chip-btn {{layoutType === item ? 'active' : ''}}"
+          data-field="layoutType"
+          data-value="{{item}}"
+          bindtap="pickSingle"
+        >{{item}}</view>
+      </view>
+    </view>
+
+    <view class="field">
+      <view class="label">建筑面积（选填）</view>
+      <view class="chip-wrap" style="margin-bottom: 12rpx;">
+        <view
+          wx:for="{{areaPresets}}"
+          wx:key="*this"
+          class="chip-btn {{area === item ? 'active' : ''}}"
+          data-field="area"
+          data-value="{{item}}"
+          bindtap="pickSingle"
+        >{{item}}</view>
+      </view>
+      <input
+        data-field="area"
+        bindinput="input"
+        maxlength="100"
+        value="{{area}}"
+        disabled="{{busy}}"
+        placeholder="可快捷点选或手动输入，例如：108㎡"
+        placeholder-class="input-placeholder"
+      />
+    </view>
+
+    <view class="field">
+      <view class="label">预期预算（选填）</view>
+      <view class="chip-wrap" style="margin-bottom: 12rpx;">
+        <view
+          wx:for="{{budgetPresets}}"
+          wx:key="*this"
+          class="chip-btn {{budget === item ? 'active' : ''}}"
+          data-field="budget"
+          data-value="{{item}}"
+          bindtap="pickSingle"
+        >{{item}}</view>
+      </view>
+      <input
+        data-field="budget"
+        bindinput="input"
+        maxlength="100"
+        value="{{budget}}"
+        disabled="{{busy}}"
+        placeholder="例如：25-30 万元"
+        placeholder-class="input-placeholder"
+      />
+    </view>
+
+    <view class="chip-section" style="margin-bottom: 0;">
+      <view class="label">期望开工节奏</view>
+      <view class="chip-wrap">
+        <view
+          wx:for="{{timelineOptions}}"
+          wx:key="*this"
+          class="chip-btn {{timeline === item ? 'active' : ''}}"
+          data-field="timeline"
+          data-value="{{item}}"
+          bindtap="pickSingle"
+        >{{item}}</view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{!projectId}}" class="card">
+    <view class="card-title">居住与风格偏好</view>
+
+    <view class="field">
+      <view class="label">偏好风格（选填）</view>
+      <view class="chip-wrap" style="margin-bottom: 12rpx;">
+        <view
+          wx:for="{{styleOptions}}"
+          wx:key="*this"
+          class="chip-btn {{style === item ? 'active' : ''}}"
+          data-field="style"
+          data-value="{{item}}"
+          bindtap="pickSingle"
+        >{{item}}</view>
+      </view>
+      <input
+        data-field="style"
+        bindinput="input"
+        maxlength="100"
+        value="{{style}}"
+        disabled="{{busy}}"
+        placeholder="可补充喜欢的色系与材质，如：现代原木奶油"
+        placeholder-class="input-placeholder"
+      />
+    </view>
+
+    <view class="chip-section">
+      <view class="label">常住家庭成员（可多选）</view>
+      <view class="chip-wrap">
+        <view
+          wx:for="{{householdItems}}"
+          wx:key="label"
+          class="chip-btn {{item.selected ? 'active' : ''}}"
+          data-index="{{index}}"
+          bindtap="toggleHousehold"
+        >{{item.label}}</view>
+      </view>
+    </view>
+
+    <view class="chip-section" style="margin-bottom: 0;">
+      <view class="label">核心改造诉求（可多选）</view>
+      <view class="chip-wrap">
+        <view
+          wx:for="{{priorityItems}}"
+          wx:key="label"
+          class="chip-btn {{item.selected ? 'active' : ''}}"
+          data-index="{{index}}"
+          bindtap="togglePriority"
+        >{{item.label}}</view>
+      </view>
+    </view>
   </view>
 
   <view class="card">
-    <view class="card-title">{{projectId ? '补充说明' : '空间与需求'}}</view>
-    <view class="field">
-      <view class="label">{{projectId ? '补充文字 / 聊天摘录' : '装修想法 / 主动粘贴聊天文字'}}</view>
+    <view class="card-title">{{projectId ? '补充说明' : '详细想法与语音口述'}}</view>
+    <view class="field" style="margin-bottom: 0;">
+      <view class="label">{{projectId ? '补充文字 / 聊天摘录' : '补充生活习惯、品牌偏好或粘贴聊天文字'}}</view>
       <button
         class="voice-pill {{recording ? 'recording' : (transcribing ? 'transcribing' : '')}}"
         hover-class="button-hover"
@@ -57,49 +215,10 @@
         maxlength="19000"
         value="{{text}}"
         disabled="{{busy || transcribing}}"
-        placeholder="例如：三室两厅精装微改、厨房想做开放式、关注收纳与环保材料、期望 3 个月完工…"
+        placeholder="例如：厨房想留 13 套嵌入式洗碗机与双开门冰箱，主卫要做 1800mm 防水与干湿分离…"
         placeholder-class="input-placeholder"
       />
     </view>
-
-    <block wx:if="{{!projectId}}">
-      <view class="field">
-        <view class="label">房屋面积（选填）</view>
-        <input
-          data-field="area"
-          bindinput="input"
-          maxlength="100"
-          value="{{area}}"
-          disabled="{{busy}}"
-          placeholder="例如：89 平米"
-          placeholder-class="input-placeholder"
-        />
-      </view>
-      <view class="field">
-        <view class="label">预期预算（选填）</view>
-        <input
-          data-field="budget"
-          bindinput="input"
-          maxlength="100"
-          value="{{budget}}"
-          disabled="{{busy}}"
-          placeholder="例如：20～25 万元"
-          placeholder-class="input-placeholder"
-        />
-      </view>
-      <view class="field">
-        <view class="label">偏好风格（选填）</view>
-        <input
-          data-field="style"
-          bindinput="input"
-          maxlength="100"
-          value="{{style}}"
-          disabled="{{busy}}"
-          placeholder="例如：温暖原木 / 奶油现代"
-          placeholder-class="input-placeholder"
-        />
-      </view>
-    </block>
   </view>
 
   <view class="upload">

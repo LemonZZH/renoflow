@@ -5723,6 +5723,89 @@ p {
   margin-bottom: 16px;
 }
 
+/* Structured Renovation Intake Brief Chips */
+.rf-intake-structured {
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rf-intake-section-head strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.rf-intake-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.rf-intake-grid-3 .ant-form-item {
+  margin-bottom: 4px;
+}
+
+.rf-intake-chip-row-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+}
+
+.rf-intake-chip-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rf-intake-chip-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.rf-intake-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.rf-intake-chip {
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 0.14s ease,
+    border-color 0.14s ease,
+    color 0.14s ease;
+}
+
+.rf-intake-chip:hover:not(:disabled) {
+  border-color: var(--brand);
+  color: var(--ink);
+}
+
+.rf-intake-chip.is-active {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #ffffff;
+}
+
+.rf-intake-chip:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .rf-voice-input-group {
   display: inline-flex;
   align-items: center;

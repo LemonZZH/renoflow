@@ -10,7 +10,11 @@ const {
   formatYuan,
 } = require("../dist/utils/project.js");
 const { renderImageUrl, transcribeAudio } = require("../dist/utils/api.js");
-const { appendTranscribedText } = require("../dist/utils/form.js");
+const {
+  appendTranscribedText,
+  buildStructuredIntakeText,
+  parseIntakeBriefItems,
+} = require("../dist/utils/form.js");
 const empty = {
   project: { status: "planning" },
   tasks: [],
@@ -128,6 +132,7 @@ const renders = decorateRoomRenders([
     style: "现代原木奶油",
     source: "ai_generated",
     status: "published",
+    projection_mode: "equirectangular_360",
     has_image: true,
     spec_json: {
       hard_finish: { floor_material: "暖灰柔光砖", wall_finish: "蛋壳光奶油白" },
@@ -150,10 +155,13 @@ const renders = decorateRoomRenders([
 assert.equal(renders.length, 2);
 assert.equal(renders[0].statusLabel, "待您确认");
 assert.equal(renders[0].canApprove, true);
+assert.equal(renders[0].isPanorama, true);
+assert.equal(renders[0].projectionLabel, "360° 全景");
 assert.equal(renders[0].highlights.length, 5);
 assert.ok(renders[0].highlights.includes("双开门零嵌冰箱"));
 assert.ok(renders[0].preferredImageUrl.endsWith("/api/v1/renders/rnd-1/image"));
 assert.equal(renders[1].isApproved, true);
+assert.equal(renders[1].isPanorama, false);
 assert.equal(renders[1].canApprove, false);
 assert.ok(renders[1].preferredImageUrl.endsWith("/api/v1/renders/rnd-2/image?kind=snapshot"));
 assert.ok(renderImageUrl("rnd-1").endsWith("/api/v1/renders/rnd-1/image"));
@@ -221,6 +229,29 @@ assert.equal(
   "三室两厅精装微改\n预算二十五万左右",
 );
 assert.equal(appendTranscribedText("已有内容", "   "), "已有内容");
+
+const structuredText = buildStructuredIntakeText({
+  address: "南山海岸城 3 栋",
+  renovationType: "毛坯新房",
+  layoutType: "三室两厅",
+  area: "108㎡",
+  budget: "25-40万",
+  timeline: "1-3个月内",
+  style: "现代原木奶油",
+  household: ["夫妻二人", "有学龄儿童"],
+  priorities: ["客餐厅一体化", "无主灯设计"],
+  text: "厨房预留洗碗机点位",
+});
+assert.ok(structuredText.includes("【房屋档案】"));
+assert.ok(structuredText.includes("小区地址：南山海岸城 3 栋"));
+assert.ok(structuredText.includes("【居住与偏好】"));
+assert.ok(structuredText.includes("常住成员：夫妻二人、有学龄儿童"));
+assert.ok(structuredText.endsWith("厨房预留洗碗机点位"));
+const parsedBrief = parseIntakeBriefItems(structuredText);
+assert.ok(parsedBrief.length >= 8);
+assert.equal(parsedBrief[0].label, "小区地址");
+assert.equal(parsedBrief[0].value, "南山海岸城 3 栋");
+console.log("PASS: structured intake brief composer & parser");
 
 (async () => {
   let lastUploadOpts = null;

@@ -207,6 +207,8 @@ export type RoomRenderStatus =
   | "approved"
   | "revision_requested";
 
+export type RoomRenderProjectionMode = "perspective" | "equirectangular_360";
+
 export type RoomRender = {
   id: string;
   project_id: string;
@@ -215,6 +217,7 @@ export type RoomRender = {
   style?: string | null;
   prompt_zh?: string | null;
   prompt_en?: string | null;
+  projection_mode?: RoomRenderProjectionMode | string;
   spec_json?: {
     hard_finish?: RoomHardFinish | null;
     catalog_items?: {

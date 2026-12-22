@@ -19,6 +19,75 @@ export function appendTranscribedText(
   const merged = base ? `${base}\n${cleaned}` : cleaned;
   return merged.slice(0, maxLength);
 }
+
+export type StructuredIntakeInput = {
+  text?: string;
+  address?: string;
+  renovationType?: string;
+  layoutType?: string;
+  area?: string;
+  budget?: string;
+  timeline?: string;
+  style?: string;
+  household?: string[];
+  priorities?: string[];
+};
+
+export function buildStructuredIntakeText(input: StructuredIntakeInput): string {
+  const lines: string[] = [];
+  const homeFacts = [
+    input.address?.trim() ? `小区地址：${input.address.trim()}` : "",
+    input.renovationType?.trim() ? `装修类型：${input.renovationType.trim()}` : "",
+    input.layoutType?.trim() ? `户型格局：${input.layoutType.trim()}` : "",
+    input.area?.trim() ? `建筑面积：${input.area.trim()}` : "",
+    input.budget?.trim() ? `预期预算：${input.budget.trim()}` : "",
+    input.timeline?.trim() ? `期望节奏：${input.timeline.trim()}` : "",
+  ].filter(Boolean);
+
+  const household = (input.household || []).map((v) => v.trim()).filter(Boolean);
+  const priorities = (input.priorities || []).map((v) => v.trim()).filter(Boolean);
+  const prefFacts = [
+    input.style?.trim() ? `风格倾向：${input.style.trim()}` : "",
+    household.length ? `常住成员：${household.join("、")}` : "",
+    priorities.length ? `重点改造诉求：${priorities.join("、")}` : "",
+  ].filter(Boolean);
+
+  if (homeFacts.length) {
+    lines.push(`【房屋档案】${homeFacts.join("；")}`);
+  }
+  if (prefFacts.length) {
+    lines.push(`【居住与偏好】${prefFacts.join("；")}`);
+  }
+  const freeText = (input.text || "").trim();
+  if (freeText) {
+    lines.push(freeText);
+  }
+  return lines.join("\n").slice(0, 19000);
+}
+
+export function parseIntakeBriefItems(
+  text: string | null | undefined,
+): { label: string; value: string }[] {
+  if (!text) return [];
+  const items: { label: string; value: string }[] = [];
+  for (const rawLine of text.split("\n")) {
+    const line = rawLine.trim();
+    if (!line.startsWith("【")) continue;
+    const stripped = line.replace(/^【[^】]+】/, "").trim();
+    for (const seg of stripped.split("；")) {
+      const idx = seg.indexOf("：");
+      if (idx > 0) {
+        const label = seg.slice(0, idx).trim();
+        const value = seg.slice(idx + 1).trim();
+        if (label && value) {
+          items.push({ label, value });
+        }
+      }
+    }
+  }
+  return items;
+}
+
 export async function selectFiles(
   kind: string,
   remaining: number,

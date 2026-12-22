@@ -9,6 +9,7 @@ import {
   type Intake,
   type Lead,
 } from "../../utils/api";
+import { parseIntakeBriefItems } from "../../utils/form";
 
 type Result = {
   intake: Intake;
@@ -21,6 +22,7 @@ Page({
   data: {
     id: "",
     detail: null as Result | null,
+    briefItems: [] as { label: string; value: string }[],
     analysis: null as (Analysis & { label: string; badgeClass: string }) | null,
     busy: false,
     error: "",
@@ -39,8 +41,10 @@ Page({
       }
       const detail = await request<Result>("/intakes/" + this.data.id);
       const a = detail.analyses[0];
+      const briefItems = parseIntakeBriefItems(detail.intake?.text);
       this.setData({
         detail,
+        briefItems,
         analysis: a
           ? {
               ...a,

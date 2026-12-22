@@ -942,6 +942,8 @@ export type DecoratedRender = RoomRender & {
   hasPreviewImage: boolean;
   previewSrc: string;
   updatedLabel: string;
+  isPanorama: boolean;
+  projectionLabel: string;
 };
 
 function extractRenderHighlights(render: RoomRender): string[] {
@@ -1009,6 +1011,7 @@ export function decorateRoomRenders(
         ? snapshotUrl
         : "";
     const isApproved = render.status === "approved";
+    const isPanorama = render.projection_mode === "equirectangular_360";
     return {
       ...render,
       statusLabel: renderStatusLabel(render.status),
@@ -1018,6 +1021,8 @@ export function decorateRoomRenders(
       canApprove: !isApproved,
       canRequestRevision: true,
       isApproved,
+      isPanorama,
+      projectionLabel: isPanorama ? "360° 全景" : "平面透视",
       imageUrl,
       snapshotUrl,
       preferredImageUrl,
