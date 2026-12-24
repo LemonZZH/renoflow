@@ -323,3 +323,148 @@ def test_rag_stream_emits_citation_check_and_refusal_metadata(client):
         assert any(st["kind"] == "citation_check" and st["status"] == "done" for st in payload["steps"])
     finally:
         fastapi_app.dependency_overrides.pop(dep_get_provider, None)
+
+
+def test_embeddings_batch_split_on_400_and_hash_fallback_on_outage(monkeypatch):
+    from app.services.rag import embed_texts
+
+    monkeypatch.setattr(settings, "ai_embedding_provider", "openai")
+    monkeypatch.setattr(settings, "ai_embedding_base_url", "http://embed.local/v1")
+    monkeypatch.setattr(settings, "ai_embedding_model", "bge-m3-test")
+    monkeypatch.setattr(settings, "ai_embedding_dim", 64)
+
+    # 1) Batch of 2 returns 400 -> automatically splits into single-item requests and succeeds
+    calls = []
+
+    def batch_400_single_200(url, **kwargs):
+        inputs = kwargs["json"]["input"]
+        calls.append(len(inputs))
+        if len(inputs) > 1:
+            return httpx.Response(400, request=httpx.Request("POST", url), json={"error": "batch too large"})
+        return httpx.Response(
+            200,
+            request=httpx.Request("POST", url),
+            json={"data": [{"index": 0, "embedding": [1.0] + [0.0] * 63}]},
+        )
+
+    monkeypatch.setattr("app.services.rag.httpx.post", batch_400_single_200)
+    vecs, model_name = embed_texts(["第一段施工规范", "第二段门窗验收"])
+    assert model_name == "bge-m3-test"
+    assert len(vecs) == 2
+    assert calls[0] == 2 and calls.count(1) >= 2
+
+    # 2) Upstream outage -> gracefully falls back to hash-{dim} without raising 500
+    def always_down(url, **kwargs):
+        raise httpx.ConnectError("upstream offline", request=httpx.Request("POST", url))
+
+    monkeypatch.setattr("app.services.rag.httpx.post", always_down)
+    fb_vecs, fb_model = embed_texts(["故障回退验证文本"])
+    assert fb_model == "hash-64"
+    assert len(fb_vecs) == 1 and len(fb_vecs[0]) == 64
+
+
+def test_rag_agent_discards_ungrounded_round0_draft_when_model_skips_tools(client):
+    staff = _login(client, "company_admin", "工具跳过兜底测试")
+    assert client.post(P + "/knowledge/documents", headers=staff, json={
+        "title": "老房电路专项规范",
+        "content": "# 配电标准\n老房入户总开关必须升级至 63A 漏电保护断路器，质保期明确为 8 年。",
+        "visibility": "org_shared",
+    }).status_code == 201
+
+    class SkipToolsThenGroundProvider:
+        def _request_message(self, messages, *, operation="rag_agent_chat", tools=None, tool_choice=None):
+            return {"content": "应该走流式", "tool_calls": []}, None
+
+        def _stream_round(self, messages, *, operation="rag_agent_chat", tools=None, tool_choice=None):
+            if operation == "rag_agent_chat":
+                # Simulate a small local model skipping tool_choice="auto" and hallucinating from memory
+                bad = "通常老房总开关选择 30A 即可，质保 3 年 [虚构电气规范 p.99]。"
+                yield ("delta", bad)
+                yield ("round_end", (
+                    bad,
+                    [],
+                    CallMetrics(provider="openai", model="small-7b", prompt_tokens=120, completion_tokens=30, total_tokens=150),
+                ))
+            else:
+                # Re-synthesized grounded fallback receives retrieved chunks in user prompt
+                assert "63A" in messages[-1]["content"]
+                good = "老房入户总开关必须升级至 63A 漏电保护断路器，质保期明确为 8 年 [老房电路专项规范 p.1]。"
+                yield ("delta", good)
+                yield ("round_end", (
+                    good,
+                    [],
+                    CallMetrics(provider="openai", model="small-7b", prompt_tokens=280, completion_tokens=45, total_tokens=325),
+                ))
+
+    fastapi_app.dependency_overrides[dep_get_provider] = lambda: SkipToolsThenGroundProvider()
+    try:
+        r = client.post(
+            P + "/knowledge/query",
+            headers=staff,
+            json={"query": "老房入户总开关需要升级到多少安，质保几年？", "mode": "hybrid", "use_tools": True},
+        )
+        assert r.status_code == 200, r.text
+        data = r.json()
+        assert "63A" in data["answer"] and "8 年" in data["answer"]
+        assert "30A" not in data["answer"]
+        assert data["citation_check"]["status"] == "verified"
+        assert data["citation_check"]["ungrounded_count"] == 0
+    finally:
+        fastapi_app.dependency_overrides.pop(dep_get_provider, None)
+
+
+def test_rag_multi_tool_citations_verified_across_all_collected_hits(client):
+    staff = _login(client, "company_admin", "多工具引用核验员")
+    docs = [
+        ("规范A-电路总开关", "# 电路\n入户总开关必须升级至 63A 漏电保护断路器。"),
+        ("规范B-门窗壁厚", "# 门窗\n高层住宅系统窗主型材壁厚不得低于 1.8mm。"),
+        ("规范C-淋水验收", "# 淋水\n封窗完工后必须连续执行 30 分钟高压淋水试验。"),
+    ]
+    for title, content in docs:
+        assert client.post(P + "/knowledge/documents", headers=staff, json={
+            "title": title, "content": content, "visibility": "org_shared",
+        }).status_code == 201
+
+    class MultiToolProvider:
+        def __init__(self):
+            self.turn = 0
+
+        def _request_message(self, messages, *, operation="rag_agent_chat", tools=None, tool_choice=None):
+            return {"content": "", "tool_calls": []}, None
+
+        def _stream_round(self, messages, *, operation="rag_agent_chat", tools=None, tool_choice=None):
+            self.turn += 1
+            if self.turn == 1:
+                tool_calls = [
+                    {"id": "c1", "type": "function", "function": {"name": "search_knowledge_base", "arguments": json.dumps({"query": "63A 电路总开关", "top_k": 1}, ensure_ascii=False)}},
+                    {"id": "c2", "type": "function", "function": {"name": "search_knowledge_base", "arguments": json.dumps({"query": "1.8mm 门窗壁厚", "top_k": 1}, ensure_ascii=False)}},
+                    {"id": "c3", "type": "function", "function": {"name": "search_knowledge_base", "arguments": json.dumps({"query": "30 分钟 淋水验收", "top_k": 1}, ensure_ascii=False)}},
+                ]
+                yield ("round_end", ("", tool_calls, CallMetrics(provider="openai", model="ds-multi", prompt_tokens=200, completion_tokens=60, total_tokens=260)))
+            else:
+                ans = (
+                    "1. 总开关 63A [规范A-电路总开关 p.1]。\n"
+                    "2. 型材壁厚不低于 1.8mm [规范B-门窗壁厚 p.1]。\n"
+                    "3. 淋水试验连续 30 分钟 [规范C-淋水验收 p.1]。"
+                )
+                yield ("delta", ans)
+                yield ("round_end", (ans, [], CallMetrics(provider="openai", model="ds-multi", prompt_tokens=400, completion_tokens=90, total_tokens=490)))
+
+    fastapi_app.dependency_overrides[dep_get_provider] = lambda: MultiToolProvider()
+    try:
+        # top_k=1 forces ordered_hits truncation if multi-tool collected_hits aren't preserved!
+        r = client.post(
+            P + "/knowledge/query",
+            headers=staff,
+            json={"query": "电路总开关、门窗壁厚和淋水验收标准分别是什么？", "top_k": 1, "mode": "hybrid", "use_tools": True},
+        )
+        assert r.status_code == 200, r.text
+        data = r.json()
+        cc = data["citation_check"]
+        assert cc["status"] == "verified"
+        assert cc["verified_count"] == 3
+        assert cc["ungrounded_count"] == 0
+        cited_labels = {c["citation"] for c in data["citations"]}
+        assert {"[规范A-电路总开关 p.1]", "[规范B-门窗壁厚 p.1]", "[规范C-淋水验收 p.1]"}.issubset(cited_labels)
+    finally:
+        fastapi_app.dependency_overrides.pop(dep_get_provider, None)

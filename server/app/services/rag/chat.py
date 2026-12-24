@@ -398,12 +398,13 @@ def run_knowledge_chat_stream(
             metrics = None
             try:
                 if hasattr(provider, "_stream_round"):
+                    can_stream_live = bool(round_idx > 0 or ordered_hits)
                     for s_ev, s_val in provider._stream_round(
                         messages, operation="rag_agent_chat",
                         tools=None if is_last_round else _KB_CHAT_TOOLS,
                         tool_choice=None if is_last_round else "auto",
                     ):
-                        if s_ev == "delta" and isinstance(s_val, str) and s_val:
+                        if s_ev == "delta" and isinstance(s_val, str) and s_val and can_stream_live:
                             yield ("delta", {"text": s_val})
                         elif s_ev == "round_end":
                             round_content, raw_tool_calls, metrics = s_val
@@ -477,12 +478,22 @@ def run_knowledge_chat_stream(
 
             answer_text = round_content.strip()
             answer_mode = "llm_agent" if tool_calls_log else "llm_grounded"
+            skipped_tools_ungrounded = not ordered_hits and not any(
+                t["name"] in {"list_workspace_knowledge_docs", "lookup_workspace_directory"}
+                for t in tool_calls_log
+            )
             yield ("step", record_step({
-                **running_step, "title": "生成带出处回答", "status": "done",
+                **running_step,
+                "title": "模型未主动检索，转入强制知识库检索" if skipped_tools_ungrounded else "生成带出处回答",
+                "status": "done",
                 "detail": (
-                    f"{settings.ai_model} · {usage_totals['total_tokens']} tokens"
-                    if usage_totals["total_tokens"]
-                    else f"{settings.ai_model} 已完成回答"
+                    f"{settings.ai_model} 未调用检索工具，已拦截无依据草稿并强制检索原文"
+                    if skipped_tools_ungrounded
+                    else (
+                        f"{settings.ai_model} · {usage_totals['total_tokens']} tokens"
+                        if usage_totals["total_tokens"]
+                        else f"{settings.ai_model} 已完成回答"
+                    )
                 ),
                 "latency_ms": round_ms,
             }))
@@ -493,15 +504,61 @@ def run_knowledge_chat_stream(
             for t in tool_calls_log
         )
         if not ordered_hits and (llm_failed or not used_non_kb_workspace_tool):
+            # Model either failed or skipped tool calling; NEVER keep an ungrounded parametric answer.
             yield from run_direct_retrieval("执行知识库检索")
-            if not answer_text or llm_failed:
-                ans = answer_with_citations(
-                    provider, query, ordered_hits,
-                    generate_answer=not llm_failed, history=history, mode=mode, embedding_model=embed_model,
-                )
-                answer_text, answer_mode = ans["answer"], ans["answer_mode"]
-                refused, refusal_reason = bool(ans.get("refused")), ans.get("refusal_reason")
-                grounding_info = ans.get("grounding") or grounding_info
+            grounding_info = assess_retrieval_grounding(retrieval_query, ordered_hits, mode=mode, embedding_model=embed_model)
+            if not grounding_info["grounded"]:
+                refused, refusal_reason = True, grounding_info["reason"]
+                answer_text = NO_HITS_REFUSAL_ANSWER if refusal_reason == "no_hits" else LOW_RELEVANCE_REFUSAL_ANSWER
+                answer_mode = "no_match" if refusal_reason == "no_hits" else "refused"
+            else:
+                syn_started = time.perf_counter()
+                syn_running = record_step({
+                    "id": next_step_id(),
+                    "kind": "llm",
+                    "title": "基于命中原文生成引用回答" if not llm_failed else "汇总命中原文要点",
+                    "status": "running",
+                    "detail": "依据检索切片重新生成带出处回答…",
+                    "latency_ms": 0,
+                })
+                yield ("step", syn_running)
+                if not llm_failed and ordered_hits and hasattr(provider, "_stream_round"):
+                    direct_msgs = _build_grounded_messages(query, ordered_hits, history)
+                    try:
+                        streamed_text, stream_metrics = "", None
+                        for s_ev, s_val in provider._stream_round(direct_msgs, operation="rag_answer_grounded_fallback"):
+                            if s_ev == "delta" and isinstance(s_val, str) and s_val:
+                                yield ("delta", {"text": s_val})
+                            elif s_ev == "round_end":
+                                streamed_text, _, stream_metrics = s_val
+                        answer_text, answer_mode = streamed_text.strip(), "llm_grounded"
+                        _accumulate_usage(usage_totals, stream_metrics)
+                    except Exception:
+                        ans = answer_with_citations(
+                            provider, query, ordered_hits,
+                            generate_answer=False, history=history, mode=mode, embedding_model=embed_model,
+                        )
+                        answer_text, answer_mode = ans["answer"], ans["answer_mode"]
+                        refused, refusal_reason = bool(ans.get("refused")), ans.get("refusal_reason")
+                else:
+                    ans = answer_with_citations(
+                        provider, query, ordered_hits,
+                        generate_answer=not llm_failed, history=history, mode=mode, embedding_model=embed_model,
+                    )
+                    answer_text, answer_mode = ans["answer"], ans["answer_mode"]
+                    refused, refusal_reason = bool(ans.get("refused")), ans.get("refusal_reason")
+                    grounding_info = ans.get("grounding") or grounding_info
+                    _accumulate_usage(usage_totals, getattr(provider, "last_metrics", None))
+                yield ("step", record_step({
+                    **syn_running,
+                    "status": "done",
+                    "detail": (
+                        f"{settings.ai_model} · {usage_totals['total_tokens']} tokens"
+                        if usage_totals["total_tokens"]
+                        else ("原文摘录模式" if answer_mode == "extractive" else "已完成回答")
+                    ),
+                    "latency_ms": round((time.perf_counter() - syn_started) * 1000),
+                }))
 
         if not used_non_kb_workspace_tool:
             grounding_info = assess_retrieval_grounding(retrieval_query, ordered_hits, mode=mode, embedding_model=embed_model)
@@ -582,10 +639,20 @@ def run_knowledge_chat_stream(
     if not answer_text:
         refused, refusal_reason, answer_text, answer_mode = True, (refusal_reason or "no_hits"), NO_HITS_REFUSAL_ANSWER, "no_match"
 
-    citation_check = verify_citations(answer_text, ordered_hits, refused=refused)
+    all_retrieved_hits = list(collected_hits.values()) if collected_hits else ordered_hits
+    citation_check = verify_citations(answer_text, all_retrieved_hits, refused=refused)
     if not refused and ordered_hits and citation_check["total_refs"] == 0:
         answer_text = answer_text.strip() + " " + ordered_hits[0]["citation"]
-        citation_check = verify_citations(answer_text, ordered_hits, refused=False)
+        citation_check = verify_citations(answer_text, all_retrieved_hits, refused=False)
+
+    # Ensure every verified citation from multi-tool retrieval is preserved in ordered_hits & citation pills
+    if citation_check["verified_citations"] and collected_hits:
+        verified_canonicals = {vc["canonical"] for vc in citation_check["verified_citations"]}
+        existing_ids = {h["chunk_id"] for h in ordered_hits}
+        for hit in sorted(collected_hits.values(), key=lambda x: (x["rerank_score"], x["rrf_score"]), reverse=True):
+            if hit["citation"] in verified_canonicals and hit["chunk_id"] not in existing_ids:
+                ordered_hits.append(hit)
+                existing_ids.add(hit["chunk_id"])
 
     if citation_check["ungrounded_count"] > 0:
         _log_ungrounded_citations(trace_id, query, citation_check)

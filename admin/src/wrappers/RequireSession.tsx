@@ -15,9 +15,18 @@ export default function RequireSession() {
   }, [user, location.pathname]);
   if (!user) return null;
   const customerRoute = location.pathname.startsWith('/customer');
+  const staffAdminRoute = location.pathname.startsWith('/staff');
+  const companyRoles = [
+    'company_admin',
+    'project_manager',
+    'designer',
+    'staff',
+  ];
   const permitted = customerRoute
     ? user.role === 'customer'
-    : ['company_admin', 'staff'].includes(user.role);
+    : staffAdminRoute
+      ? user.role === 'company_admin'
+      : companyRoles.includes(user.role);
   return (
     <SessionEvents>
       {permitted ? <Outlet /> : <Forbidden customer={customerRoute} />}

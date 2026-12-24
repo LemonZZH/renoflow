@@ -45,6 +45,47 @@ def _fit_dim(vec: list[float], target_dim: int) -> list[float]:
     return _l2_normalize(vec + [0.0] * (target_dim - len(vec)))
 
 
+def _post_embeddings_batch(
+    base_url: str,
+    headers: dict[str, str],
+    model: str,
+    batch: list[str],
+    dim: int,
+) -> list[list[float]]:
+    last_exc: Exception | None = None
+    for attempt in range(2):
+        try:
+            resp = httpx.post(
+                base_url + "/embeddings",
+                headers=headers,
+                json={"model": model, "input": batch},
+                timeout=settings.ai_timeout,
+            )
+            resp.raise_for_status()
+            rows = sorted(resp.json()["data"], key=lambda item: item.get("index", 0))
+            return [_fit_dim([float(x) for x in row["embedding"]], dim) for row in rows]
+        except httpx.HTTPStatusError as exc:
+            last_exc = exc
+            # If a multi-item batch got 400 (e.g. token limit / batch cap on local servers),
+            # split into single-item calls before retrying or falling back.
+            if exc.response.status_code == 400 and len(batch) > 1:
+                out: list[list[float]] = []
+                for item in batch:
+                    out.extend(_post_embeddings_batch(base_url, headers, model, [item[:1800]], dim))
+                return out
+            if exc.response.status_code in {400, 429, 500, 502, 503, 504} and attempt == 0:
+                continue
+            raise
+        except httpx.HTTPError as exc:
+            last_exc = exc
+            if attempt == 0:
+                continue
+            raise
+    if last_exc is not None:
+        raise last_exc
+    return []
+
+
 def embed_texts(texts: list[str]) -> tuple[list[list[float]], str]:
     """Generate L2-normalized embeddings via OpenAI-compatible /embeddings or local deterministic hash."""
     dim = max(64, int(settings.ai_embedding_dim))
@@ -57,19 +98,14 @@ def embed_texts(texts: list[str]) -> tuple[list[list[float]], str]:
         model = settings.ai_embedding_model
         vectors: list[list[float]] = []
         batch_size = 16
-        for start in range(0, len(texts), batch_size):
-            batch = texts[start:start + batch_size]
-            resp = httpx.post(
-                base_url + "/embeddings",
-                headers=headers,
-                json={"model": model, "input": batch},
-                timeout=settings.ai_timeout,
-            )
-            resp.raise_for_status()
-            rows = sorted(resp.json()["data"], key=lambda item: item.get("index", 0))
-            for row in rows:
-                vectors.append(_fit_dim([float(x) for x in row["embedding"]], dim))
-        return vectors, model
+        try:
+            for start in range(0, len(texts), batch_size):
+                batch = texts[start:start + batch_size]
+                vectors.extend(_post_embeddings_batch(base_url, headers, model, batch, dim))
+            return vectors, model
+        except Exception as exc:
+            logger.warning("OpenAI embedding call failed (%s), falling back to hash-%d", exc, dim)
+            return [_hash_embed_one(t, dim) for t in texts], f"hash-{dim}"
     return [_hash_embed_one(t, dim) for t in texts], f"hash-{dim}"
 
 

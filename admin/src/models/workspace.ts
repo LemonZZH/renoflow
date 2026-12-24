@@ -25,7 +25,13 @@ export default function useWorkspace() {
     let active = true;
     const user = initialState?.currentUser,
       token = initialState?.token;
-    if (!token || !user || !['company_admin', 'staff'].includes(user.role)) {
+    if (
+      !token ||
+      !user ||
+      !['company_admin', 'project_manager', 'designer', 'staff'].includes(
+        user.role,
+      )
+    ) {
       setData({ leads: [], projects: [], drafts: [], audits: [], details: [] });
       return;
     }
