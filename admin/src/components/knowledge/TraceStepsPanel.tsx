@@ -73,13 +73,12 @@ function renderCitationBadge(check?: KnowledgeCitationCheck): ReactNode {
       <Tooltip
         title={`正文共引用 ${check.total_refs} 处，已核验 ${check.verified_count} 处全部落盘`}
       >
-        <Tag
-          color="success"
-          icon={<CheckCircleFilled aria-hidden="true" />}
-          style={{ marginInlineEnd: 0 }}
-        >
-          引用已核验 {check.verified_count}/{check.total_refs}
-        </Tag>
+        <span className="rf-verdict-chip is-verified">
+          <CheckCircleFilled aria-hidden="true" />
+          <span>
+            引用已核验 {check.verified_count}/{check.total_refs}
+          </span>
+        </span>
       </Tooltip>
     );
   }
@@ -88,29 +87,18 @@ function renderCitationBadge(check?: KnowledgeCitationCheck): ReactNode {
       <Tooltip
         title={`检测到 ${check.ungrounded_count} 处未匹配检索切片的引用：${check.ungrounded_refs.join('、')}`}
       >
-        <Tag
-          color="warning"
-          icon={<ExclamationCircleFilled aria-hidden="true" />}
-          style={{ marginInlineEnd: 0 }}
-        >
-          未落盘引用 {check.ungrounded_count} 处
-        </Tag>
+        <span className="rf-verdict-chip is-warn">
+          <ExclamationCircleFilled aria-hidden="true" />
+          <span>未落盘引用 {check.ungrounded_count} 处</span>
+        </span>
       </Tooltip>
     );
   }
   if (check.status === 'refused') {
-    return (
-      <Tag color="error" style={{ marginInlineEnd: 0 }}>
-        安全拒答
-      </Tag>
-    );
+    return <span className="rf-verdict-chip is-danger">安全拒答</span>;
   }
   if (check.status === 'no_citations') {
-    return (
-      <Tag color="default" style={{ marginInlineEnd: 0 }}>
-        无正文引用
-      </Tag>
-    );
+    return <span className="rf-verdict-chip">无正文引用</span>;
   }
   return null;
 }

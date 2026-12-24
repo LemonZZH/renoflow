@@ -104,37 +104,38 @@ import Forbidden from './Forbidden';
 
 const CUSTOMER_PORTAL_THEME = {
   token: {
-    colorPrimary: '#C26D3D',
-    colorPrimaryHover: '#A8582C',
-    colorPrimaryActive: '#934B24',
-    colorInfo: '#C26D3D',
-    colorLink: '#C26D3D',
-    colorLinkHover: '#A8582C',
-    colorSuccess: '#2E6F5E',
-    colorWarning: '#C87D28',
-    colorError: '#B84233',
-    colorText: '#2C241E',
-    colorTextSecondary: '#6B5D52',
-    colorTextTertiary: '#8E7F73',
-    colorBgLayout: '#FAF7F2',
-    colorBgContainer: '#FFFDF9',
-    colorBorder: '#E8DFD3',
-    colorBorderSecondary: '#EFE8DC',
-    borderRadius: 12,
-    borderRadiusLG: 16,
+    colorPrimary: '#9E4A2B',
+    colorPrimaryHover: '#843D22',
+    colorPrimaryActive: '#6F321B',
+    colorInfo: '#9E4A2B',
+    colorLink: '#9E4A2B',
+    colorLinkHover: '#843D22',
+    colorSuccess: '#2F6B4E',
+    colorWarning: '#9E6319',
+    colorError: '#A83226',
+    colorText: '#1A1816',
+    colorTextSecondary: '#5C574F',
+    colorTextTertiary: '#7A746A',
+    colorBgLayout: '#F7F5F0',
+    colorBgContainer: '#FFFFFF',
+    colorBorder: '#DFD9CD',
+    colorBorderSecondary: '#EAE4D9',
+    borderRadius: 8,
+    borderRadiusLG: 12,
   },
   components: {
     Button: {
-      primaryShadow: '0 4px 12px rgba(194, 109, 61, 0.22)',
+      primaryShadow: 'none',
+      defaultShadow: 'none',
       fontWeight: 500,
     },
     Card: {
-      borderRadiusLG: 18,
+      borderRadiusLG: 12,
     },
     Segmented: {
-      trackBg: '#F2EBE0',
-      itemSelectedBg: '#FFFDF9',
-      itemSelectedColor: '#C26D3D',
+      trackBg: '#EFECE5',
+      itemSelectedBg: '#FFFFFF',
+      itemSelectedColor: '#9E4A2B',
     },
   },
 };
@@ -308,7 +309,9 @@ function CustomerSpace() {
                     <h2>我的装修项目</h2>
                     <p>仅展示属于您本人账号的新家工程档案。</p>
                   </div>
-                  <Tag color="orange">{projects.length} 套在建新家</Tag>
+                  <span className="rf-editorial-count">
+                    {projects.length} 套在建新家
+                  </span>
                 </div>
                 <div
                   className={`customer-project-grid ${projects.length === 1 ? 'is-single' : ''}`}

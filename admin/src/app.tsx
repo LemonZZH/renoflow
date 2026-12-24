@@ -161,23 +161,19 @@ function HeaderActions() {
 
   return (
     <div className="header-actions-bar">
-      {healthState?.model && (
-        <Tooltip title={`当前接入模型：${healthState.model}`}>
-          <Tag variant="outlined" className="header-pill header-model-tag">
+      <div className="rf-header-telemetry">
+        {healthState?.model && (
+          <Tooltip title={`当前接入模型：${healthState.model}`}>
             <span className="header-model-tag-text">{healthState.model}</span>
-          </Tag>
-        </Tooltip>
-      )}
-      <Tag
-        variant={healthState?.demo_mode ? 'filled' : 'outlined'}
-        color={healthState?.demo_mode ? 'orange' : undefined}
-        className="header-pill"
-      >
-        {envLabel}
-      </Tag>
-      <Tag variant="outlined" className="header-pill">
-        {label(currentRole)}
-      </Tag>
+          </Tooltip>
+        )}
+        <span className="rf-telemetry-sep" aria-hidden="true" />
+        <span className={healthState?.demo_mode ? 'rf-env-demo' : 'rf-env-prod'}>
+          {envLabel}
+        </span>
+        <span className="rf-telemetry-sep" aria-hidden="true" />
+        <span className="rf-role-text">{label(currentRole)}</span>
+      </div>
       <span className="header-divider" aria-hidden="true" />
       <Tooltip title="刷新">
         <Button
@@ -200,8 +196,8 @@ function HeaderActions() {
           <Avatar
             size={26}
             style={{
-              background: '#1E3A5F',
-              color: '#FFFFFF',
+              background: '#1A1816',
+              color: '#FAF8F4',
               fontWeight: 600,
               fontSize: 12,
             }}

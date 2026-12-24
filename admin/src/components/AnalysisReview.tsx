@@ -82,9 +82,11 @@ export default function AnalysisReview({
         <span className="overline">
           {`AI 辅助整理${analysis.meta_json?.model ? ' · ' + analysis.meta_json.model : ''} · 请对照原始资料`}
         </span>
-        <Space size={4} wrap>
+        <div className="rf-analysis-meta">
           {typeof facts.confidence === 'number' && analysis.status !== 'needs_review' && (
-            <Tag>置信度 {Math.round(facts.confidence * 100)}%</Tag>
+            <span className="rf-meta-chip">
+              置信度 {Math.round(facts.confidence * 100)}%
+            </span>
           )}
           {typeof analysis.meta_json?.latency_ms === 'number' && analysis.meta_json.latency_ms > 0 && (
             <Tooltip
@@ -96,32 +98,44 @@ export default function AnalysisReview({
                   : undefined
               }
             >
-              <Tag>{(analysis.meta_json.latency_ms / 1000).toFixed(1)}s</Tag>
+              <span className="rf-meta-chip">
+                {(analysis.meta_json.latency_ms / 1000).toFixed(1)}s
+              </span>
             </Tooltip>
           )}
           {typeof analysis.meta_json?.total_tokens === 'number' && analysis.meta_json.total_tokens > 0 && (
-            <Tag>{analysis.meta_json.total_tokens} tok</Tag>
+            <span className="rf-meta-chip">
+              {analysis.meta_json.total_tokens} tok
+            </span>
           )}
           {typeof analysis.meta_json?.estimated_cost === 'number' && analysis.meta_json.estimated_cost > 0 && (
-            <Tag>约 {analysis.meta_json.estimated_cost.toFixed(4)}</Tag>
+            <span className="rf-meta-chip">
+              约 {analysis.meta_json.estimated_cost.toFixed(4)}
+            </span>
           )}
-          {analysis.meta_json?.repaired && <Tag color="orange">已自动修复</Tag>}
-          {analysis.meta_json?.streamed && <Tag color="blue">SSE</Tag>}
+          {analysis.meta_json?.repaired && (
+            <span className="rf-meta-chip is-warn">已自动修复</span>
+          )}
+          {analysis.meta_json?.streamed && (
+            <span className="rf-meta-chip is-accent">SSE</span>
+          )}
           {analysis.meta_json?.tool_calls && analysis.meta_json.tool_calls.length > 0 && (
-            <Tag color="geekblue">
+            <span className="rf-meta-chip is-accent">
               工具调用 {analysis.meta_json.tool_calls.length} 次
-            </Tag>
+            </span>
           )}
           {analysis.meta_json?.error_category && (
-            <Tag color="red">异常: {analysis.meta_json.error_category}</Tag>
+            <span className="rf-meta-chip is-danger">
+              异常: {analysis.meta_json.error_category}
+            </span>
           )}
           {analysis.meta_json?.trace_id && (
-            <Tag color="default">Trace: {analysis.meta_json.trace_id}</Tag>
+            <span className="rf-meta-chip is-mono">
+              Trace: {analysis.meta_json.trace_id}
+            </span>
           )}
-          <Typography.Text type="secondary">
-            仅人工确认后生成正式行动
-          </Typography.Text>
-        </Space>
+          <span className="rf-meta-note">仅人工确认后生成正式行动</span>
+        </div>
       </div>
       {analysis.error && (
         <Alert

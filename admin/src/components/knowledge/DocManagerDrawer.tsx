@@ -302,22 +302,23 @@ export default function DocManagerDrawer({
                 />
                 <div className="rag-doc-meta">
                   <strong>{doc.title}</strong>
-                  <Space wrap size={4} style={{ marginTop: 4 }}>
-                    <Tag>{label(doc.source_type)}</Tag>
-                    <Tag
-                      color={
+                  <div className="rag-doc-subline">
+                    <span>{label(doc.source_type)}</span>
+                    <span aria-hidden="true">·</span>
+                    <span
+                      className={
                         doc.visibility === 'staff_internal'
-                          ? 'red'
-                          : doc.visibility === 'org_shared'
-                            ? 'green'
-                            : 'default'
+                          ? 'is-internal'
+                          : ''
                       }
                     >
                       {label(doc.visibility)}
-                    </Tag>
-                    <Tag>{doc.chunk_count} 切片</Tag>
-                  </Space>
-                  <small>{date(doc.created_at)}</small>
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>{doc.chunk_count} 切片</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{date(doc.created_at)}</span>
+                  </div>
                 </div>
                 <div className="rag-doc-actions">
                   <Tooltip title="查看文档索引详情">

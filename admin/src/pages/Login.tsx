@@ -22,31 +22,33 @@ const DEMO_SANDBOX_KEY = 'renoflow_demo_sandbox';
 
 const STAFF_LOGIN_THEME = {
   token: {
-    colorPrimary: '#1E3A5F',
-    colorInfo: '#2563EB',
-    colorLink: '#2563EB',
-    colorSuccess: '#059669',
-    colorText: '#0F172A',
-    colorTextSecondary: '#475569',
+    colorPrimary: '#1A1816',
+    colorPrimaryHover: '#302C28',
+    colorPrimaryActive: '#0F0E0D',
+    colorInfo: '#9E4A2B',
+    colorLink: '#9E4A2B',
+    colorSuccess: '#2F6B4E',
+    colorText: '#1A1816',
+    colorTextSecondary: '#5C574F',
     colorBgContainer: '#FFFFFF',
-    colorBorder: '#CBD5E1',
-    borderRadius: 10,
+    colorBorder: '#DFD9CD',
+    borderRadius: 8,
   },
 };
 
 const CUSTOMER_LOGIN_THEME = {
   token: {
-    colorPrimary: '#C26D3D',
-    colorPrimaryHover: '#A8582C',
-    colorPrimaryActive: '#934B24',
-    colorInfo: '#C26D3D',
-    colorLink: '#C26D3D',
-    colorSuccess: '#2E6F5E',
-    colorText: '#2C241E',
-    colorTextSecondary: '#6B5D52',
-    colorBgContainer: '#FFFDF9',
-    colorBorder: '#E8DFD3',
-    borderRadius: 12,
+    colorPrimary: '#9E4A2B',
+    colorPrimaryHover: '#843D22',
+    colorPrimaryActive: '#6F321B',
+    colorInfo: '#9E4A2B',
+    colorLink: '#9E4A2B',
+    colorSuccess: '#2F6B4E',
+    colorText: '#1A1816',
+    colorTextSecondary: '#5C574F',
+    colorBgContainer: '#FFFFFF',
+    colorBorder: '#DFD9CD',
+    borderRadius: 8,
   },
 };
 

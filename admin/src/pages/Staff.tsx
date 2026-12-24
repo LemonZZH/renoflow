@@ -29,11 +29,11 @@ import {
   type Staff,
 } from '@/services/api';
 
-const ROLE_COLORS: Record<string, string> = {
-  company_admin: 'gold',
-  project_manager: 'blue',
-  designer: 'purple',
-  staff: 'cyan',
+const ROLE_TONES: Record<string, string> = {
+  company_admin: 'is-admin',
+  project_manager: 'is-pm',
+  designer: 'is-designer',
+  staff: 'is-staff',
 };
 
 function errorText(error: unknown) {
@@ -91,7 +91,9 @@ export default function StaffPage() {
       title: '角色',
       dataIndex: 'role',
       render: (_, row) => (
-        <Tag color={ROLE_COLORS[row.role] || 'default'}>{label(row.role)}</Tag>
+        <span className={`rf-role-badge ${ROLE_TONES[row.role] || 'is-staff'}`}>
+          {label(row.role)}
+        </span>
       ),
     },
     {
@@ -116,13 +118,9 @@ export default function StaffPage() {
       dataIndex: 'is_active',
       render: (_, row) =>
         row.is_active ? (
-          <Tag color="success" icon={<CheckCircleOutlined aria-hidden="true" />}>
-            启用
-          </Tag>
+          <span className="rf-status-badge is-success">启用</span>
         ) : (
-          <Tag color="default" icon={<StopOutlined aria-hidden="true" />}>
-            已停用
-          </Tag>
+          <span className="rf-status-badge is-neutral">已停用</span>
         ),
     },
     {

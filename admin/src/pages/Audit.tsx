@@ -85,13 +85,11 @@ const entityLabels: Record<string, string> = {
   knowledge_sessions: '知识库对话',
 };
 
-function actionColor(action: string): string {
-  if (action.includes('rag') || action.includes('knowledge')) return 'blue';
-  if (action.includes('extract') || action.includes('generate')) return 'geekblue';
-  if (action.includes('approve') || action.includes('convert') || action.includes('activated')) return 'green';
-  if (action.includes('delete') || action.includes('deactivated')) return 'red';
-  if (action.includes('login')) return 'default';
-  return 'cyan';
+function actionTone(action: string): string {
+  if (action.includes('delete') || action.includes('deactivated')) return 'is-danger';
+  if (action.includes('approve') || action.includes('convert') || action.includes('activated')) return 'is-success';
+  if (action.includes('rag') || action.includes('knowledge') || action.includes('extract') || action.includes('generate')) return 'is-accent';
+  return 'is-neutral';
 }
 
 function shortEntityId(value?: string | null): string {
@@ -318,63 +316,52 @@ export default function AuditPage() {
               </div>
               <div className="obs-metric-tile">
                 <div className="ant-statistic-title">容灾降级 / 异常分布</div>
-                <div style={{ marginTop: 6 }}>
-                  <Space size={4} wrap>
-                    <Tag color={fallbackRuns > 0 ? 'orange' : 'blue'}>
-                      主备切换: {fallbackRuns} 次
-                    </Tag>
-                    {errorEntries.length ? (
-                      errorEntries.map(([cat, count]) => (
-                        <Tag key={cat} color="red">
-                          {errorLabels[cat] || cat}: {count}
-                        </Tag>
-                      ))
-                    ) : (
-                      <Tag color="green">无异常降级</Tag>
-                    )}
-                  </Space>
+                <div className="obs-health-pills">
+                  <span className={`rf-meta-chip ${fallbackRuns > 0 ? 'is-warn' : ''}`}>
+                    主备切换: {fallbackRuns} 次
+                  </span>
+                  {errorEntries.length ? (
+                    errorEntries.map(([cat, count]) => (
+                      <span key={cat} className="rf-meta-chip is-danger">
+                        {errorLabels[cat] || cat}: {count}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="rf-status-badge is-success">无异常降级</span>
+                  )}
                 </div>
               </div>
             </div>
             {summary.recent_traces.some((item) => item.trace_id) && (
-              <div>
-                <Typography.Text type="secondary" style={{ marginRight: 8 }}>
-                  最近 Trace（点击查看阶段耗时与事件链）：
-                </Typography.Text>
-                <Space size={6} wrap style={{ marginTop: 4 }}>
+              <div className="obs-recent-traces">
+                <span className="obs-traces-label">最近 Trace</span>
+                <div className="obs-traces-list">
                   {summary.recent_traces
                     .filter((item) => item.trace_id)
                     .slice(0, 8)
                     .map((item) => (
-                      <Button
+                      <button
+                        type="button"
+                        className="rf-trace-pill-btn"
                         key={`${item.analysis_id}-${item.trace_id}`}
-                        size="small"
-                        type="default"
                         onClick={() => void openTrace(item.trace_id)}
                       >
-                        <Space size={4}>
-                          <span>{item.trace_id}</span>
-                          <Tag
-                            color={
-                              item.status === 'needs_review'
-                                ? 'red'
-                                : item.status === 'approved'
-                                  ? 'green'
-                                  : 'blue'
-                            }
-                            style={{ marginInlineEnd: 0 }}
-                          >
-                            {item.latency_ms}ms
-                          </Tag>
-                          {item.fallback_used && (
-                            <Tag color="orange" style={{ marginInlineEnd: 0 }}>
-                              备模
-                            </Tag>
-                          )}
-                        </Space>
-                      </Button>
+                        <code>{item.trace_id}</code>
+                        <span
+                          className={
+                            item.status === 'needs_review'
+                              ? 'is-danger'
+                              : item.status === 'approved'
+                                ? 'is-success'
+                                : ''
+                          }
+                        >
+                          {item.latency_ms}ms
+                        </span>
+                        {item.fallback_used && <em className="is-warn">备模</em>}
+                      </button>
                     ))}
-                </Space>
+                </div>
               </div>
             )}
           </Space>
@@ -392,9 +379,9 @@ export default function AuditPage() {
               Object.entries(names).map(([k, v]) => [k, { text: v }]),
             ),
             render: (_, r) => (
-              <Tag color={actionColor(r.action)}>
+              <span className={`rf-audit-action ${actionTone(r.action)}`}>
                 {names[r.action] || r.action}
-              </Tag>
+              </span>
             ),
           },
           {
@@ -450,10 +437,11 @@ export default function AuditPage() {
                 return <Typography.Text type="secondary">-</Typography.Text>;
               }
               return (
-                <Space size={4} wrap>
-                  {tok > 0 && <Tag color="geekblue">{tok.toLocaleString()} tok</Tag>}
-                  {ms > 0 && <Tag>{ms} ms</Tag>}
-                </Space>
+                <span className="rf-token-meta">
+                  {tok > 0 && <span>{tok.toLocaleString()} tok</span>}
+                  {tok > 0 && ms > 0 && <i aria-hidden="true">·</i>}
+                  {ms > 0 && <span>{ms} ms</span>}
+                </span>
               );
             },
           },
@@ -501,7 +489,7 @@ export default function AuditPage() {
         )}
         onSubmit={setQuery}
         onReset={() => setQuery({})}
-        search={{ defaultCollapsed: false }}
+        search={{ defaultCollapsed: true, labelWidth: 'auto' }}
         options={{
           reload: () => {
             w.refresh();

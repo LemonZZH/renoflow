@@ -4,24 +4,20 @@ import { Alert, App, Button, Empty, Spin, Tag } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { api, label, type Project } from '@/services/api';
 export function Status({ value }: { value: string }) {
-  const color = [
+  const tone = [
     'approved',
     'done',
     'confirmed',
     'qualified',
     'published',
   ].includes(value)
-    ? 'success'
+    ? 'is-success'
     : ['needs_review', 'rejected'].includes(value)
-      ? 'error'
+      ? 'is-danger'
       : ['completed', 'awaiting_customer', 'requested', 'new'].includes(value)
-        ? 'warning'
-        : undefined;
-  return (
-    <Tag variant="filled" color={color}>
-      {label(value)}
-    </Tag>
-  );
+        ? 'is-warning'
+        : 'is-neutral';
+  return <span className={`rf-status-badge ${tone}`}>{label(value)}</span>;
 }
 export function Blank({
   text,

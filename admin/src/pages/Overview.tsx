@@ -151,9 +151,9 @@ export default function Overview() {
           <SectionTitle
             title="项目任务进展"
             extra={
-              <Tag>
+              <span className="rf-editorial-count">
                 {doneCount} / {active.length} 项已完成
-              </Tag>
+              </span>
             }
           />
           <div className="distribution-body">
@@ -300,8 +300,9 @@ export default function Overview() {
             {
               title: '',
               valueType: 'option',
+              width: 76,
               render: (_, l) => (
-                <Link to={'/leads/' + l.id}>
+                <Link to={'/leads/' + l.id} className="rf-nowrap-link">
                   查看
                 </Link>
               ),
