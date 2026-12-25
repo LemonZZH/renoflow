@@ -29,15 +29,21 @@
     "list": [
       {
         "pagePath": "pages/index/index",
-        "text": "我的家"
+        "text": "我的家",
+        "iconPath": "assets/tab/home.png",
+        "selectedIconPath": "assets/tab/home-active.png"
       },
       {
         "pagePath": "pages/projects/projects",
-        "text": "装修项目"
+        "text": "装修项目",
+        "iconPath": "assets/tab/projects.png",
+        "selectedIconPath": "assets/tab/projects-active.png"
       },
       {
         "pagePath": "pages/privacy/privacy",
-        "text": "资料与隐私"
+        "text": "资料与隐私",
+        "iconPath": "assets/tab/privacy.png",
+        "selectedIconPath": "assets/tab/privacy-active.png"
       }
     ]
   }
