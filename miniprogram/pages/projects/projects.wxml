@@ -1,5 +1,5 @@
 <view class="page">
-  <view class="heading">让家，一步步成形。</view>
+  <view class="heading">我的装修项目</view>
   <view class="sub">当前共有 {{projects.length}} 个专属装修项目档案</view>
 
   <view class="section-title">
@@ -9,7 +9,7 @@
 
   <view class="card project-list-card" wx:for="{{projects}}" wx:key="id">
     <view class="row">
-      <view class="pill pill-terracotta">新家档案 #{{index + 1}}</view>
+      <view class="receipt-label">档案 {{index + 1}}</view>
       <view class="badge {{item.badgeClass}}">{{item.label}}</view>
     </view>
     <view class="hero-title" style="font-size: 32rpx; margin-top: 16rpx;">{{item.name}}</view>
@@ -22,12 +22,12 @@
       </view>
       <progress
         percent="{{summary.percent}}"
-        activeColor="#2E6F5E"
-        backgroundColor="#E6D9C9"
+        activeColor="#2F6B4E"
+        backgroundColor="#EAE4D9"
         stroke-width="5"
-        border-radius="999"
+        border-radius="4"
       />
-      <view wx:if="{{summary.waiting}}" class="muted" style="color: #C97A16; margin-top: 10rpx; font-weight: 600;">
+      <view wx:if="{{summary.waiting}}" class="muted" style="color: #9E4A2B; margin-top: 10rpx; font-weight: 500;">
         有 {{summary.waiting}} 项变更待您确认
       </view>
     </view>

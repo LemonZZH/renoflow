@@ -2,33 +2,26 @@
   <view class="app-header">
     <view>
       <view class="brand-row">
-        <view class="brand">RenoFlow</view>
-        <view class="brand-tag">我的家</view>
+        <view class="brand">RenoFlow · 我的家</view>
       </view>
-      <view class="muted">温暖透明的每一步装修交付</view>
+      <view class="muted">透明可查的装修交付档案</view>
     </view>
     <view class="profile-mark">家</view>
   </view>
 
-  <view class="home-greeting">
-    <view class="heading">把理想中的家，一步步照进现实。</view>
-  </view>
-
   <view class="hero-card">
     <view wx:if="{{project}}">
-      <view class="row">
-        <view class="hero-kicker">当前装修项目</view>
+      <view class="row-start">
+        <view class="hero-title" style="flex: 1; margin-top: 0;">{{project.name}}</view>
         <view class="badge {{summary ? summary.statusClass : 'badge-terracotta'}}">{{summary ? summary.status : '已立项'}}</view>
       </view>
-      <view class="hero-title">{{project.name}}</view>
       <view class="hero-address">{{project.address || '施工地址待双方确认'}}</view>
     </view>
     <view wx:else>
-      <view class="row">
-        <view class="hero-kicker">开启新家规划</view>
-        <view class="badge badge-sage">AI 辅助，人工核对</view>
+      <view class="row-start">
+        <view class="hero-title" style="flex: 1; margin-top: 0;">建立您的新家装修档案</view>
+        <view class="badge badge-sage">人工核对</view>
       </view>
-      <view class="hero-title">告诉我们您对家的期待</view>
       <view class="hero-address">支持文字描述、户型图与灵感参考，确认后为您建立专属装修档案。</view>
     </view>
 
@@ -53,10 +46,10 @@
       </view>
       <progress
         percent="{{summary.percent}}"
-        activeColor="#2E6F5E"
-        backgroundColor="#EAE0D5"
-        stroke-width="6"
-        border-radius="999"
+        activeColor="#2F6B4E"
+        backgroundColor="#EAE4D9"
+        stroke-width="5"
+        border-radius="4"
       />
       <view class="snapshot-stats">
         <view class="stat-tile">
@@ -91,7 +84,6 @@
     class="confirmation-callout"
     bindtap="openPendingChange"
   >
-    <view class="callout-icon">!</view>
     <view class="callout-copy">
       <view class="callout-title">有 {{summary.waiting}} 项变更等待您确认</view>
       <view class="callout-sub">核对费用与工期影响后由您最终拍板</view>
@@ -99,22 +91,34 @@
     <view class="callout-action">去确认</view>
   </view>
 
-  <view class="quick-grid">
-    <button class="quick-card" hover-class="button-hover" bindtap="projects">
-      <view class="quick-kicker">档案</view>
-      <view class="quick-title">我的项目</view>
-      <view class="quick-sub">{{projectCount}} 个在建</view>
+  <view class="quick-list">
+    <button class="quick-row" hover-class="button-hover" bindtap="projects">
+      <view class="quick-row-main">
+        <view class="quick-title">我的项目</view>
+        <view class="quick-sub">{{projectCount}} 个在建档案</view>
+      </view>
+      <view class="quick-row-right">
+        <text class="quick-arrow">›</text>
+      </view>
     </button>
-    <button class="quick-card {{summary && summary.waiting ? 'is-alert' : ''}}" hover-class="button-hover" bindtap="openPendingChange">
-      <view wx:if="{{summary && summary.waiting}}" class="quick-dot">{{summary.waiting}}</view>
-      <view class="quick-kicker">确认</view>
-      <view class="quick-title">工程变更</view>
-      <view class="quick-sub">{{summary && summary.waiting ? summary.waiting + ' 项待确认' : '当前无待办'}}</view>
+    <button class="quick-row {{summary && summary.waiting ? 'is-alert' : ''}}" hover-class="button-hover" bindtap="openPendingChange">
+      <view class="quick-row-main">
+        <view class="quick-title">工程变更</view>
+        <view class="quick-sub">{{summary && summary.waiting ? summary.waiting + ' 项待您确认' : '当前无待办'}}</view>
+      </view>
+      <view class="quick-row-right">
+        <text wx:if="{{summary && summary.waiting}}" class="quick-count">{{summary.waiting}}</text>
+        <text class="quick-arrow">›</text>
+      </view>
     </button>
-    <navigator class="quick-card" hover-class="button-hover" url="/pages/privacy/privacy" open-type="switchTab">
-      <view class="quick-kicker">权限</view>
-      <view class="quick-title">资料与隐私</view>
-      <view class="quick-sub">授权可控</view>
+    <navigator class="quick-row" hover-class="button-hover" url="/pages/privacy/privacy" open-type="switchTab">
+      <view class="quick-row-main">
+        <view class="quick-title">资料与隐私</view>
+        <view class="quick-sub">授权边界清晰可控</view>
+      </view>
+      <view class="quick-row-right">
+        <text class="quick-arrow">›</text>
+      </view>
     </navigator>
   </view>
 

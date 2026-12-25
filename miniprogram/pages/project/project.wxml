@@ -8,27 +8,18 @@
     class="service-banner {{serviceBanner.isVip ? 'service-vip' : 'service-standard'}}"
   >
     <view class="service-banner-top">
-      <view class="service-banner-title-row">
-        <view class="service-crown">{{serviceBanner.isVip ? 'VIP' : 'STD'}}</view>
-        <view class="service-banner-title">{{serviceBanner.headline}}</view>
-      </view>
+      <view class="service-banner-title">{{serviceBanner.headline}}</view>
       <view class="badge {{serviceBanner.isVip ? 'badge-vip' : ''}}">{{serviceBanner.badgeText}}</view>
     </view>
     <view class="service-banner-sub">{{serviceBanner.subtitle}}</view>
-    <view class="service-chip-row" wx:if="{{serviceBanner.benefits.length}}">
-      <view
-        wx:for="{{serviceBanner.benefits}}"
-        wx:key="*this"
-        class="service-chip {{serviceBanner.isVip ? 'vip' : ''}}"
-      >
-        {{serviceBanner.isVip ? '✓ ' : '· '}}{{item}}
-      </view>
+    <view class="service-meta-line" wx:if="{{serviceBanner.benefits.length}}">
+      <text wx:for="{{serviceBanner.benefits}}" wx:key="*this" class="service-meta-item">{{item}}{{index < serviceBanner.benefits.length - 1 ? ' · ' : ''}}</text>
     </view>
   </view>
 
   <view class="hero-card" wx:if="{{summary}}">
     <view class="row">
-      <view class="hero-kicker">整体任务进展</view>
+      <view class="card-title" style="margin-bottom: 0;">施工进度总览</view>
       <view class="badge {{summary.statusClass}}">{{summary.status}}</view>
     </view>
 
@@ -52,10 +43,10 @@
     </view>
     <progress
       percent="{{summary.percent}}"
-      activeColor="#2E6F5E"
-      backgroundColor="#EAE0D5"
-      stroke-width="6"
-      border-radius="999"
+      activeColor="#2F6B4E"
+      backgroundColor="#EAE4D9"
+      stroke-width="5"
+      border-radius="4"
     />
     <view class="snapshot-stats">
       <view class="stat-tile">
@@ -78,7 +69,6 @@
     class="confirmation-callout"
     bindtap="openFirstWaitingChange"
   >
-    <view class="callout-icon">!</view>
     <view class="callout-copy">
       <view class="callout-title">有 {{summary.waiting}} 项变更等待您确认</view>
       <view class="callout-sub">核对费用与工期影响后再作决定</view>
@@ -201,10 +191,10 @@
 
         <progress
           percent="{{selectedRoom.progress_pct}}"
-          activeColor="{{selectedRoom.toneClass === 'tone-done' ? '#2E6F5E' : '#C26D3D'}}"
-          backgroundColor="#E5D8C9"
+          activeColor="{{selectedRoom.toneClass === 'tone-done' ? '#2F6B4E' : '#9E4A2B'}}"
+          backgroundColor="#EAE4D9"
           stroke-width="5"
-          border-radius="999"
+          border-radius="4"
         />
 
         <view class="inspector-material" wx:if="{{selectedRoom.material_note}}">
@@ -365,9 +355,9 @@
             bindtap="approveRender"
             disabled="{{reviewBusyId === item.id}}"
           >
-            ✓ 确认满意
+            确认满意
           </button>
-          <view wx:else class="render-approved-note">✓ 您已确认满意</view>
+          <view wx:else class="render-approved-note">已确认满意</view>
           <button
             class="render-btn-revise"
             hover-class="button-hover"
@@ -560,10 +550,10 @@
       </button>
     </view>
     <view class="empty compact" wx:if="{{!detail.changes.length}}">暂无变更记录。</view>
-    <button class="secondary" hover-class="button-hover" bindtap="change">＋ 提出新的变更想法</button>
+    <button class="secondary" hover-class="button-hover" bindtap="change">提出新的变更想法</button>
   </view>
 
-  <button class="primary" hover-class="button-hover" bindtap="supplement">＋ 补充文字 / 图片 / 文件</button>
+  <button class="primary" hover-class="button-hover" bindtap="supplement">补充文字 / 图片 / 文件</button>
 
   <view wx:if="{{detail}}" class="card consent-card">
     <view class="row">

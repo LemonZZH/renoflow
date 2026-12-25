@@ -4,25 +4,16 @@
 
   <view class="card trust-ledger">
     <view class="trust-ledger-item">
-      <view class="trust-head">
-        <view class="badge badge-sage">主动提交边界</view>
-      </view>
       <view class="card-title">仅处理主动提交的资料</view>
       <view class="body">仅接收您主动填写的文字、粘贴内容及选择的图片或聊天文件。绝不读取个人微信完整聊天记录，也不在页面加载时读取剪贴板。</view>
     </view>
 
     <view class="trust-ledger-item">
-      <view class="trust-head">
-        <view class="badge badge-terracotta">人工核对把关</view>
-      </view>
       <view class="card-title">AI 辅助整理与人工核对把关</view>
       <view class="body">提交的文本与附件会经由部署方配置的 AI 服务做结构化整理，但所有立项、预算、工期与变更均须人工与您核对确认后生效。</view>
     </view>
 
     <view class="trust-ledger-item">
-      <view class="trust-head">
-        <view class="badge badge-amber">独立授权分离</view>
-      </view>
       <view class="card-title">营销与装修服务授权分离</view>
       <view class="body">不授权营销不影响任何装修交付。即使曾授权生成脱敏案例草稿，您也可以在需求结果或项目详情中随时撤回并删除已有草稿。</view>
     </view>

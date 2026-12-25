@@ -247,13 +247,13 @@
   <view class="card">
     <checkbox-group bindchange="consent">
       <label class="checkline">
-        <checkbox value="yes" checked="{{consent}}" color="#C26D3D" />
+        <checkbox value="yes" checked="{{consent}}" color="#9E4A2B" />
         <text>我同意将主动提交的资料用于装修需求整理与项目服务，并由部署方配置的 AI 服务辅助处理。</text>
       </label>
     </checkbox-group>
     <checkbox-group wx:if="{{!projectId}}" bindchange="marketing">
       <label class="checkline">
-        <checkbox value="yes" checked="{{marketing}}" color="#2E6F5E" />
+        <checkbox value="yes" checked="{{marketing}}" color="#2F6B4E" />
         <text>另行授权使用脱敏后的已确认资料生成案例草稿（可选、可随时撤回，不影响项目服务）。</text>
       </label>
     </checkbox-group>

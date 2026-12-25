@@ -1,8 +1,7 @@
 <view class="page">
   <view class="result-header">
-    <view class="badge badge-sage">{{detail ? '已安全存档' : '同步中'}}</view>
-    <view class="heading">{{detail ? '需求已安心存档' : '正在读取整理结果'}}</view>
-    <view class="muted receipt-id" style="margin-top: 4rpx;">档案编号 {{id}}</view>
+    <view class="heading">{{detail ? '需求已存档' : '正在读取整理结果'}}</view>
+    <view class="muted receipt-id" style="margin-top: 6rpx;">档案编号 {{id}}</view>
   </view>
 
   <view wx:if="{{error}}" class="tip tip-amber">{{error}}</view>
@@ -22,7 +21,7 @@
       <view class="card-title" style="margin-bottom: 0;">AI 需求整理摘要</view>
       <view class="badge {{analysis ? analysis.badgeClass : ''}}">{{analysis ? analysis.label : '待整理'}}</view>
     </view>
-    <view class="tip tip-sage">整理结果由工作人员复核确认后，才会进入立项与施工排期。</view>
+    <view class="editorial-note">整理结果由工作人员复核确认后，才会进入立项与施工排期。</view>
     <view class="body">{{analysis && analysis.result_json && analysis.result_json.summary ? analysis.result_json.summary : '可点击下方按钮发起或重试 AI 整理，工作人员也可人工补充。'}}</view>
     <view wx:if="{{analysis && analysis.error}}" class="tip tip-amber">{{analysis.error}}</view>
 

@@ -2448,3 +2448,685 @@ checkbox {
   gap: 10rpx;
   flex: 1;
 }
+
+
+/* ==========================================================================
+   RenoFlow Mini 3.0 · Warm Architectural Paper × Drafting Ink Redesign
+   Aligned with PC 3.0: #F7F5F0 paper, #1A1816 ink, #9E4A2B terracotta,
+   single-declaration 1px hairline elevation, zero box-in-box, zero AI slop
+   ========================================================================== */
+
+page {
+  background: #F7F5F0;
+  color: #1A1816;
+}
+
+.page {
+  padding: 28rpx 32rpx calc(56rpx + env(safe-area-inset-bottom));
+}
+
+/* --- Header & Editorial Headings --- */
+
+.app-header {
+  padding-bottom: 24rpx;
+  margin-bottom: 24rpx;
+  border-bottom: 1rpx solid #E5DFD4;
+}
+
+.brand {
+  font-size: 34rpx;
+  font-weight: 700;
+  letter-spacing: -0.5rpx;
+  color: #1A1816;
+}
+
+.profile-mark {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 12rpx;
+  background: #1A1816;
+  color: #FAF8F4;
+  font-size: 26rpx;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.heading {
+  font-size: 40rpx;
+  font-weight: 700;
+  letter-spacing: -0.6rpx;
+  line-height: 1.28;
+  color: #1A1816;
+}
+
+.sub,
+.muted {
+  color: #706A60;
+}
+
+.card-title {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #1A1816;
+  letter-spacing: -0.2rpx;
+}
+
+.body {
+  color: #3D3933;
+  line-height: 1.68;
+}
+
+/* --- Single-Declaration Elevation (1px Hairline, Zero Drop Shadows) --- */
+
+.card,
+.hero-card,
+.empty-card,
+.upload,
+.service-banner {
+  background: #FFFFFF;
+  border: 1rpx solid #E5DFD4;
+  border-radius: 16rpx;
+  box-shadow: none;
+  padding: 32rpx;
+}
+
+.hero-card {
+  margin-bottom: 24rpx;
+}
+
+.hero-title {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: #1A1816;
+  letter-spacing: -0.3rpx;
+}
+
+.hero-address {
+  color: #706A60;
+  font-size: 25rpx;
+  margin-top: 8rpx;
+}
+
+/* --- Flat Hairline Stepper (No Inner Box Border) --- */
+
+.stepper {
+  background: transparent;
+  border: none;
+  border-top: 1rpx solid #EAE4D9;
+  border-bottom: 1rpx solid #EAE4D9;
+  border-radius: 0;
+  padding: 24rpx 0;
+  margin: 24rpx 0;
+}
+
+.stepper-dot {
+  width: 40rpx;
+  height: 40rpx;
+  font-size: 21rpx;
+  font-weight: 600;
+  background: #F2EEE6;
+  color: #706A60;
+  border: 1rpx solid #DFD9CD;
+}
+
+.stepper-dot.done {
+  background: #2F6B4E;
+  border-color: #2F6B4E;
+  color: #FFFFFF;
+}
+
+.stepper-dot.current {
+  background: #9E4A2B;
+  border-color: #9E4A2B;
+  color: #FFFFFF;
+  box-shadow: none;
+}
+
+.stepper-line {
+  background: #E5DFD4;
+}
+
+.stepper-line.done {
+  background: #2F6B4E;
+}
+
+.stepper-label {
+  color: #706A60;
+  font-size: 22rpx;
+}
+
+.stepper-label.current {
+  color: #1A1816;
+  font-weight: 600;
+}
+
+/* --- Unified 3-Column Hairline Snapshot Ledger (Kills 3 Nested Mini-Cards) --- */
+
+.progress-number {
+  font-size: 52rpx;
+  font-weight: 700;
+  color: #1A1816;
+  font-variant-numeric: tabular-nums;
+}
+
+.progress-unit {
+  color: #706A60;
+}
+
+.snapshot-stats {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  margin: 24rpx 0 28rpx;
+  border: 1rpx solid #E5DFD4;
+  border-radius: 12rpx;
+  background: #FAF8F4;
+  overflow: hidden;
+}
+
+.stat-tile {
+  flex: 1;
+  background: transparent;
+  border: none;
+  border-right: 1rpx solid #E5DFD4;
+  border-radius: 0;
+  padding: 20rpx 12rpx;
+  box-shadow: none;
+}
+
+.stat-tile:last-child {
+  border-right: none;
+}
+
+.stat-tile.alert {
+  background: #F6EDE8;
+}
+
+.stat-tile .metric-value {
+  font-size: 36rpx;
+  font-weight: 700;
+  color: #1A1816;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-tile.alert .metric-value {
+  color: #9E4A2B;
+}
+
+/* --- Crisp Architectural Buttons (Replaces 999rpx Bubbly Pill Buttons) --- */
+
+button.primary {
+  background: #1A1816;
+  color: #FAF8F4;
+  border-radius: 12rpx;
+  height: 86rpx;
+  line-height: 86rpx;
+  font-size: 29rpx;
+  font-weight: 600;
+  box-shadow: none;
+  border: none;
+}
+
+button.secondary,
+button.soft-button {
+  background: #FFFFFF;
+  color: #1A1816;
+  border: 1rpx solid #D4CCBE;
+  border-radius: 12rpx;
+  height: 82rpx;
+  line-height: 80rpx;
+  font-size: 28rpx;
+  font-weight: 500;
+  box-shadow: none;
+}
+
+button.soft-button {
+  background: #FAF8F4;
+  border-color: #E5DFD4;
+}
+
+button.danger-button {
+  background: #FFFFFF;
+  color: #A83226;
+  border: 1rpx solid #E4BCB7;
+  border-radius: 12rpx;
+  height: 82rpx;
+  line-height: 80rpx;
+  font-size: 28rpx;
+  font-weight: 500;
+  box-shadow: none;
+}
+
+.button-hover {
+  transform: scale(0.985);
+  opacity: 0.9;
+}
+
+/* --- Native Hairline Action List (Replaces 3-Card Quick Grid) --- */
+
+.quick-list {
+  background: #FFFFFF;
+  border: 1rpx solid #E5DFD4;
+  border-radius: 16rpx;
+  overflow: hidden;
+  margin-bottom: 24rpx;
+}
+
+.quick-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100% !important;
+  margin: 0 !important;
+  padding: 26rpx 32rpx !important;
+  background: #FFFFFF !important;
+  border: none !important;
+  border-bottom: 1rpx solid #EAE4D9 !important;
+  border-radius: 0 !important;
+  text-align: left;
+  line-height: 1.4 !important;
+  box-sizing: border-box;
+}
+
+.quick-row::after {
+  border: none;
+}
+
+.quick-row:last-child {
+  border-bottom: none !important;
+}
+
+.quick-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+
+.quick-row .quick-title {
+  font-size: 29rpx;
+  font-weight: 600;
+  color: #1A1816;
+  margin: 0;
+}
+
+.quick-row .quick-sub {
+  font-size: 23rpx;
+  color: #706A60;
+  margin: 0;
+}
+
+.quick-row.is-alert .quick-sub {
+  color: #9E4A2B;
+  font-weight: 500;
+}
+
+.quick-row-right {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.quick-count {
+  min-width: 36rpx;
+  height: 36rpx;
+  line-height: 36rpx;
+  text-align: center;
+  padding: 0 10rpx;
+  border-radius: 8rpx;
+  background: #9E4A2B;
+  color: #FFFFFF;
+  font-size: 22rpx;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.quick-arrow {
+  font-size: 34rpx;
+  color: #B4ABA0;
+  font-weight: 400;
+}
+
+/* --- Restrained Badges & Pills (Desaturated Mineral Pigments) --- */
+
+.badge,
+.pill {
+  background: #F2EEE6;
+  color: #4A453E;
+  border: 1rpx solid #E5DFD4;
+  border-radius: 8rpx;
+  font-size: 22rpx;
+  font-weight: 500;
+  padding: 4rpx 14rpx;
+}
+
+.badge-terracotta,
+.pill-terracotta,
+.badge-vip {
+  background: #F6EDE8;
+  border-color: #DFC3B5;
+  color: #9E4A2B;
+}
+
+.badge-sage,
+.pill-sage {
+  background: #EEF5F1;
+  border-color: #C5DFD0;
+  color: #2F6B4E;
+}
+
+.badge-amber,
+.pill-amber {
+  background: #FAF3E6;
+  border-color: #EBD5AD;
+  color: #9E6319;
+}
+
+.badge-danger {
+  background: #FBF0EE;
+  border-color: #ECC5BF;
+  color: #A83226;
+}
+
+/* --- Quiet Confirmation Callout (No Square Warning Icon Box) --- */
+
+.confirmation-callout {
+  background: #F6EDE8;
+  border: 1rpx solid #DFC3B5;
+  border-radius: 14rpx;
+  padding: 24rpx 28rpx;
+  margin-bottom: 24rpx;
+  box-shadow: none;
+}
+
+.callout-title {
+  color: #1A1816;
+  font-size: 28rpx;
+  font-weight: 600;
+}
+
+.callout-sub {
+  color: #5C574F;
+  font-size: 23rpx;
+}
+
+.callout-action {
+  background: #9E4A2B;
+  color: #FFFFFF;
+  border-radius: 8rpx;
+  padding: 10rpx 22rpx;
+  font-size: 24rpx;
+  font-weight: 600;
+}
+
+/* --- Intake Form & Crisp Selectable Chips --- */
+
+input,
+textarea {
+  background: #FAF8F4;
+  border: 1rpx solid #DFD9CD;
+  border-radius: 10rpx;
+  color: #1A1816;
+}
+
+.chip-btn {
+  background: #FAF8F4;
+  border: 1rpx solid #DFD9CD;
+  color: #4A453E;
+  border-radius: 8rpx;
+  font-size: 25rpx;
+  font-weight: 500;
+}
+
+.chip-btn.active {
+  background: #1A1816;
+  border-color: #1A1816;
+  color: #FAF8F4;
+  box-shadow: none;
+}
+
+.voice-pill {
+  background: #FAF8F4 !important;
+  border: 1rpx solid #DFD9CD !important;
+  border-radius: 10rpx !important;
+  box-shadow: none !important;
+}
+
+.voice-pill.recording {
+  background: #F6EDE8 !important;
+  border-color: #9E4A2B !important;
+}
+
+/* --- Result Brief Spec Sheet (Kills 6 Nested Mini-Cards) --- */
+
+.result-header {
+  padding-bottom: 20rpx;
+  margin-bottom: 24rpx;
+  border-bottom: 1rpx solid #E5DFD4;
+}
+
+.brief-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
+  border-top: 1rpx solid #EAE4D9;
+}
+
+.brief-item {
+  width: 50%;
+  box-sizing: border-box;
+  background: transparent;
+  border: none;
+  border-bottom: 1rpx solid #EAE4D9;
+  border-radius: 0;
+  padding: 18rpx 12rpx 18rpx 0;
+}
+
+.brief-item-label {
+  font-size: 22rpx;
+  color: #706A60;
+}
+
+.brief-item-val {
+  font-size: 27rpx;
+  font-weight: 600;
+  color: #1A1816;
+  margin-top: 4rpx;
+}
+
+.editorial-note {
+  font-size: 24rpx;
+  line-height: 1.6;
+  color: #5C574F;
+  padding: 16rpx 0 20rpx;
+  margin-bottom: 16rpx;
+  border-bottom: 1rpx solid #EAE4D9;
+}
+
+/* --- Project VIP Band, Floorplan & Render Gallery --- */
+
+.service-banner.service-vip {
+  background: #FAF8F4;
+  border: 1rpx solid #DFD9CD;
+  padding: 26rpx 30rpx;
+  margin-bottom: 24rpx;
+}
+
+.service-banner-title {
+  font-size: 29rpx;
+  font-weight: 600;
+  color: #1A1816;
+}
+
+.service-banner-sub {
+  color: #5C574F;
+  font-size: 24rpx;
+  margin-top: 8rpx;
+}
+
+.service-meta-line {
+  margin-top: 14rpx;
+  padding-top: 14rpx;
+  border-top: 1rpx solid #EAE4D9;
+  font-size: 23rpx;
+  color: #706A60;
+  line-height: 1.5;
+}
+
+.floorplan-frame {
+  background: #FAF8F4;
+  border: 1rpx solid #E5DFD4;
+  border-radius: 12rpx;
+  padding: 14rpx;
+}
+
+.room-tile {
+  background: #FFFFFF;
+  border: 1rpx solid #E5DFD4;
+  border-radius: 10rpx;
+  box-shadow: none;
+}
+
+.room-tile.selected {
+  border-color: #1A1816;
+  background: #FFFDFB;
+  box-shadow: none;
+}
+
+.room-phase-row {
+  gap: 8rpx;
+}
+
+.room-phase,
+.room-pct {
+  font-size: 20rpx;
+  white-space: nowrap;
+}
+
+.room-bar {
+  background: #EAE4D9;
+  height: 8rpx;
+}
+
+.room-bar-fill {
+  background: #9E4A2B;
+}
+
+.room-bar-fill.done {
+  background: #2F6B4E;
+}
+
+.room-inspector {
+  background: #FAF8F4;
+  border: 1rpx solid #E5DFD4;
+  border-radius: 12rpx;
+  margin-top: 20rpx;
+}
+
+.inspector-tabs {
+  background: #EFECE5;
+  border-radius: 10rpx;
+  padding: 6rpx;
+}
+
+.inspector-tab {
+  color: #5C574F;
+  border-radius: 8rpx;
+}
+
+.inspector-tab.active {
+  background: #FFFFFF;
+  color: #1A1816;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.render-btn-approve {
+  background: #1A1816 !important;
+  color: #FAF8F4 !important;
+  border-radius: 10rpx !important;
+  border: none !important;
+}
+
+.render-btn-revise {
+  background: #FFFFFF !important;
+  color: #1A1816 !important;
+  border: 1rpx solid #D4CCBE !important;
+  border-radius: 10rpx !important;
+}
+
+.pano-sheet {
+  background: #F7F5F0;
+  border-radius: 20rpx 20rpx 0 0;
+}
+
+/* --- Task Cards, Change Orders & Privacy Ledger (Flatten Box-in-Box) --- */
+
+.task-card {
+  background: transparent;
+  border: none;
+  border-bottom: 1rpx solid #EAE4D9;
+  border-radius: 0;
+  padding: 20rpx 0;
+  margin-bottom: 0;
+}
+
+.task-card:last-child {
+  border-bottom: none;
+}
+
+.change-card {
+  background: transparent;
+  border: none;
+  border-bottom: 1rpx solid #EAE4D9;
+  border-radius: 0;
+  padding: 20rpx 0;
+}
+
+.change-card:last-child {
+  border-bottom: none;
+}
+
+.impact-box {
+  background: #FAF8F4;
+  border: 1rpx solid #E5DFD4;
+  border-radius: 10rpx;
+  padding: 18rpx 22rpx;
+  margin: 20rpx 0;
+  color: #1A1816;
+}
+
+.impact-val {
+  font-size: 27rpx;
+  font-weight: 600;
+  color: #9E4A2B;
+  margin-top: 6rpx;
+}
+
+.trust-ledger {
+  padding: 8rpx 32rpx;
+}
+
+.trust-ledger-item {
+  background: transparent;
+  border: none;
+  border-bottom: 1rpx solid #EAE4D9;
+  border-radius: 0;
+  padding: 28rpx 0;
+  margin: 0;
+}
+
+.trust-ledger-item:last-child {
+  border-bottom: none;
+}
+
+.danger-card {
+  background: #FAF8F4;
+  border-color: #E5DFD4;
+}
+
+.service-note {
+  color: #8A8378;
+  font-size: 23rpx;
+  text-align: center;
+  margin-top: 28rpx;
+}
