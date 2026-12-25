@@ -1,0 +1,409 @@
+/* Responsive Breakpoints, Tactile Motion & Accessibility */
+
+@media (max-width: 1280px) {
+  .obs-metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1180px) {
+  .metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .project-card-grid, .customer-project-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 992px) {
+  .rf-journey-stepper {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .spatial-twin-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .spatial-inspector-card {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .spatial-canvas-host, .spatial-svg-stage {
+    height: 360px;
+  }
+
+  .rf-customer-nav {
+    display: none;
+  }
+
+  .mobile-menu {
+    display: inline-flex;
+    color: var(--ink);
+  }
+
+  .header-caption, .header-model-tag {
+    display: none;
+  }
+
+  .login-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .login-story {
+    padding: 28px 22px;
+  }
+
+  .overview-middle, .review-workspace, .project-overview-grid, .document-workspace, .rag-workspace, .customer-detail-grid, .studio-render-console, .studio-renders-grid, .studio-concealed-archive-grid, .studio-ai-checklist-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .customer-snapshot {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .ant-pro-global-header-right-content {
+    min-width: 0 !important;
+  }
+
+  .header-pill, .header-divider, .user-menu > span:last-child {
+    display: none;
+  }
+
+  .header-actions-bar {
+    gap: 4px;
+  }
+
+  .header-switch-btn.ant-btn {
+    padding: 0 8px;
+    font-size: 12px;
+  }
+
+  .ant-pro-page-container .ant-page-header {
+    padding-inline: 16px !important;
+  }
+
+  .ant-pro-page-container-children-container {
+    padding-inline: 16px !important;
+  }
+
+  .project-card-grid, .customer-project-grid, .change-grid, .login-pillars, .catalog-picker-grid, .studio-inspection-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .project-workspace .ant-page-header-footer {
+    display: none;
+  }
+
+  .mobile-section-switch {
+    display: flex;
+  }
+
+  .desktop-task-table {
+    display: none;
+  }
+
+  .mobile-task-list {
+    display: flex;
+  }
+
+  .distribution-body {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .customer-header {
+    padding: 0 16px;
+  }
+
+  .customer-content {
+    padding: 18px 14px 36px;
+  }
+
+  .customer-greeting {
+    padding: 22px 18px;
+  }
+
+  .customer-greeting h1 {
+    font-size: 22px;
+  }
+}
+
+@media (max-width: 576px) {
+  .metric-grid, .obs-metrics-grid, .customer-snapshot, .rf-journey-stepper {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .spatial-twin-header, .spatial-twin-toolbar, .spatial-inspector-card {
+    padding: 14px;
+  }
+
+  .spatial-canvas-host, .spatial-svg-stage {
+    height: 300px;
+  }
+
+  .spatial-legend-meta {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .rf-customer-portal .customer-name {
+    display: none;
+  }
+
+  .login-card {
+    padding: 20px 18px 12px;
+  }
+
+  .customer-privacy .ant-pro-card-body {
+    flex-direction: column;
+  }
+
+  .workspace-pulse {
+    padding: 14px 16px;
+  }
+}
+
+.studio-form-label-row, .rf-textarea-voice-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.rf-textarea-voice-bar {
+  margin-bottom: 6px;
+}
+
+.rf-textarea-voice-label {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.rf-textarea-with-voice .ant-form-item {
+  margin-bottom: 16px;
+}
+
+h1, h2, h3, .ant-page-header-heading-title, .login-story-copy h1, .login-card-head h2 {
+  text-wrap: balance;
+}
+
+.ant-statistic-content-value, .ant-progress-text, .distribution-row strong, .metric-card .ant-statistic-content, .rf-dossier-kpis strong, .ant-table-cell {
+  font-variant-numeric: tabular-nums;
+}
+
+.ant-btn:not(:disabled) {
+  transition: background-color var(--duration-ui) var(--ease-out), border-color var(--duration-ui) var(--ease-out), color var(--duration-ui) var(--ease-out), box-shadow var(--duration-ui) var(--ease-out), transform var(--duration-press) var(--ease-out);
+}
+
+.ant-btn:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+.metric-card, .pulse-links a, .todo-row, .customer-project-card, .rf-render-card {
+  transition: border-color var(--duration-ui) var(--ease-out), background-color var(--duration-ui) var(--ease-out), box-shadow var(--duration-ui) var(--ease-out), transform var(--duration-press) var(--ease-out);
+}
+
+.metric-card:active, .pulse-links a:active, .customer-project-card:active {
+  transform: scale(0.985);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .metric-card:hover, .customer-project-card:hover {
+    border-color: var(--line-strong);
+    background-color: var(--surface-subtle);
+  }
+}
+
+.ant-modal .ant-modal-content {
+  border-radius: var(--radius-lg);
+  border: 1px solid rgba(20, 20, 22, 0.08);
+  box-shadow: var(--shadow-md);
+}
+
+.ant-zoom-enter, .ant-zoom-appear {
+  transform: scale(0.96);
+  opacity: 0;
+}
+
+.ant-zoom-enter-active, .ant-zoom-appear-active {
+  transition: transform var(--duration-overlay) var(--ease-out), opacity var(--duration-overlay) var(--ease-out);
+}
+
+.ant-zoom-leave-active {
+  pointer-events: none;
+  transition: transform 160ms var(--ease-out), opacity 160ms var(--ease-out);
+}
+
+.ant-modal-wrap:has(.ant-zoom-leave), .ant-drawer.ant-drawer-leave {
+  pointer-events: none;
+}
+
+.ant-drawer .ant-drawer-content-wrapper {
+  transition: transform 280ms var(--ease-drawer);
+}
+
+.customer-header {
+  background: rgba(250, 247, 242, 0.88);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+}
+
+.ant-avatar, .ant-tag, .ant-badge, .ant-btn {
+  flex-shrink: 0;
+}
+
+.ant-tag {
+  white-space: nowrap;
+}
+
+.pulse-left, .pulse-links, .ant-page-header-heading-left, .ant-page-header-heading-title, .next-action > div, .rag-step-detail, .lead-meta, .project-meta {
+  min-width: 0;
+}
+
+.ant-page-header-heading-title, .lead-meta, .project-meta, .rag-msg-body, .next-action strong {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 768px) {
+  .rf-intake-grid-3, .rf-intake-chip-row-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ant-pro-page-container .ant-page-header {
+    padding-inline: 16px;
+  }
+
+  .workspace-pulse {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.28);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+  }
+
+  .ant-btn:active, .rf-intake-chip:active, .metric-card:active, .metric-card:hover, .customer-project-card:active, .customer-project-card:hover, .ant-pro-sider .ant-menu-item:active {
+    transform: none !important;
+  }
+
+  .rag-trace-step {
+    animation: none !important;
+  }
+
+  .rag-typing-dots i, .rag-stream-cursor {
+    animation-duration: 1.8s !important;
+    transform: none !important;
+  }
+
+  .ant-zoom-enter, .ant-zoom-appear, .ant-zoom-enter-active, .ant-zoom-appear-active, .ant-zoom-leave-active {
+    transform: none !important;
+    transition: opacity 150ms ease !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .ant-pro-layout .ant-layout-header {
+    background: var(--surface) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .customer-header {
+    background: #F6F6F7;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .ant-pro-card, .ant-pro-table-search, .rf-intake-chip {
+    border-color: var(--ink-secondary);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .metric-card:hover {
+    background: var(--surface-subtle);
+  }
+
+  .rf-trace-pill-btn:hover {
+    border-color: var(--accent-border);
+    background: var(--accent-soft);
+  }
+
+  .customer-project-card:hover {
+    border-color: var(--accent-border);
+    background: #FFFFFF;
+  }
+
+  .customer-project-card:hover footer {
+    background: var(--accent-soft);
+    border-color: var(--accent-border);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .ant-pro-layout .ant-layout-header, .customer-header {
+    background: var(--canvas) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}
+
+@media (max-width: 992px) {
+  .metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .metric-card {
+    border-bottom: 1px solid var(--line);
+  }
+
+  .obs-metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .obs-metric-tile {
+    border-bottom: 1px solid var(--line);
+  }
+}
+
+.rf-trace-pill-btn:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}

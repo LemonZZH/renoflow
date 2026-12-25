@@ -2,12 +2,15 @@ import { HighlightOutlined } from '@ant-design/icons';
 import { PageContainer, ProCard } from '@ant-design/pro-components';
 import { useModel } from '@umijs/max';
 import { Button, Input, Select, Tag } from 'antd';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Blank, LoadError } from '@/components/common';
 import { DraftEditor } from '@/components/Editors';
 import { label } from '@/services/api';
 export default function Marketing() {
   const w = useModel('workspace');
+  useEffect(() => {
+    void w.ensureDrafts();
+  }, [w.ensureDrafts]);
   const [selected, setSelected] = useState(''),
     [query, setQuery] = useState(''),
     [type, setType] = useState('');

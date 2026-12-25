@@ -15,7 +15,7 @@ import {
   type RunTimeLayoutConfig,
   useModel,
 } from '@umijs/max';
-import { Avatar, Button, Dropdown, Tag, Tooltip } from 'antd';
+import { Avatar, Button, Dropdown, Tooltip } from 'antd';
 import { useEffect, useState } from 'react';
 import settings from '../config/defaultSettings';
 import { ProjectShortcut } from './components/common';
@@ -33,6 +33,7 @@ import {
   modeForPath,
   verify,
 } from './services/session';
+import { COLORS } from './theme/tokens';
 import './global.css';
 export async function getInitialState(): Promise<InitialState> {
   const path = history.location.pathname;
@@ -196,8 +197,8 @@ function HeaderActions() {
           <Avatar
             size={26}
             style={{
-              background: '#141416',
-              color: '#FFFFFF',
+              background: COLORS.graphiteInk,
+              color: COLORS.surfaceWhite,
               fontWeight: 600,
               fontSize: 12,
             }}

@@ -13,7 +13,7 @@ import {
   ProFormTextArea,
 } from '@ant-design/pro-components';
 import { useModel } from '@umijs/max';
-import { Alert, Button, Divider, Space, Tag, Tooltip, Typography } from 'antd';
+import { Alert, Button, Divider, Space, Tooltip } from 'antd';
 import { useState } from 'react';
 import { type Analysis, type Facts, post } from '@/services/api';
 import { Status, useJob } from './common';

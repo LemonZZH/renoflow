@@ -29,6 +29,7 @@ import {
   Typography,
   Upload,
 } from 'antd';
+import { COLORS } from '@/theme/tokens';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   type Asset,
@@ -400,7 +401,7 @@ export default function SiteInspectionPanel({
           className="studio-inspection-form-card"
           title={
             <Space>
-              <ScanOutlined style={{ color: '#1E3A5F' }} />
+              <ScanOutlined style={{ color: COLORS.graphiteInk }} />
               <span>每日工地巡检打卡与 AI 视觉质检</span>
             </Space>
           }
@@ -735,7 +736,7 @@ export default function SiteInspectionPanel({
                           <Space size={6} wrap>
                             <RobotOutlined
                               style={{
-                                color: isStaff ? '#2563EB' : '#C26D3D',
+                                color: COLORS.vermilion,
                               }}
                             />
                             <strong>AI 施工视觉质检结论</strong>

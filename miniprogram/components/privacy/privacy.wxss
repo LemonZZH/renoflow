@@ -1,7 +1,8 @@
+/* Synced to root DESIGN.md (Swiss Graphite × Pure White × Vermilion Micro-Accent) */
 .privacy-mask {
   position: fixed;
   inset: 0;
-  background: rgba(44, 36, 30, 0.56);
+  background: rgba(20, 20, 22, 0.52);
   z-index: 1000;
   display: flex;
   align-items: center;
@@ -11,35 +12,37 @@
 
 .privacy-dialog {
   width: 100%;
-  background: #FFFDF9;
-  border: 1rpx solid #EAE0D5;
-  border-radius: 28rpx;
+  background: #FFFFFF;
+  border: 1rpx solid #E4E4E7;
+  border-radius: 20rpx;
   padding: 36rpx 32rpx;
-  box-shadow: 0 16rpx 48rpx rgba(44, 36, 30, 0.18);
+  box-shadow: 0 16rpx 48rpx rgba(20, 20, 22, 0.14);
 }
 
 .privacy-badge {
   display: inline-block;
-  font-size: 20rpx;
-  font-weight: 600;
-  color: #2E6F5E;
-  background: #E9F3EF;
-  padding: 6rpx 16rpx;
-  border-radius: 999rpx;
+  font-size: 22rpx;
+  font-weight: 500;
+  color: #1F6F4A;
+  background: #ECF7F1;
+  border: 1rpx solid #C3E5D3;
+  padding: 4rpx 14rpx;
+  border-radius: 8rpx;
   margin-bottom: 16rpx;
 }
 
 .privacy-title {
-  font-size: 32rpx;
+  font-size: 34rpx;
   font-weight: 700;
-  color: #2C241E;
+  letter-spacing: -0.025em;
+  color: #141416;
   margin-bottom: 14rpx;
 }
 
 .privacy-body {
-  font-size: 25rpx;
-  line-height: 1.75;
-  color: #5C4D42;
+  font-size: 28rpx;
+  line-height: 1.65;
+  color: #52525B;
   margin-bottom: 24rpx;
 }
 
@@ -47,10 +50,10 @@
 .privacy-primary,
 .privacy-secondary {
   font-size: 26rpx;
-  font-weight: 600;
+  font-weight: 500;
   height: 84rpx;
   line-height: 84rpx;
-  border-radius: 999rpx;
+  border-radius: 12rpx;
   margin-top: 16rpx;
 }
 
@@ -61,19 +64,19 @@
 }
 
 .privacy-link {
-  background: #FAF5EE;
-  color: #C26D3D;
-  border: 1rpx solid #EAD9C8;
+  background: #FDF2F0;
+  color: #C83E2B;
+  border: 1rpx solid #F3CCC6;
 }
 
 .privacy-primary {
-  background: linear-gradient(135deg, #C97343 0%, #B55D30 100%);
-  color: #FFFDF9;
+  background: #141416;
+  color: #FFFFFF;
   border: 0;
 }
 
 .privacy-secondary {
-  background: #FFFDF9;
-  color: #7A6B5F;
-  border: 1rpx solid #DFD2C3;
+  background: #FFFFFF;
+  color: #52525B;
+  border: 1rpx solid #D4D4D8;
 }

@@ -38,7 +38,16 @@ def has_pgvector() -> bool:
 
 
 def ensure_compat_schema() -> None:
-    """Apply additive SQLite changes or initialize PostgreSQL + pgvector indexes."""
+    """
+    Reconcile zero-config local SQLite databases and PostgreSQL pgvector indexes.
+
+    Schema Governance:
+    - Production PostgreSQL DDL migrations are owned strictly by Alembic
+      (`alembic upgrade head`, see `server/alembic/versions/`). Do NOT add
+      ad-hoc PostgreSQL `ALTER TABLE` statements here.
+    - Local zero-config SQLite retains additive column compatibility for legacy
+      dev `.db` files so single-command startup stays frictionless.
+    """
     global PGVECTOR_ENABLED
     inspector = inspect(engine)
     tables = set(inspector.get_table_names())
@@ -85,27 +94,6 @@ def ensure_compat_schema() -> None:
                 if target_tables:
                     Base.metadata.create_all(bind=engine, tables=target_tables)
         return
-
-    if IS_POSTGRES and "projects" in tables:
-        proj_columns = {column["name"] for column in inspector.get_columns("projects")}
-        with engine.begin() as connection:
-            if "spatial_plan_json" not in proj_columns:
-                connection.execute(text("ALTER TABLE projects ADD COLUMN spatial_plan_json JSON"))
-            if "service_tier" not in proj_columns:
-                connection.execute(text("ALTER TABLE projects ADD COLUMN service_tier VARCHAR(40) NOT NULL DEFAULT 'standard'"))
-            if "room_renders" in tables:
-                render_columns = {column["name"] for column in inspector.get_columns("room_renders")}
-                if "projection_mode" not in render_columns:
-                    connection.execute(
-                        text("ALTER TABLE room_renders ADD COLUMN projection_mode VARCHAR(32) NOT NULL DEFAULT 'perspective'")
-                    )
-        if hasattr(engine, "_run_ddl_visitor"):
-            missing_studio = [name for name in ("room_renders", "site_inspections") if name not in tables]
-            if missing_studio:
-                from . import models as _models  # noqa: F401
-                target_tables = [Base.metadata.tables[name] for name in missing_studio if name in Base.metadata.tables]
-                if target_tables:
-                    Base.metadata.create_all(bind=engine, tables=target_tables)
 
     if IS_POSTGRES and "knowledge_chunks" in tables:
         dim = max(64, int(settings.ai_embedding_dim))

@@ -1,0 +1,679 @@
+/* Customer Experience Portal (/customer) */
+
+.customer-shell {
+  min-height: 100dvh;
+  background: var(--canvas);
+}
+
+.customer-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  height: 64px;
+  line-height: normal;
+  padding: 0 28px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.customer-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.customer-content {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 28px 24px 48px;
+}
+
+.customer-content > section {
+  margin-top: 28px;
+}
+
+.customer-greeting .overline {
+  color: #D4D4D8;
+  margin-bottom: 8px;
+}
+
+.customer-greeting .ant-btn-primary {
+  background: #FFFFFF;
+  color: #141416;
+  border-color: #FFFFFF;
+  font-weight: 600;
+  box-shadow: 0 6px 18px rgba(20, 20, 22, 0.25);
+}
+
+.customer-greeting .ant-btn-primary:hover {
+  background: #F4F4F5;
+  color: #141416;
+  border-color: #D4D4D8;
+}
+
+.customer-project-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 18px;
+}
+
+.customer-project-grid.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.customer-project-grid.is-single .customer-project-card {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 24px 28px;
+}
+
+.customer-project-card-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.customer-project-card-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.customer-project-grid.is-single .customer-project-card h2 {
+  margin-top: 0;
+  font-size: 22px;
+}
+
+.customer-project-grid.is-single .customer-project-card > footer, .customer-project-grid.is-single .customer-project-card footer {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+  flex-shrink: 0;
+  padding: 10px 18px;
+  border-radius: 10px;
+  background: #FDF2F0;
+  border: 1px solid #F3CCC6;
+  color: #A93222;
+  font-weight: 600;
+}
+
+@media (max-width: 720px) {
+  .customer-project-grid.is-single .customer-project-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+    padding: 20px;
+  }
+
+  .customer-project-grid.is-single .customer-project-card footer {
+    text-align: center;
+  }
+}
+
+.customer-project-card:hover {
+  border-color: var(--accent-border);
+}
+
+.customer-project-card .project-number {
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+
+.customer-project-card .home-outline {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  font-size: 22px;
+  color: #D4D4D8;
+}
+
+.customer-project-card h2 {
+  font-size: 15px;
+  font-weight: 700;
+  margin: 10px 0 4px;
+  color: var(--ink);
+}
+
+.customer-project-card > p {
+  font-size: 13.5px;
+  color: var(--muted);
+  margin-bottom: 16px;
+}
+
+.customer-intakes {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.intake-receipt p {
+  margin: 8px 0 14px;
+  color: var(--ink);
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+.receipt-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.customer-privacy .ant-pro-card-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.customer-privacy .anticon-safety-certificate {
+  font-size: 22px;
+  color: var(--success);
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.customer-privacy h2 {
+  font-size: 15px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.customer-privacy p {
+  max-width: 68ch;
+  line-height: 1.7;
+  font-size: 13.5px;
+  color: var(--muted);
+  margin-bottom: 14px;
+}
+
+.customer-back {
+  padding-left: 0;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.customer-project-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.customer-project-heading h1 {
+  font-size: 28px;
+  font-weight: 700;
+  margin: 4px 0;
+}
+
+.customer-project-heading p {
+  color: var(--muted);
+  margin: 0;
+}
+
+.customer-snapshot {
+  display: grid;
+  grid-template-columns: 1.8fr repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
+  padding: 20px 22px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-sm);
+}
+
+.customer-snapshot > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.customer-snapshot strong {
+  font-size: 32px;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+
+.customer-snapshot strong small {
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.customer-snapshot b {
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--brand);
+  font-variant-numeric: tabular-nums;
+}
+
+.customer-snapshot span, .customer-snapshot p {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 4px 0 0;
+}
+
+.customer-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.customer-footer {
+  text-align: center;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.8;
+  border-top: 1px solid var(--line);
+}
+
+.rf-customer-portal .customer-header {
+  background: #FFFFFF;
+  border-bottom: 1px solid #E4E4E7;
+  box-shadow: none;
+}
+
+.rf-customer-header-left {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  min-width: 0;
+}
+
+.rf-customer-brand strong {
+  color: #141416;
+}
+
+.rf-customer-brand small {
+  color: #9A5B13;
+  letter-spacing: 0.01em;
+}
+
+.rf-customer-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rf-customer-nav-pill:hover {
+  color: #C83E2B;
+  background: #F4F4F5;
+}
+
+.rf-customer-portal .customer-greeting {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  box-shadow: none;
+}
+
+.rf-customer-portal .customer-greeting .overline {
+  color: var(--muted);
+}
+
+.rf-customer-portal .customer-greeting p {
+  color: var(--ink-secondary);
+}
+
+.rf-journey-step {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  transition: background-color 0.2s ease;
+}
+
+.rf-journey-marker {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+  background: #F4F4F5;
+  color: #9A5B13;
+  border: 1px solid #D4D4D8;
+}
+
+.rf-journey-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.rf-journey-copy strong {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #141416;
+}
+
+.rf-journey-copy small {
+  font-size: 11.5px;
+  color: #71717A;
+  line-height: 1.4;
+}
+
+.rf-customer-change-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 20px;
+  padding: 15px 18px;
+  border-radius: 12px;
+  background: #FDF2F0;
+  border: 1px solid #F3D9B6;
+}
+
+.rf-change-banner-left {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  flex: 1;
+  min-width: 240px;
+}
+
+.rf-change-banner-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: #C83E2B;
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  flex-shrink: 0;
+}
+
+.rf-change-banner-left strong {
+  display: block;
+  font-size: 15px;
+  color: #9A5B13;
+  margin-bottom: 3px;
+}
+
+.rf-change-banner-left p {
+  margin: 0;
+  font-size: 13.5px;
+  color: #9A5B13;
+}
+
+.rf-customer-portal .ant-pro-card {
+  background: #FFFFFF;
+  border-color: #E4E4E7;
+  box-shadow: none;
+}
+
+.rf-customer-portal .customer-project-card {
+  background: #FFFFFF;
+  border-color: #E4E4E7;
+  box-shadow: none;
+}
+
+.rf-customer-portal .customer-project-card:hover {
+  border-color: #C83E2B;
+}
+
+.rf-customer-portal .customer-project-card .home-outline {
+  color: var(--ink-secondary);
+}
+
+.rf-customer-portal .customer-snapshot {
+  background: #FFFFFF;
+  border-color: #E4E4E7;
+}
+
+.rf-customer-portal .customer-snapshot b {
+  color: #C83E2B;
+}
+
+.rf-customer-portal .rf-snapshot-highlight b {
+  color: #B42318;
+}
+
+.rf-customer-spatial-section {
+  margin-bottom: 22px;
+}
+
+.rf-customer-col {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.rf-customer-portal .change-request {
+  background: #F6F6F7;
+  border-color: #E4E4E7;
+  margin-bottom: 12px;
+}
+
+.rf-customer-portal .change-request:last-child {
+  margin-bottom: 0;
+}
+
+.rf-customer-portal .change-request.is-awaiting {
+  background: #FFFFFF;
+  border-color: #F3D9B6;
+}
+
+.rf-customer-portal .next-action {
+  border-bottom-color: #F4F4F5;
+}
+
+.rf-customer-portal .client-report {
+  background: #F6F6F7;
+  border-color: #E4E4E7;
+}
+
+.rf-customer-portal .customer-footer {
+  border-top-color: #E4E4E7;
+  color: #71717A;
+}
+
+.customer-shell, .rf-customer-portal, .rf-customer-portal .ant-layout-content, .rf-customer-portal .customer-footer {
+  background: var(--canvas);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+.customer-header, .rf-customer-portal .customer-header {
+  background: var(--canvas);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-bottom: 1px solid var(--line);
+  box-shadow: none;
+}
+
+.rf-customer-portal .customer-name {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-secondary);
+  font-size: 12px;
+  border: 1px solid var(--line);
+}
+
+.rf-customer-brand .brand-symbol {
+  background: var(--ink);
+  color: #FFFFFF;
+}
+
+.rf-customer-portal .ant-pro-card, .rf-customer-portal .customer-project-card, .rf-customer-portal .rf-journey-stepper {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+
+.rf-customer-portal .customer-greeting .ant-btn-primary {
+  background: var(--ink);
+  color: #FFFFFF;
+  border-color: var(--ink);
+  box-shadow: none;
+}
+
+.rf-customer-portal .customer-greeting .ant-btn-primary:hover {
+  background: var(--brand-hover);
+  color: #FFFFFF;
+  border-color: var(--brand-hover);
+}
+
+.rf-customer-portal .customer-project-card footer {
+  border-top-color: #F4F4F5;
+  color: var(--ink);
+  background: var(--surface-recessed);
+  border: 1px solid var(--line);
+}
+
+.rf-customer-portal .customer-project-card:hover footer {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+
+.rf-customer-nav-pill {
+  padding: 6px 14px;
+  border-radius: 7px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  text-decoration: none;
+  border: 1px solid transparent;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.rf-customer-nav-pill.is-active {
+  color: var(--ink);
+  background: #FFFFFF;
+  border-color: #F3CCC6;
+  font-weight: 600;
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+
+.customer-greeting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 18px;
+  padding: 10px 0 24px;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  background-image: none;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  box-shadow: none;
+  margin-bottom: 24px;
+}
+
+.customer-greeting h1 {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+  margin-bottom: 6px;
+  font-family: var(--font-sans);
+  line-height: 1.25;
+}
+
+.customer-greeting p {
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: 14px;
+  max-width: 60ch;
+}
+
+.rf-journey-stepper {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 20px 0 22px;
+  padding: 16px 20px;
+  border-radius: var(--radius-lg);
+  background: #FFFFFF;
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+
+.rf-journey-step.is-current {
+  background: var(--accent-soft);
+  border: 1px solid #F3CCC6;
+  border-color: var(--accent-border);
+}
+
+.rf-journey-step.is-current .rf-journey-marker {
+  background: var(--accent);
+  color: #FFFFFF;
+  border-color: #C83E2B;
+}
+
+.rf-journey-step.is-done .rf-journey-marker {
+  background: #F6F6F7;
+  color: var(--success);
+  border-color: #C3E5D3;
+  font-size: 15px;
+}
+
+.customer-project-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+  border-radius: var(--radius-lg);
+  background: #FFFFFF;
+  border: 1px solid var(--line);
+  box-shadow: none;
+  color: var(--ink);
+  text-decoration: none;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.customer-project-card footer {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid #F4F4F5;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--surface-subtle);
+  border-color: var(--line);
+}
+
+.customer-privacy {
+  margin-top: 28px;
+  background: var(--surface-recessed);
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+
+.customer-privacy .anticon {
+  color: var(--success);
+}
+
+.customer-greeting .ant-btn-primary:focus-visible,
+.rf-customer-nav-pill:focus-visible,
+.customer-project-card:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}

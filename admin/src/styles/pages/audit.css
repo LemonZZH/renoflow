@@ -1,0 +1,181 @@
+/* Observability Dashboard & Trace Drawer (/audit) */
+
+.obs-metric-tile:first-child {
+  padding-left: 0;
+}
+
+.rf-status-page {
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 24px;
+  background: var(--canvas);
+}
+
+.rf-status-card {
+  width: 100%;
+  max-width: 440px;
+  padding: 36px 32px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.rf-status-code {
+  margin: 0 0 10px;
+  font-family: var(--font-mono);
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--brand);
+  letter-spacing: -0.03em;
+}
+
+.rf-status-card h2 {
+  margin: 0 0 8px;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.rf-status-card p {
+  margin: 0 0 22px;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--muted);
+}
+
+.obs-budget-value {
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.obs-budget-value strong {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.obs-budget-value span {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.metric-note {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.obs-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-subtle);
+  overflow: hidden;
+}
+
+.obs-metric-tile {
+  padding: 14px 16px;
+  border-right: 1px solid var(--line);
+  background: transparent;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border: none;
+  border-inline-end: 1px solid var(--line);
+  border-radius: 0;
+}
+
+.obs-metric-tile:last-child {
+  border-right: 0;
+  padding-right: 0;
+  border-inline-end: none;
+}
+
+.obs-health-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.obs-recent-traces {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.obs-traces-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.obs-traces-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.rf-trace-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: #FFFFFF;
+  color: var(--ink);
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color var(--duration-ui) var(--ease-out), background-color var(--duration-ui) var(--ease-out), transform var(--duration-press) var(--ease-out);
+}
+
+.rf-trace-pill-btn:active {
+  transform: scale(0.97);
+}
+
+.rf-trace-pill-btn code {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--ink);
+}
+
+.rf-trace-pill-btn span {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.rf-trace-pill-btn span.is-success {
+  color: var(--success);
+}
+
+.rf-trace-pill-btn span.is-danger {
+  color: var(--danger);
+}
+
+.rf-trace-pill-btn em.is-warn {
+  font-style: normal;
+  font-size: 11.5px;
+  color: var(--warning);
+}
+
+.audit-id-pill {
+  background: var(--surface-recessed);
+  border: 1px solid var(--line);
+  color: var(--ink-secondary);
+  font-family: var(--font-mono);
+}

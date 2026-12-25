@@ -6,6 +6,7 @@ import {
   statusLabel,
   type ProjectDetail,
 } from "../../utils/api";
+import { THEME_COLORS } from "../../utils/theme";
 
 type DecoratedChange = ProjectDetail["changes"][0] & {
   label: string;
@@ -81,7 +82,7 @@ Page({
       wx.showModal({
         title: status === "confirmed" ? "确认这项变更？" : "拒绝这项变更？",
         content: "请核对变更说明及费用、工期影响，最终安排以双方确认为准。",
-        confirmColor: status === "confirmed" ? "#C26D3D" : "#B84233",
+        confirmColor: status === "confirmed" ? THEME_COLORS.graphiteInk : THEME_COLORS.danger,
         success: (r) => resolve(r.confirm),
       }),
     );

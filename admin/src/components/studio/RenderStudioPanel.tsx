@@ -28,6 +28,7 @@ import {
   Upload,
 } from 'antd';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { COLORS } from '@/theme/tokens';
 import {
   type Detail,
   date,
@@ -423,7 +424,7 @@ export default function RenderStudioPanel({
             <PictureOutlined
               style={{
                 fontSize: 18,
-                color: isStaff ? 'var(--accent)' : '#C26D3D',
+                color: COLORS.vermilion,
               }}
             />
             <h3>
@@ -543,7 +544,7 @@ export default function RenderStudioPanel({
             className="studio-generator-card"
             title={
               <Space>
-                <ThunderboltOutlined style={{ color: '#2563EB' }} />
+                <ThunderboltOutlined style={{ color: COLORS.graphiteInk }} />
                 <span>生成 / 上传房间效果图</span>
               </Space>
             }

@@ -1,4 +1,5 @@
 import { ensureLogin, request, showError } from "../../utils/api";
+import { THEME_COLORS } from "../../utils/theme";
 
 Page({
   data: { busy: false, deleted: false },
@@ -15,7 +16,7 @@ Page({
         content:
           "将删除当前身份提交的全部需求、附件、相关项目汇报及营销草稿，且无法恢复（仅保留不含正文的操作审计）。",
         confirmText: "确认删除",
-        confirmColor: "#B84233",
+        confirmColor: THEME_COLORS.danger,
         success: (r) => resolve(r.confirm),
       }),
     );

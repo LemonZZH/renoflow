@@ -6,8 +6,8 @@ import {
 } from '@ant-design/icons';
 import { PageContainer, ProCard, ProTable } from '@ant-design/pro-components';
 import { history, Link, useModel } from '@umijs/max';
-import { App, Avatar, Button, Statistic, Tag } from 'antd';
-import { useState } from 'react';
+import { App, Avatar, Button, Statistic } from 'antd';
+import { useEffect, useState } from 'react';
 import { Blank, LoadError, SectionTitle, Status } from '@/components/common';
 import IntakeModal from '@/components/IntakeModal';
 import { date, type Lead, seedShowcaseProject } from '@/services/api';
@@ -18,6 +18,10 @@ export default function Overview() {
   const { initialState } = useModel('@@initialState');
   const { message } = App.useApp();
   const [seeding, setSeeding] = useState(false);
+  useEffect(() => {
+    void w.ensureDetails();
+    void w.ensureDrafts();
+  }, [w.ensureDetails, w.ensureDrafts]);
   async function loadShowcase() {
     const token = initialState?.token;
     if (!token) return;

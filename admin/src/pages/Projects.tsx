@@ -6,7 +6,7 @@ import {
 import { PageContainer, ProCard } from '@ant-design/pro-components';
 import { history, Link, useModel } from '@umijs/max';
 import { App, Button, Input, Progress } from 'antd';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Blank, LoadError, Status } from '@/components/common';
 import { date, seedShowcaseProject } from '@/services/api';
 const SHOWCASE_TOAST =
@@ -16,6 +16,9 @@ export default function Projects() {
   const { initialState } = useModel('@@initialState');
   const { message } = App.useApp();
   const [seeding, setSeeding] = useState(false);
+  useEffect(() => {
+    void w.ensureDetails();
+  }, [w.ensureDetails]);
   async function loadShowcase() {
     const token = initialState?.token;
     if (!token) return;

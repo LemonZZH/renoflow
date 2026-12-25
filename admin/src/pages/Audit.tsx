@@ -23,6 +23,7 @@ import {
 import dayjs from 'dayjs';
 import { useCallback, useEffect, useState } from 'react';
 import { LoadError, Status } from '@/components/common';
+import { COLORS } from '@/theme/tokens';
 import {
   type Audit,
   date,
@@ -140,6 +141,9 @@ export default function AuditPage() {
   const { initialState } = useModel('@@initialState');
   const token = initialState?.token || '';
   const w = useModel('workspace');
+  useEffect(() => {
+    void w.ensureAudits();
+  }, [w.ensureAudits]);
   const [query, setQuery] = useState<{
     action?: string;
     entity_type?: string;
@@ -299,12 +303,12 @@ export default function AuditPage() {
                     showInfo={false}
                     strokeColor={
                       budgetPct >= 90
-                        ? '#DC2626'
+                        ? COLORS.danger
                         : budgetPct >= 70
-                          ? '#D97706'
-                          : '#2563EB'
+                          ? COLORS.warning
+                          : COLORS.graphiteInk
                     }
-                    trailColor="#E2E8F0"
+                    trailColor={COLORS.borderHairline}
                     style={{ margin: '6px 0 4px' }}
                   />
                 ) : null}
@@ -658,7 +662,7 @@ export default function AuditPage() {
                           <Typography.Text strong>{ev.actor_name || '系统'}</Typography.Text>
                           <Typography.Text type="secondary">{date(ev.created_at)}</Typography.Text>
                         </Space>
-                        <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
+                        <div style={{ fontSize: 12, color: COLORS.inkMuted, marginTop: 2 }}>
                           对象：{entityLabels[ev.entity_type] || ev.entity_type}
                           {ev.entity_id ? ` / ${shortEntityId(ev.entity_id)}` : ''}
                         </div>

@@ -1,9 +1,7 @@
 import {
-  CheckCircleOutlined,
   EyeOutlined,
   LockOutlined,
   PlusOutlined,
-  StopOutlined,
 } from '@ant-design/icons';
 import {
   PageContainer,
@@ -14,7 +12,7 @@ import {
   type ProColumns,
 } from '@ant-design/pro-components';
 import { useModel } from '@umijs/max';
-import { App, Button, Modal, Popconfirm, Space, Tag } from 'antd';
+import { App, Button, Modal, Popconfirm, Space } from 'antd';
 import { useCallback, useEffect, useState } from 'react';
 import { Blank } from '@/components/common';
 import UserProfileDrawer from '@/components/UserProfileDrawer';

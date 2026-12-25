@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import type { SpatialPlan } from '@/services/api';
+import { COLORS } from '@/theme/tokens';
 import {
   type LayerFilter,
   matchesLayer,
@@ -114,10 +115,10 @@ export default function Floorplan2D({
                   isSelected
                     ? isStaff
                       ? '#60A5FA'
-                      : '#C26D3D'
+                      : COLORS.vermilion
                     : isStaff
                       ? 'rgba(203, 213, 225, 0.55)'
-                      : 'rgba(138, 112, 92, 0.5)'
+                      : 'rgba(82, 82, 91, 0.45)'
                 }
                 strokeWidth={isSelected ? 3.5 : 1.75}
               />
@@ -125,7 +126,7 @@ export default function Floorplan2D({
                 x={rx + rw / 2}
                 y={ry + rh / 2 - 8}
                 textAnchor="middle"
-                fill={isStaff ? '#F8FAFC' : '#2C241E'}
+                fill={isStaff ? '#F8FAFC' : COLORS.graphiteInk}
                 fontSize="14"
                 fontWeight="700"
               >
@@ -135,8 +136,8 @@ export default function Floorplan2D({
                 x={rx + rw / 2}
                 y={ry + rh / 2 + 11}
                 textAnchor="middle"
-                fill={isStaff ? '#CBD5E1' : '#6B5D52'}
-                fontSize="11.5"
+                fill={isStaff ? '#CBD5E1' : COLORS.inkSecondary}
+                fontSize="12"
                 fontWeight="500"
               >
                 {phaseInfo.short} {room.progress_pct}% / {room.area_sqm}㎡
@@ -151,7 +152,7 @@ export default function Floorplan2D({
                 fill={
                   isStaff
                     ? 'rgba(15, 23, 42, 0.55)'
-                    : 'rgba(44, 36, 30, 0.12)'
+                    : 'rgba(20, 20, 22, 0.10)'
                 }
               />
               <rect
@@ -177,7 +178,7 @@ export default function Floorplan2D({
                       cy={py}
                       r={8}
                       fill={pinMeta.hex}
-                      stroke={isStaff ? '#0F172A' : '#FFFDF9'}
+                      stroke={isStaff ? '#0F172A' : COLORS.surfaceWhite}
                       strokeWidth={2}
                     />
                     <title>

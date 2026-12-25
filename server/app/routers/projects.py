@@ -87,6 +87,76 @@ def projects(user: CurrentUser = Depends(get_current_user), db: Session = Depend
     return db.scalars(query.order_by(m.Project.created_at.desc())).all()
 
 
+@router.get("/projects/details")
+def project_details_batch(
+    user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Batch-fetch project details in constant SQL queries to eliminate client N+1 storms."""
+    query = select(m.Project).where(m.Project.organization_id == user.organization_id)
+    if user.role == "customer":
+        query = query.join(m.Lead).where(m.Lead.customer_user_id == user.id)
+    proj_list = db.scalars(query.order_by(m.Project.created_at.desc())).all()
+    if not proj_list:
+        return []
+    staff = user.role != "customer"
+    proj_ids = [p.id for p in proj_list]
+    lead_ids = [p.lead_id for p in proj_list]
+
+    leads_by_id = {
+        lead.id: lead
+        for lead in db.scalars(select(m.Lead).where(m.Lead.id.in_(lead_ids))).all()
+    }
+    tasks_by_proj: dict[str, list[m.Task]] = {pid: [] for pid in proj_ids}
+    for task in db.scalars(select(m.Task).where(m.Task.project_id.in_(proj_ids))).all():
+        tasks_by_proj[task.project_id].append(task)
+
+    changes_by_proj: dict[str, list[m.ChangeRequest]] = {pid: [] for pid in proj_ids}
+    for change in db.scalars(select(m.ChangeRequest).where(m.ChangeRequest.project_id.in_(proj_ids))).all():
+        if staff or change.status != "draft":
+            changes_by_proj[change.project_id].append(change)
+
+    updates_by_proj: dict[str, list[m.ClientUpdate]] = {pid: [] for pid in proj_ids}
+    for upd in db.scalars(
+        select(m.ClientUpdate)
+        .where(m.ClientUpdate.project_id.in_(proj_ids))
+        .order_by(m.ClientUpdate.created_at.desc())
+    ).all():
+        updates_by_proj[upd.project_id].append(upd)
+
+    intakes_by_proj: dict[str, list[m.Intake]] = {pid: [] for pid in proj_ids}
+    assets_by_proj: dict[str, list[m.Asset]] = {pid: [] for pid in proj_ids}
+    analyses_by_proj: dict[str, list[m.AnalysisRun]] = {pid: [] for pid in proj_ids}
+    if staff:
+        for intake in db.scalars(
+            select(m.Intake).where(m.Intake.project_id.in_(proj_ids)).order_by(m.Intake.created_at.desc())
+        ).all():
+            intakes_by_proj[intake.project_id].append(intake)
+        for asset in db.scalars(select(m.Asset).where(m.Asset.project_id.in_(proj_ids))).all():
+            assets_by_proj[asset.project_id].append(asset)
+        for run in db.scalars(
+            select(m.AnalysisRun).where(m.AnalysisRun.project_id.in_(proj_ids)).order_by(m.AnalysisRun.created_at.desc())
+        ).all():
+            analyses_by_proj[run.project_id].append(run)
+
+    return [
+        {
+            "project": s.ProjectOut.model_validate(p),
+            "lead": s.LeadOut.model_validate(leads_by_id[p.lead_id]) if p.lead_id in leads_by_id else None,
+            "tasks": [s.TaskOut.model_validate(t) for t in tasks_by_proj[p.id]],
+            "changes": [s.ChangeRequestOut.model_validate(c) for c in changes_by_proj[p.id]],
+            "intakes": [s.IntakeOut.model_validate(i) for i in intakes_by_proj[p.id]],
+            "assets": [s.UploadOut.model_validate(a) for a in assets_by_proj[p.id]],
+            "analyses": [s.AnalysisOut.model_validate(r) for r in analyses_by_proj[p.id]],
+            "updates": [
+                {"id": u.id, "body": u.body, "status": u.status}
+                for u in updates_by_proj[p.id]
+            ],
+        }
+        for p in proj_list
+    ]
+
+
 @router.get("/projects/{project_id}")
 def project_detail(
     project_id: str,

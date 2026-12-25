@@ -16,6 +16,7 @@ import {
   type SiteInspection,
   type SpatialPlan,
 } from "../../utils/api";
+import { THEME_COLORS } from "../../utils/theme";
 import {
   decorateRoomRenders,
   decorateServicePackage,
@@ -290,7 +291,7 @@ Page({
         title: "确认满意这张空间效果图？",
         content: "确认后项目组将按此硬软装方案推进施工与备料。",
         confirmText: "确认满意",
-        confirmColor: "#2E6F5E",
+        confirmColor: THEME_COLORS.success,
         success: (r) => resolve(r.confirm),
       }),
     );

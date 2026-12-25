@@ -17,6 +17,7 @@ import {
   Typography,
 } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
+import { COLORS } from '@/theme/tokens';
 import {
   type CatalogCategory,
   type CatalogItem,
@@ -397,7 +398,7 @@ export default function CatalogPickerDrawer({
                             <Badge
                               count={placedMatch.quantity}
                               size="small"
-                              color="#2563EB"
+                              color={COLORS.graphiteInk}
                             />
                           </Space>
                         ) : (

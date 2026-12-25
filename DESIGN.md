@@ -289,7 +289,7 @@ RenoFlow 是一套面向真实室内设计与施工交付的双端产品。界�
 
 1. **改视觉先改 `DESIGN.md`**：需要调整主题色或字号体系时，只需先修改本文件顶部的 YAML `colors` / `typography` / `rounded` Token。
 2. **双端映射文件清单**（后续一键同步的唯一改动点）：
-   - PC 主题与壳层：`admin/config/config.ts`、`admin/config/defaultSettings.ts`、`admin/src/pages/Login.tsx`、`admin/src/pages/Customer.tsx`
-   - PC 样式单一入口：`admin/src/global.css`（`:root` 与设计系统覆写层）
-   - 小程序全局配置与样式：`miniprogram/app.json`、`miniprogram/app.wxss`、`miniprogram/assets/tab/*.png`
+   - PC 主题单一代码源：`admin/src/theme/tokens.ts`（由 `admin/config/config.ts`、`admin/config/defaultSettings.ts`、`Login.tsx`、`Customer.tsx` 及全站业务组件统一引用）
+   - PC 样式模块入口：`admin/src/styles/tokens.css`（CSS 变量唯一源）与 `admin/src/global.css`（12 个域样式模块清单）
+   - 小程序全局配置与样式：`miniprogram/app.json`、`miniprogram/utils/theme.ts`、`miniprogram/app.wxss`（4 个域样式模块清单）、`miniprogram/assets/tab/*.png`
 3. **验收门禁**：每次按本规范同步后，必须确保 `unslop-anything detect` 退出码 `0`、`record --check` 零丢失，并附带真实渲染截图复核。

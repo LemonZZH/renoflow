@@ -17,40 +17,12 @@ import {
   type Session,
 } from '@/services/api';
 import { type Mode, safeRedirect, verify } from '@/services/session';
+import { ANTD_THEME_CONFIG } from '@/theme/tokens';
 
 const DEMO_SANDBOX_KEY = 'renoflow_demo_sandbox';
 
-const STAFF_LOGIN_THEME = {
-  token: {
-    colorPrimary: '#141416',
-    colorPrimaryHover: '#27272A',
-    colorPrimaryActive: '#09090B',
-    colorInfo: '#C83E2B',
-    colorLink: '#C83E2B',
-    colorSuccess: '#1F6F4A',
-    colorText: '#141416',
-    colorTextSecondary: '#52525B',
-    colorBgContainer: '#FFFFFF',
-    colorBorder: '#E4E4E7',
-    borderRadius: 8,
-  },
-};
-
-const CUSTOMER_LOGIN_THEME = {
-  token: {
-    colorPrimary: '#141416',
-    colorPrimaryHover: '#27272A',
-    colorPrimaryActive: '#09090B',
-    colorInfo: '#C83E2B',
-    colorLink: '#C83E2B',
-    colorSuccess: '#1F6F4A',
-    colorText: '#141416',
-    colorTextSecondary: '#52525B',
-    colorBgContainer: '#FFFFFF',
-    colorBorder: '#E4E4E7',
-    borderRadius: 8,
-  },
-};
+const STAFF_LOGIN_THEME = ANTD_THEME_CONFIG;
+const CUSTOMER_LOGIN_THEME = ANTD_THEME_CONFIG;
 
 export default function Login() {
   const [query] = useSearchParams();

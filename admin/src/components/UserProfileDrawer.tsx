@@ -27,6 +27,7 @@ import {
   label,
   type UserProfileDetail,
 } from '@/services/api';
+import { COLORS } from '@/theme/tokens';
 
 const ROLE_COLORS: Record<string, string> = {
   company_admin: 'gold',
@@ -128,7 +129,8 @@ export default function UserProfileDrawer({ token, userId, onClose }: Props) {
             <Avatar
               size={48}
               style={{
-                background: 'linear-gradient(135deg, #1E3A5F, #2563EB)',
+                background: COLORS.graphiteInk,
+                color: COLORS.surfaceWhite,
                 fontWeight: 700,
                 fontSize: 18,
                 flexShrink: 0,

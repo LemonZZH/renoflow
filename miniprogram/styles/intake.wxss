@@ -1,0 +1,290 @@
+/* Renovation Intake Form, Voice ASR Pill & Brief Spec Sheet */
+
+.field {
+  margin-bottom: 24rpx;
+}
+
+.field:last-child {
+  margin-bottom: 0;
+}
+
+.label {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #141416;
+  margin-bottom: 12rpx;
+}
+
+input {
+  height: 88rpx;
+}
+
+textarea {
+  height: 240rpx;
+  padding: 20rpx 22rpx;
+  line-height: 1.7;
+}
+
+.input-placeholder {
+  color: #9A5B13;
+}
+
+.upload {
+  background: #F6F6F7;
+  border: 2rpx dashed #F3D9B6;
+  border-radius: 24rpx;
+  padding: 28rpx 32rpx;
+  margin-bottom: 24rpx;
+}
+
+.upload-actions {
+  display: flex;
+  gap: 14rpx;
+  margin-top: 16rpx;
+}
+
+.upload-actions .secondary {
+  flex: 1;
+  margin: 0;
+  height: 78rpx;
+  line-height: 78rpx;
+  font-size: 24rpx;
+  padding: 0 16rpx;
+}
+
+.file-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  background: #FFFFFF;
+  border: 1rpx solid #E4E4E7;
+  border-radius: 14rpx;
+  padding: 14rpx 18rpx;
+  margin-top: 14rpx;
+}
+
+.file-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.file-name {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #141416;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+.file-remove {
+  flex-shrink: 0;
+  font-size: 22rpx;
+  color: #B42318;
+  background: #FDF2F0;
+  border-radius: 999rpx;
+  padding: 4rpx 18rpx;
+  margin: 0;
+  line-height: 1.7;
+  border: 0;
+}
+
+.checkline {
+  font-size: 24rpx;
+  color: #9A5B13;
+  display: flex;
+  align-items: flex-start;
+  gap: 8rpx;
+  margin: 18rpx 0;
+  line-height: 1.6;
+}
+
+checkbox {
+  transform: scale(0.82);
+  margin-left: -6rpx;
+  margin-top: -2rpx;
+}
+
+.link {
+  color: #C83E2B;
+  font-weight: 600;
+  font-size: 24rpx;
+  margin: 16rpx 0 8rpx;
+  display: inline-block;
+}
+
+.voice-pill.transcribing {
+  background: #ECF7F1;
+  border-color: #C3E5D3;
+  color: #1F6F4A;
+}
+
+.voice-pill-main {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  min-width: 0;
+}
+
+.voice-dot {
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 3rpx;
+  background: #C83E2B;
+  flex-shrink: 0;
+}
+
+.voice-dot.pulsing {
+  background: #FFFFFF;
+}
+
+.voice-dot.sage {
+  background: #1F6F4A;
+}
+
+.voice-pill-text {
+  font-size: 24rpx;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.voice-pill-meta {
+  font-size: 22rpx;
+  font-weight: 500;
+  opacity: 0.78;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.voice-pill.recording .voice-pill-meta {
+  opacity: 0.92;
+  font-weight: 600;
+}
+
+@keyframes voicePulse {
+  0% {
+    transform: scale(0.9);
+    opacity: 0.75;
+  }
+  50% {
+    transform: scale(1.22);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0.9);
+    opacity: 0.75;
+  }
+}
+
+.chip-section {
+  margin-bottom: 24rpx;
+}
+
+.chip-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+}
+
+.chip-btn:active {
+  transform: scale(0.96);
+}
+
+input, textarea {
+  border: 1rpx solid #E4E4E7;
+  border-radius: 10rpx;
+  background: #F4F4F5;
+  width: 100%;
+  font-size: 26rpx;
+  padding: 0 22rpx;
+  color: #141416;
+}
+
+.chip-btn {
+  padding: 12rpx 22rpx;
+  border-radius: 8rpx;
+  border: 1rpx solid #E4E4E7;
+  background: #F4F4F5;
+  color: #52525B;
+  font-size: 26rpx;
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms cubic-bezier(0.23, 1, 0.32, 1), border-color 160ms cubic-bezier(0.23, 1, 0.32, 1), color 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.chip-btn.active {
+  background: #141416;
+  border-color: #141416;
+  color: #FFFFFF;
+  box-shadow: none;
+}
+
+.voice-pill {
+  width: 100%;
+  height: 76rpx;
+  padding: 0 24rpx;
+  margin: 0 0 16rpx;
+  border-radius: 10rpx;
+  background: #F4F4F5;
+  border: 1rpx solid #E4E4E7;
+  color: #C83E2B;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  line-height: 1.2;
+  font-weight: 600;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+  box-shadow: none;
+}
+
+.voice-pill.recording {
+  background: #FDF2F0;
+  border-color: #C83E2B;
+  color: #FFFFFF;
+}
+
+.result-header {
+  padding-bottom: 20rpx;
+  margin-bottom: 24rpx;
+  border-bottom: 1rpx solid #E4E4E7;
+}
+
+.brief-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
+  border-top: 1rpx solid #E4E4E7;
+}
+
+.brief-item {
+  width: 50%;
+  box-sizing: border-box;
+  background: transparent;
+  border: none;
+  border-bottom: 1rpx solid #E4E4E7;
+  border-radius: 0;
+  padding: 18rpx 12rpx 18rpx 0;
+}
+
+.brief-item-label {
+  font-size: 22rpx;
+  color: #71717A;
+}
+
+.brief-item-val {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #141416;
+  margin-top: 4rpx;
+}
+
+.editorial-note {
+  font-size: 24rpx;
+  line-height: 1.6;
+  color: #52525B;
+  padding: 16rpx 0 20rpx;
+  margin-bottom: 16rpx;
+  border-bottom: 1rpx solid #E4E4E7;
+}

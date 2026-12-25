@@ -25,6 +25,7 @@ import {
   Typography,
 } from 'antd';
 import { useEffect, useState } from 'react';
+import { COLORS } from '@/theme/tokens';
 import type {
   ConcealedSystem,
   ConcealedSystemStatus,
@@ -256,12 +257,8 @@ export default function RoomInspector({
       <Progress
         percent={selectedRoom.progress_pct}
         showInfo={false}
-        strokeColor={
-          isStaff
-            ? { '0%': '#1E3A5F', '100%': '#2563EB' }
-            : { '0%': '#C26D3D', '100%': '#2E6F5E' }
-        }
-        trailColor={isStaff ? '#E2E8F0' : '#EFE8DC'}
+        strokeColor={COLORS.success}
+        trailColor={COLORS.borderHairline}
       />
 
       {validationIssues.length > 0 && (
@@ -394,7 +391,7 @@ export default function RoomInspector({
                 <span>空间标记与待确认事项</span>
                 <Badge
                   count={selectedRoom.pins.length}
-                  color={isStaff ? '#2563EB' : '#C26D3D'}
+                  color={COLORS.vermilion}
                   showZero
                 />
               </Space>

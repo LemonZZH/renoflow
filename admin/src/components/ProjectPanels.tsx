@@ -18,6 +18,7 @@ import {
 import { useModel } from '@umijs/max';
 import { Alert, Avatar, Button, Progress, Select, Tag, Typography } from 'antd';
 import { useId } from 'react';
+import { COLORS } from '@/theme/tokens';
 import {
   type Change,
   type Detail,
@@ -57,8 +58,8 @@ export function ProjectOverview({
                 active.length ? Math.round((done / active.length) * 100) : 0
               }
               size={158}
-              strokeColor={{ '0%': '#1E3A5F', '100%': '#2563EB' }}
-              trailColor="#E2E8F0"
+              strokeColor={COLORS.success}
+              trailColor={COLORS.borderHairline}
               format={(v) => (
                 <div>
                   <strong>{v}%</strong>

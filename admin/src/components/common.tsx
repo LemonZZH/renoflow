@@ -1,6 +1,6 @@
 import { ArrowRightOutlined, FolderOpenOutlined } from '@ant-design/icons';
 import { Link, useModel } from '@umijs/max';
-import { Alert, App, Button, Empty, Spin, Tag } from 'antd';
+import { Alert, App, Button, Empty, Spin } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { api, label, type Project } from '@/services/api';
 export function Status({ value }: { value: string }) {
