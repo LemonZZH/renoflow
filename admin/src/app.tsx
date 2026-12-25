@@ -196,8 +196,8 @@ function HeaderActions() {
           <Avatar
             size={26}
             style={{
-              background: '#1A1816',
-              color: '#FAF8F4',
+              background: '#141416',
+              color: '#FFFFFF',
               fontWeight: 600,
               fontSize: 12,
             }}

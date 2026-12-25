@@ -22,12 +22,12 @@
       </view>
       <progress
         percent="{{summary.percent}}"
-        activeColor="#2F6B4E"
-        backgroundColor="#EAE4D9"
+        activeColor="#1F6F4A"
+        backgroundColor="#E4E4E7"
         stroke-width="5"
         border-radius="4"
       />
-      <view wx:if="{{summary.waiting}}" class="muted" style="color: #9E4A2B; margin-top: 10rpx; font-weight: 500;">
+      <view wx:if="{{summary.waiting}}" class="muted" style="color: #C83E2B; margin-top: 10rpx; font-weight: 500;">
         有 {{summary.waiting}} 项变更待您确认
       </view>
     </view>

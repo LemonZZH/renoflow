@@ -1,49 +1,50 @@
 /* ==========================================================================
-   RenoFlow Studio · 3.0 Warm Architectural Paper × Drafting Ink Design System
+   RenoFlow Design System · Synced to root DESIGN.md
+   Swiss Graphite (#141416) × Pure White (#FFFFFF / #F6F6F7) × Vermilion (#C83E2B)
    ========================================================================== */
 
 :root {
-  --ink: #1a1816;
-  --ink-secondary: #4a453e;
-  --muted: #706a60;
-  --brand: #1a1816;
-  --brand-hover: #302c28;
-  --accent: #9e4a2b;
-  --accent-hover: #823a20;
-  --accent-soft: #f6ede8;
-  --accent-border: #dfc3b5;
-  --success: #2f6b4e;
-  --success-soft: #eef5f1;
-  --warning: #9e6319;
-  --warning-soft: #faf3e6;
-  --danger: #a83226;
-  --danger-soft: #fbf0ee;
-  --rail: #efece5;
+  --ink: #141416;
+  --ink-secondary: #52525b;
+  --muted: #71717a;
+  --brand: #141416;
+  --brand-hover: #27272a;
+  --accent: #c83e2b;
+  --accent-hover: #a93222;
+  --accent-soft: #fdf2f0;
+  --accent-border: #f3ccc6;
+  --success: #1f6f4a;
+  --success-soft: #ecf7f1;
+  --warning: #9a5b13;
+  --warning-soft: #fef6ec;
+  --danger: #b42318;
+  --danger-soft: #fef2f2;
+  --rail: #f2f2f4;
   --rail-elevated: #ffffff;
-  --rail-line: #dfd9cd;
+  --rail-line: #e4e4e7;
   --surface: #ffffff;
-  --surface-subtle: #faf8f4;
-  --surface-recessed: #f2eee6;
-  --canvas: #f7f5f0;
-  --line: #e5dfd4;
-  --line-strong: #d4ccbe;
+  --surface-subtle: #fafafa;
+  --surface-recessed: #f4f4f5;
+  --canvas: #f6f6f7;
+  --line: #e4e4e7;
+  --line-strong: #d4d4d8;
   --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 12px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --duration-press: 120ms;
   --duration-ui: 180ms;
-  --duration-overlay: 240ms;
+  --duration-overlay: 220ms;
   --shadow-xs: none;
-  --shadow-sm: 0 2px 10px -4px rgba(26, 24, 22, 0.06);
-  --shadow-md: 0 8px 24px -10px rgba(26, 24, 22, 0.1);
+  --shadow-sm: none;
+  --shadow-md:
+    0 8px 28px -8px rgba(20, 20, 22, 0.12),
+    0 1px 3px rgba(20, 20, 22, 0.06);
   --font-sans:
     "Plus Jakarta Sans", Inter, -apple-system, BlinkMacSystemFont,
     "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
-  --font-serif:
-    "Songti SC", "Noto Serif SC", Georgia, "Times New Roman", serif;
   --font-mono:
     "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
     monospace;
@@ -7083,7 +7084,7 @@ h3,
    ========================================================================== */
 
 ::selection {
-  background: rgba(158, 74, 43, 0.16);
+  background: rgba(200, 62, 43, 0.14);
   color: var(--ink);
 }
 
@@ -7097,12 +7098,12 @@ h3,
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #d6cfc2;
+  background: #d4d4d8;
   border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #b9b0a1;
+  background: #a1a1aa;
 }
 
 /* --- 1. Light Architectural Stone Sidebar & Translucent Warm Header --- */
@@ -7128,7 +7129,7 @@ h3,
 
 .ant-pro-sider .ant-pro-sider-logo > a,
 .brand-wrap {
-  height: 58px;
+  height: 56px;
 }
 
 .brand-symbol {
@@ -7136,7 +7137,7 @@ h3,
   height: 30px;
   border-radius: 7px;
   background: var(--ink) !important;
-  color: #faf8f4 !important;
+  color: #ffffff !important;
   box-shadow: none !important;
   font-size: 14px;
 }
@@ -7400,19 +7401,19 @@ h3,
 .rf-status-badge.is-success {
   color: var(--success);
   background: var(--success-soft);
-  border-color: #c5dfd0;
+  border-color: #c3e5d3;
 }
 
 .rf-status-badge.is-warning {
   color: var(--warning);
   background: var(--warning-soft);
-  border-color: #ebd5ad;
+  border-color: #f3d9b6;
 }
 
 .rf-status-badge.is-danger {
   color: var(--danger);
   background: var(--danger-soft);
-  border-color: #ecc5bf;
+  border-color: #f5c2c0;
 }
 
 .rf-role-badge,
@@ -7434,9 +7435,9 @@ h3,
 }
 
 .rf-role-badge.is-admin {
-  background: #1a1816;
-  border-color: #1a1816;
-  color: #faf8f4;
+  background: #141416;
+  border-color: #141416;
+  color: #ffffff;
 }
 
 .rf-role-badge.is-pm,
@@ -7456,14 +7457,14 @@ h3,
 .rf-audit-action.is-success,
 .rf-verdict-chip.is-verified {
   background: var(--success-soft);
-  border-color: #c5dfd0;
+  border-color: #c3e5d3;
   color: var(--success);
 }
 
 .rf-meta-chip.is-warn,
 .rf-verdict-chip.is-warn {
   background: var(--warning-soft);
-  border-color: #ebd5ad;
+  border-color: #f3d9b6;
   color: var(--warning);
 }
 
@@ -7471,7 +7472,7 @@ h3,
 .rf-meta-chip.is-danger,
 .rf-verdict-chip.is-danger {
   background: var(--danger-soft);
-  border-color: #ecc5bf;
+  border-color: #f5c2c0;
   color: var(--danger);
 }
 
@@ -7527,24 +7528,24 @@ h3,
 .ant-tag-green,
 .ant-tag-success {
   background: var(--success-soft) !important;
-  border-color: #c5dfd0 !important;
+  border-color: #c3e5d3 !important;
   color: var(--success) !important;
 }
 
 .ant-tag-warning {
   background: var(--warning-soft) !important;
-  border-color: #ebd5ad !important;
+  border-color: #f3d9b6 !important;
   color: var(--warning) !important;
 }
 
 .ant-tag-red,
 .ant-tag-error {
   background: var(--danger-soft) !important;
-  border-color: #ecc5bf !important;
+  border-color: #f5c2c0 !important;
   color: var(--danger) !important;
 }
 
-/* --- 4. Editorial Daylight Login Folio (Kills Dark-Navy SaaS Gradient) --- */
+/* --- 4. Swiss Graphite Login Folio (Synced to DESIGN.md) --- */
 
 .login-page {
   background: var(--canvas) !important;
@@ -7558,7 +7559,7 @@ h3,
 }
 
 .login-page.is-customer .login-story {
-  background: #f2ece3 !important;
+  background: #f2f2f4 !important;
   color: var(--ink) !important;
 }
 
@@ -7568,9 +7569,9 @@ h3,
 }
 
 .login-story-copy h1 {
-  font-family: var(--font-serif);
-  font-weight: 600 !important;
-  letter-spacing: -0.025em !important;
+  font-family: var(--font-sans) !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.03em !important;
   line-height: 1.24 !important;
 }
 
@@ -7677,7 +7678,7 @@ h3,
 .pulse-links a.pulse-primary-link {
   background: var(--ink) !important;
   border-color: var(--ink) !important;
-  color: #faf8f4 !important;
+  color: #ffffff !important;
 }
 
 .metric-grid {
@@ -7723,7 +7724,7 @@ h3,
 
 .distribution-stacked-bar .seg-todo,
 .distribution-row.todo .distribution-track i {
-  background: #c8c0b3 !important;
+  background: #d4d4d8 !important;
 }
 
 .distribution-track {
@@ -7842,8 +7843,8 @@ h3,
 
 .rag-msg-user .rag-msg-bubble {
   background: var(--ink) !important;
-  color: #faf8f4 !important;
-  border-radius: 12px 12px 4px 12px !important;
+  color: #ffffff !important;
+  border-radius: 10px 10px 4px 10px !important;
   box-shadow: none !important;
 }
 
@@ -8058,13 +8059,19 @@ h3,
   font-family: var(--font-mono);
 }
 
-/* --- 9. Sunlit Editorial Customer Portal (Kills Dark-Brown SaaS Hero) --- */
+/* --- 9. Swiss Graphite Customer Portal (Overrides .rf-customer-portal to DESIGN.md) --- */
 
-.customer-shell {
+.customer-shell,
+.rf-customer-portal,
+.rf-customer-portal .ant-layout-content,
+.rf-customer-portal .customer-footer {
   background: var(--canvas) !important;
+  color: var(--ink) !important;
+  border-color: var(--line) !important;
 }
 
-.customer-header {
+.customer-header,
+.rf-customer-portal .customer-header {
   background: var(--canvas) !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
@@ -8072,9 +8079,47 @@ h3,
   box-shadow: none !important;
 }
 
+.rf-customer-portal .customer-name {
+  background: var(--surface) !important;
+  border: 1px solid var(--line) !important;
+  color: var(--ink-secondary) !important;
+}
+
 .rf-customer-brand .brand-symbol {
-  background: var(--accent) !important;
+  background: var(--ink) !important;
   color: #ffffff !important;
+}
+
+.rf-customer-portal .ant-pro-card,
+.rf-customer-portal .customer-project-card,
+.rf-customer-portal .rf-journey-stepper {
+  background: var(--surface) !important;
+  border: 1px solid var(--line) !important;
+  box-shadow: none !important;
+}
+
+.rf-customer-portal .customer-greeting .ant-btn-primary {
+  background: var(--ink) !important;
+  border-color: var(--ink) !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+}
+
+.rf-customer-portal .customer-greeting .ant-btn-primary:hover {
+  background: var(--brand-hover) !important;
+  border-color: var(--brand-hover) !important;
+}
+
+.rf-customer-portal .customer-project-card footer {
+  background: var(--surface-recessed) !important;
+  border: 1px solid var(--line) !important;
+  color: var(--ink) !important;
+}
+
+.rf-customer-portal .customer-project-card:hover footer {
+  background: var(--accent-soft) !important;
+  border-color: var(--accent-border) !important;
+  color: var(--accent) !important;
 }
 
 .rf-customer-nav-pill {
@@ -8103,11 +8148,11 @@ h3,
 }
 
 .customer-greeting h1 {
-  font-family: var(--font-serif);
+  font-family: var(--font-sans) !important;
   color: var(--ink) !important;
-  font-size: 30px !important;
-  font-weight: 600 !important;
-  letter-spacing: -0.025em !important;
+  font-size: 28px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.03em !important;
   line-height: 1.25 !important;
 }
 
@@ -8165,14 +8210,14 @@ h3,
 /* --- 10. Handover Dossier Architectural Header --- */
 
 .rf-dossier-head {
-  background: #1a1816 !important;
-  color: #faf8f4 !important;
+  background: #141416 !important;
+  color: #ffffff !important;
   border-radius: 10px !important;
 }
 
 .rf-dossier.is-customer .rf-dossier-head {
-  background: #3d2c23 !important;
-  color: #faf8f4 !important;
+  background: #141416 !important;
+  color: #ffffff !important;
 }
 
 .rf-dossier-section {
@@ -8202,7 +8247,7 @@ h3,
 
   .customer-project-card:hover {
     border-color: var(--accent-border) !important;
-    background: #fffefb !important;
+    background: #ffffff !important;
   }
 
   .customer-project-card:hover footer {

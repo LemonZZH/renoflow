@@ -1,4 +1,4 @@
-// Adapted from official v6.0.3; copyright Alipay.inc, MIT.
+// Synced to root DESIGN.md (Swiss Graphite × Pure White × Vermilion Micro-Accent)
 import type { ProLayoutProps } from '@ant-design/pro-components';
 
 const settings: ProLayoutProps = {
@@ -9,24 +9,24 @@ const settings: ProLayoutProps = {
   fixSiderbar: true,
   title: 'RenoFlow',
   logo: '/logo.svg',
-  colorPrimary: '#1A1816',
-  siderWidth: 232,
+  colorPrimary: '#141416',
+  siderWidth: 228,
   token: {
     header: {
-      heightLayoutHeader: 58,
-      colorBgHeader: 'rgba(247, 245, 240, 0.9)',
-      colorTextMenu: '#57524A',
+      heightLayoutHeader: 56,
+      colorBgHeader: '#F6F6F7',
+      colorTextMenu: '#52525B',
     },
     sider: {
-      colorMenuBackground: '#EFECE5',
+      colorMenuBackground: '#F2F2F4',
       colorBgMenuItemSelected: '#FFFFFF',
-      colorBgMenuItemHover: 'rgba(26, 24, 22, 0.05)',
-      colorTextMenuSelected: '#1A1816',
-      colorTextMenuActive: '#1A1816',
-      colorTextMenuItemHover: '#1A1816',
-      colorTextMenu: '#5C574F',
-      colorTextSubMenuSelected: '#1A1816',
-      colorMenuItemDivider: '#E2DCD0',
+      colorBgMenuItemHover: 'rgba(20, 20, 22, 0.045)',
+      colorTextMenuSelected: '#141416',
+      colorTextMenuActive: '#141416',
+      colorTextMenuItemHover: '#141416',
+      colorTextMenu: '#52525B',
+      colorTextSubMenuSelected: '#141416',
+      colorMenuItemDivider: '#E4E4E7',
     },
     pageContainer: {
       paddingInlinePageContainerContent: 32,

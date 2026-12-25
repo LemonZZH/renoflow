@@ -10,9 +10,9 @@
   ],
   "window": {
     "navigationBarTitleText": "RenoFlow · 我的家",
-    "navigationBarBackgroundColor": "#F7F5F0",
+    "navigationBarBackgroundColor": "#F6F6F7",
     "navigationBarTextStyle": "black",
-    "backgroundColor": "#F7F5F0"
+    "backgroundColor": "#F6F6F7"
   },
   "style": "v2",
   "sitemapLocation": "sitemap.json",
@@ -22,8 +22,8 @@
     "uploadFile": 60000
   },
   "tabBar": {
-    "color": "#706A60",
-    "selectedColor": "#9E4A2B",
+    "color": "#71717A",
+    "selectedColor": "#C83E2B",
     "backgroundColor": "#FFFFFF",
     "borderStyle": "black",
     "list": [

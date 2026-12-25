@@ -2451,14 +2451,14 @@ checkbox {
 
 
 /* ==========================================================================
-   RenoFlow Mini 3.0 · Warm Architectural Paper × Drafting Ink Redesign
-   Aligned with PC 3.0: #F7F5F0 paper, #1A1816 ink, #9E4A2B terracotta,
+   RenoFlow Mini · Synced to root DESIGN.md (Swiss Graphite × Pure White × Vermilion)
+   Aligned with DESIGN.md: #F6F6F7 ash, #141416 graphite, #C83E2B vermilion,
    single-declaration 1px hairline elevation, zero box-in-box, zero AI slop
    ========================================================================== */
 
 page {
-  background: #F7F5F0;
-  color: #1A1816;
+  background: #F6F6F7;
+  color: #141416;
 }
 
 .page {
@@ -2470,22 +2470,22 @@ page {
 .app-header {
   padding-bottom: 24rpx;
   margin-bottom: 24rpx;
-  border-bottom: 1rpx solid #E5DFD4;
+  border-bottom: 1rpx solid #E4E4E7;
 }
 
 .brand {
   font-size: 34rpx;
   font-weight: 700;
   letter-spacing: -0.5rpx;
-  color: #1A1816;
+  color: #141416;
 }
 
 .profile-mark {
   width: 64rpx;
   height: 64rpx;
   border-radius: 12rpx;
-  background: #1A1816;
-  color: #FAF8F4;
+  background: #141416;
+  color: #FFFFFF;
   font-size: 26rpx;
   font-weight: 600;
   box-shadow: none;
@@ -2496,23 +2496,23 @@ page {
   font-weight: 700;
   letter-spacing: -0.6rpx;
   line-height: 1.28;
-  color: #1A1816;
+  color: #141416;
 }
 
 .sub,
 .muted {
-  color: #706A60;
+  color: #71717A;
 }
 
 .card-title {
   font-size: 30rpx;
   font-weight: 600;
-  color: #1A1816;
+  color: #141416;
   letter-spacing: -0.2rpx;
 }
 
 .body {
-  color: #3D3933;
+  color: #3F3F46;
   line-height: 1.68;
 }
 
@@ -2524,7 +2524,7 @@ page {
 .upload,
 .service-banner {
   background: #FFFFFF;
-  border: 1rpx solid #E5DFD4;
+  border: 1rpx solid #E4E4E7;
   border-radius: 16rpx;
   box-shadow: none;
   padding: 32rpx;
@@ -2537,12 +2537,12 @@ page {
 .hero-title {
   font-size: 34rpx;
   font-weight: 700;
-  color: #1A1816;
+  color: #141416;
   letter-spacing: -0.3rpx;
 }
 
 .hero-address {
-  color: #706A60;
+  color: #71717A;
   font-size: 25rpx;
   margin-top: 8rpx;
 }
@@ -2552,8 +2552,8 @@ page {
 .stepper {
   background: transparent;
   border: none;
-  border-top: 1rpx solid #EAE4D9;
-  border-bottom: 1rpx solid #EAE4D9;
+  border-top: 1rpx solid #E4E4E7;
+  border-bottom: 1rpx solid #E4E4E7;
   border-radius: 0;
   padding: 24rpx 0;
   margin: 24rpx 0;
@@ -2564,39 +2564,39 @@ page {
   height: 40rpx;
   font-size: 21rpx;
   font-weight: 600;
-  background: #F2EEE6;
-  color: #706A60;
-  border: 1rpx solid #DFD9CD;
+  background: #F4F4F5;
+  color: #71717A;
+  border: 1rpx solid #E4E4E7;
 }
 
 .stepper-dot.done {
-  background: #2F6B4E;
-  border-color: #2F6B4E;
+  background: #1F6F4A;
+  border-color: #1F6F4A;
   color: #FFFFFF;
 }
 
 .stepper-dot.current {
-  background: #9E4A2B;
-  border-color: #9E4A2B;
+  background: #C83E2B;
+  border-color: #C83E2B;
   color: #FFFFFF;
   box-shadow: none;
 }
 
 .stepper-line {
-  background: #E5DFD4;
+  background: #E4E4E7;
 }
 
 .stepper-line.done {
-  background: #2F6B4E;
+  background: #1F6F4A;
 }
 
 .stepper-label {
-  color: #706A60;
+  color: #71717A;
   font-size: 22rpx;
 }
 
 .stepper-label.current {
-  color: #1A1816;
+  color: #141416;
   font-weight: 600;
 }
 
@@ -2605,12 +2605,12 @@ page {
 .progress-number {
   font-size: 52rpx;
   font-weight: 700;
-  color: #1A1816;
+  color: #141416;
   font-variant-numeric: tabular-nums;
 }
 
 .progress-unit {
-  color: #706A60;
+  color: #71717A;
 }
 
 .snapshot-stats {
@@ -2618,9 +2618,9 @@ page {
   align-items: stretch;
   gap: 0;
   margin: 24rpx 0 28rpx;
-  border: 1rpx solid #E5DFD4;
+  border: 1rpx solid #E4E4E7;
   border-radius: 12rpx;
-  background: #FAF8F4;
+  background: #F4F4F5;
   overflow: hidden;
 }
 
@@ -2628,7 +2628,7 @@ page {
   flex: 1;
   background: transparent;
   border: none;
-  border-right: 1rpx solid #E5DFD4;
+  border-right: 1rpx solid #E4E4E7;
   border-radius: 0;
   padding: 20rpx 12rpx;
   box-shadow: none;
@@ -2639,25 +2639,25 @@ page {
 }
 
 .stat-tile.alert {
-  background: #F6EDE8;
+  background: #FDF2F0;
 }
 
 .stat-tile .metric-value {
   font-size: 36rpx;
   font-weight: 700;
-  color: #1A1816;
+  color: #141416;
   font-variant-numeric: tabular-nums;
 }
 
 .stat-tile.alert .metric-value {
-  color: #9E4A2B;
+  color: #C83E2B;
 }
 
 /* --- Crisp Architectural Buttons (Replaces 999rpx Bubbly Pill Buttons) --- */
 
 button.primary {
-  background: #1A1816;
-  color: #FAF8F4;
+  background: #141416;
+  color: #FFFFFF;
   border-radius: 12rpx;
   height: 86rpx;
   line-height: 86rpx;
@@ -2670,8 +2670,8 @@ button.primary {
 button.secondary,
 button.soft-button {
   background: #FFFFFF;
-  color: #1A1816;
-  border: 1rpx solid #D4CCBE;
+  color: #141416;
+  border: 1rpx solid #D4D4D8;
   border-radius: 12rpx;
   height: 82rpx;
   line-height: 80rpx;
@@ -2681,14 +2681,14 @@ button.soft-button {
 }
 
 button.soft-button {
-  background: #FAF8F4;
-  border-color: #E5DFD4;
+  background: #F4F4F5;
+  border-color: #E4E4E7;
 }
 
 button.danger-button {
   background: #FFFFFF;
-  color: #A83226;
-  border: 1rpx solid #E4BCB7;
+  color: #B42318;
+  border: 1rpx solid #F5C2C0;
   border-radius: 12rpx;
   height: 82rpx;
   line-height: 80rpx;
@@ -2706,7 +2706,7 @@ button.danger-button {
 
 .quick-list {
   background: #FFFFFF;
-  border: 1rpx solid #E5DFD4;
+  border: 1rpx solid #E4E4E7;
   border-radius: 16rpx;
   overflow: hidden;
   margin-bottom: 24rpx;
@@ -2721,7 +2721,7 @@ button.danger-button {
   padding: 26rpx 32rpx !important;
   background: #FFFFFF !important;
   border: none !important;
-  border-bottom: 1rpx solid #EAE4D9 !important;
+  border-bottom: 1rpx solid #E4E4E7 !important;
   border-radius: 0 !important;
   text-align: left;
   line-height: 1.4 !important;
@@ -2745,18 +2745,18 @@ button.danger-button {
 .quick-row .quick-title {
   font-size: 29rpx;
   font-weight: 600;
-  color: #1A1816;
+  color: #141416;
   margin: 0;
 }
 
 .quick-row .quick-sub {
   font-size: 23rpx;
-  color: #706A60;
+  color: #71717A;
   margin: 0;
 }
 
 .quick-row.is-alert .quick-sub {
-  color: #9E4A2B;
+  color: #C83E2B;
   font-weight: 500;
 }
 
@@ -2773,7 +2773,7 @@ button.danger-button {
   text-align: center;
   padding: 0 10rpx;
   border-radius: 8rpx;
-  background: #9E4A2B;
+  background: #C83E2B;
   color: #FFFFFF;
   font-size: 22rpx;
   font-weight: 600;
@@ -2782,7 +2782,7 @@ button.danger-button {
 
 .quick-arrow {
   font-size: 34rpx;
-  color: #B4ABA0;
+  color: #A1A1AA;
   font-weight: 400;
 }
 
@@ -2790,9 +2790,9 @@ button.danger-button {
 
 .badge,
 .pill {
-  background: #F2EEE6;
-  color: #4A453E;
-  border: 1rpx solid #E5DFD4;
+  background: #F4F4F5;
+  color: #52525B;
+  border: 1rpx solid #E4E4E7;
   border-radius: 8rpx;
   font-size: 22rpx;
   font-weight: 500;
@@ -2802,36 +2802,36 @@ button.danger-button {
 .badge-terracotta,
 .pill-terracotta,
 .badge-vip {
-  background: #F6EDE8;
-  border-color: #DFC3B5;
-  color: #9E4A2B;
+  background: #FDF2F0;
+  border-color: #F3CCC6;
+  color: #C83E2B;
 }
 
 .badge-sage,
 .pill-sage {
-  background: #EEF5F1;
-  border-color: #C5DFD0;
-  color: #2F6B4E;
+  background: #ECF7F1;
+  border-color: #C3E5D3;
+  color: #1F6F4A;
 }
 
 .badge-amber,
 .pill-amber {
-  background: #FAF3E6;
-  border-color: #EBD5AD;
-  color: #9E6319;
+  background: #FEF6EC;
+  border-color: #F3D9B6;
+  color: #9A5B13;
 }
 
 .badge-danger {
-  background: #FBF0EE;
-  border-color: #ECC5BF;
-  color: #A83226;
+  background: #FEF2F2;
+  border-color: #F5C2C0;
+  color: #B42318;
 }
 
 /* --- Quiet Confirmation Callout (No Square Warning Icon Box) --- */
 
 .confirmation-callout {
-  background: #F6EDE8;
-  border: 1rpx solid #DFC3B5;
+  background: #FDF2F0;
+  border: 1rpx solid #F3CCC6;
   border-radius: 14rpx;
   padding: 24rpx 28rpx;
   margin-bottom: 24rpx;
@@ -2839,18 +2839,18 @@ button.danger-button {
 }
 
 .callout-title {
-  color: #1A1816;
+  color: #141416;
   font-size: 28rpx;
   font-weight: 600;
 }
 
 .callout-sub {
-  color: #5C574F;
+  color: #52525B;
   font-size: 23rpx;
 }
 
 .callout-action {
-  background: #9E4A2B;
+  background: #C83E2B;
   color: #FFFFFF;
   border-radius: 8rpx;
   padding: 10rpx 22rpx;
@@ -2862,38 +2862,38 @@ button.danger-button {
 
 input,
 textarea {
-  background: #FAF8F4;
-  border: 1rpx solid #DFD9CD;
+  background: #F4F4F5;
+  border: 1rpx solid #E4E4E7;
   border-radius: 10rpx;
-  color: #1A1816;
+  color: #141416;
 }
 
 .chip-btn {
-  background: #FAF8F4;
-  border: 1rpx solid #DFD9CD;
-  color: #4A453E;
+  background: #F4F4F5;
+  border: 1rpx solid #E4E4E7;
+  color: #52525B;
   border-radius: 8rpx;
   font-size: 25rpx;
   font-weight: 500;
 }
 
 .chip-btn.active {
-  background: #1A1816;
-  border-color: #1A1816;
-  color: #FAF8F4;
+  background: #141416;
+  border-color: #141416;
+  color: #FFFFFF;
   box-shadow: none;
 }
 
 .voice-pill {
-  background: #FAF8F4 !important;
-  border: 1rpx solid #DFD9CD !important;
+  background: #F4F4F5 !important;
+  border: 1rpx solid #E4E4E7 !important;
   border-radius: 10rpx !important;
   box-shadow: none !important;
 }
 
 .voice-pill.recording {
-  background: #F6EDE8 !important;
-  border-color: #9E4A2B !important;
+  background: #FDF2F0 !important;
+  border-color: #C83E2B !important;
 }
 
 /* --- Result Brief Spec Sheet (Kills 6 Nested Mini-Cards) --- */
@@ -2901,14 +2901,14 @@ textarea {
 .result-header {
   padding-bottom: 20rpx;
   margin-bottom: 24rpx;
-  border-bottom: 1rpx solid #E5DFD4;
+  border-bottom: 1rpx solid #E4E4E7;
 }
 
 .brief-grid {
   display: flex;
   flex-wrap: wrap;
   gap: 0;
-  border-top: 1rpx solid #EAE4D9;
+  border-top: 1rpx solid #E4E4E7;
 }
 
 .brief-item {
@@ -2916,37 +2916,37 @@ textarea {
   box-sizing: border-box;
   background: transparent;
   border: none;
-  border-bottom: 1rpx solid #EAE4D9;
+  border-bottom: 1rpx solid #E4E4E7;
   border-radius: 0;
   padding: 18rpx 12rpx 18rpx 0;
 }
 
 .brief-item-label {
   font-size: 22rpx;
-  color: #706A60;
+  color: #71717A;
 }
 
 .brief-item-val {
   font-size: 27rpx;
   font-weight: 600;
-  color: #1A1816;
+  color: #141416;
   margin-top: 4rpx;
 }
 
 .editorial-note {
   font-size: 24rpx;
   line-height: 1.6;
-  color: #5C574F;
+  color: #52525B;
   padding: 16rpx 0 20rpx;
   margin-bottom: 16rpx;
-  border-bottom: 1rpx solid #EAE4D9;
+  border-bottom: 1rpx solid #E4E4E7;
 }
 
 /* --- Project VIP Band, Floorplan & Render Gallery --- */
 
 .service-banner.service-vip {
-  background: #FAF8F4;
-  border: 1rpx solid #DFD9CD;
+  background: #F4F4F5;
+  border: 1rpx solid #E4E4E7;
   padding: 26rpx 30rpx;
   margin-bottom: 24rpx;
 }
@@ -2954,11 +2954,11 @@ textarea {
 .service-banner-title {
   font-size: 29rpx;
   font-weight: 600;
-  color: #1A1816;
+  color: #141416;
 }
 
 .service-banner-sub {
-  color: #5C574F;
+  color: #52525B;
   font-size: 24rpx;
   margin-top: 8rpx;
 }
@@ -2966,29 +2966,29 @@ textarea {
 .service-meta-line {
   margin-top: 14rpx;
   padding-top: 14rpx;
-  border-top: 1rpx solid #EAE4D9;
+  border-top: 1rpx solid #E4E4E7;
   font-size: 23rpx;
-  color: #706A60;
+  color: #71717A;
   line-height: 1.5;
 }
 
 .floorplan-frame {
-  background: #FAF8F4;
-  border: 1rpx solid #E5DFD4;
+  background: #F4F4F5;
+  border: 1rpx solid #E4E4E7;
   border-radius: 12rpx;
   padding: 14rpx;
 }
 
 .room-tile {
   background: #FFFFFF;
-  border: 1rpx solid #E5DFD4;
+  border: 1rpx solid #E4E4E7;
   border-radius: 10rpx;
   box-shadow: none;
 }
 
 .room-tile.selected {
-  border-color: #1A1816;
-  background: #FFFDFB;
+  border-color: #141416;
+  background: #FFFFFF;
   box-shadow: none;
 }
 
@@ -3003,59 +3003,59 @@ textarea {
 }
 
 .room-bar {
-  background: #EAE4D9;
+  background: #E4E4E7;
   height: 8rpx;
 }
 
 .room-bar-fill {
-  background: #9E4A2B;
+  background: #C83E2B;
 }
 
 .room-bar-fill.done {
-  background: #2F6B4E;
+  background: #1F6F4A;
 }
 
 .room-inspector {
-  background: #FAF8F4;
-  border: 1rpx solid #E5DFD4;
+  background: #F4F4F5;
+  border: 1rpx solid #E4E4E7;
   border-radius: 12rpx;
   margin-top: 20rpx;
 }
 
 .inspector-tabs {
-  background: #EFECE5;
+  background: #F2F2F4;
   border-radius: 10rpx;
   padding: 6rpx;
 }
 
 .inspector-tab {
-  color: #5C574F;
+  color: #52525B;
   border-radius: 8rpx;
 }
 
 .inspector-tab.active {
   background: #FFFFFF;
-  color: #1A1816;
+  color: #141416;
   font-weight: 600;
   box-shadow: none;
 }
 
 .render-btn-approve {
-  background: #1A1816 !important;
-  color: #FAF8F4 !important;
+  background: #141416 !important;
+  color: #FFFFFF !important;
   border-radius: 10rpx !important;
   border: none !important;
 }
 
 .render-btn-revise {
   background: #FFFFFF !important;
-  color: #1A1816 !important;
-  border: 1rpx solid #D4CCBE !important;
+  color: #141416 !important;
+  border: 1rpx solid #D4D4D8 !important;
   border-radius: 10rpx !important;
 }
 
 .pano-sheet {
-  background: #F7F5F0;
+  background: #F6F6F7;
   border-radius: 20rpx 20rpx 0 0;
 }
 
@@ -3064,7 +3064,7 @@ textarea {
 .task-card {
   background: transparent;
   border: none;
-  border-bottom: 1rpx solid #EAE4D9;
+  border-bottom: 1rpx solid #E4E4E7;
   border-radius: 0;
   padding: 20rpx 0;
   margin-bottom: 0;
@@ -3077,7 +3077,7 @@ textarea {
 .change-card {
   background: transparent;
   border: none;
-  border-bottom: 1rpx solid #EAE4D9;
+  border-bottom: 1rpx solid #E4E4E7;
   border-radius: 0;
   padding: 20rpx 0;
 }
@@ -3087,18 +3087,18 @@ textarea {
 }
 
 .impact-box {
-  background: #FAF8F4;
-  border: 1rpx solid #E5DFD4;
+  background: #F4F4F5;
+  border: 1rpx solid #E4E4E7;
   border-radius: 10rpx;
   padding: 18rpx 22rpx;
   margin: 20rpx 0;
-  color: #1A1816;
+  color: #141416;
 }
 
 .impact-val {
   font-size: 27rpx;
   font-weight: 600;
-  color: #9E4A2B;
+  color: #C83E2B;
   margin-top: 6rpx;
 }
 
@@ -3109,7 +3109,7 @@ textarea {
 .trust-ledger-item {
   background: transparent;
   border: none;
-  border-bottom: 1rpx solid #EAE4D9;
+  border-bottom: 1rpx solid #E4E4E7;
   border-radius: 0;
   padding: 28rpx 0;
   margin: 0;
@@ -3120,12 +3120,12 @@ textarea {
 }
 
 .danger-card {
-  background: #FAF8F4;
-  border-color: #E5DFD4;
+  background: #F4F4F5;
+  border-color: #E4E4E7;
 }
 
 .service-note {
-  color: #8A8378;
+  color: #71717A;
   font-size: 23rpx;
   text-align: center;
   margin-top: 28rpx;
