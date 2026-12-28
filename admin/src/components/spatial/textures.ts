@@ -98,6 +98,65 @@ export function getFloorTexture(
         ctx.arc(fx, fy, fr, 0, Math.PI * 2);
         ctx.fill();
       }
+    } else if (style === 'marble') {
+      // Architectural Carrara / Jazz-White marble slabs with organic veining
+      const base = isStaff ? '#3A404B' : '#F3F3F5';
+      const grout = isStaff ? '#272B33' : '#E4E4E7';
+      ctx.fillStyle = grout;
+      ctx.fillRect(0, 0, size, size);
+      const grid = 2;
+      const cell = size / grid;
+      for (let r = 0; r < grid; r++) {
+        for (let c = 0; c < grid; c++) {
+          ctx.fillStyle = base;
+          ctx.fillRect(c * cell + 2, r * cell + 2, cell - 4, cell - 4);
+        }
+      }
+      ctx.strokeStyle = isStaff
+        ? 'rgba(228, 228, 231, 0.14)'
+        : 'rgba(113, 113, 122, 0.18)';
+      for (let v = 0; v < 14; v++) {
+        ctx.lineWidth = v % 3 === 0 ? 1.8 : 0.9;
+        ctx.beginPath();
+        let vx = ((v * 83) % size) - 40;
+        let vy = (v * 47) % size;
+        ctx.moveTo(vx, vy);
+        for (let step = 0; step < 5; step++) {
+          vx += 52 + ((v * 17 + step * 29) % 38);
+          vy += ((v + step) % 2 === 0 ? 1 : -1) * (18 + ((v * step * 13) % 24));
+          ctx.lineTo(vx, vy);
+        }
+        ctx.stroke();
+      }
+    } else if (style === 'terrazzo') {
+      // Multi-mineral terrazzo aggregate floor tiles
+      const bg = isStaff ? '#353A44' : '#E8E5E0';
+      const grout = isStaff ? '#23272F' : '#D4D0C9';
+      ctx.fillStyle = grout;
+      ctx.fillRect(0, 0, size, size);
+      const grid = 4;
+      const cell = size / grid;
+      for (let r = 0; r < grid; r++) {
+        for (let c = 0; c < grid; c++) {
+          ctx.fillStyle = bg;
+          ctx.fillRect(c * cell + 1.5, r * cell + 1.5, cell - 3, cell - 3);
+        }
+      }
+      const chips = isStaff
+        ? ['#52525B', '#71717A', '#A1A1AA', '#27272A', '#B87654']
+        : ['#A1A1AA', '#71717A', '#D6C7B2', '#52525B', '#C89B7B'];
+      for (let i = 0; i < 680; i++) {
+        const fx = (i * 113 + (i % 7) * 19) % size;
+        const fy = (i * 197 + (i % 5) * 23) % size;
+        const fw = 2.2 + (i % 5) * 1.4;
+        const fh = 1.6 + ((i * 3) % 4) * 1.3;
+        ctx.fillStyle = chips[i % chips.length];
+        ctx.save();
+        ctx.translate(fx, fy);
+        ctx.rotate((i % 12) * 0.52);
+        ctx.fillRect(-fw / 2, -fh / 2, fw, fh);
+        ctx.restore();
+      }
     } else if (style === 'microcement') {
       // Spa stone / soft microcement tiles for bathroom
       const base = isStaff ? '#2F4354' : '#DCE4DF';
@@ -213,13 +272,13 @@ export function createStudioBackdropTexture(
   if (ctx) {
     const grad = ctx.createRadialGradient(256, 210, 40, 256, 256, 360);
     if (isStaff) {
-      grad.addColorStop(0, '#1B2A44');
-      grad.addColorStop(0.55, '#111C31');
-      grad.addColorStop(1, '#0A1120');
+      grad.addColorStop(0, '#222226');
+      grad.addColorStop(0.58, '#18181B');
+      grad.addColorStop(1, '#141416');
     } else {
-      grad.addColorStop(0, '#FBF7F0');
-      grad.addColorStop(0.6, '#F4ECE0');
-      grad.addColorStop(1, '#E9DEC9');
+      grad.addColorStop(0, '#FFFFFF');
+      grad.addColorStop(0.65, '#F6F6F7');
+      grad.addColorStop(1, '#EBEBEF');
     }
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 512, 512);
@@ -244,56 +303,52 @@ export function createLabelSprite(
   if (ctx) {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    // Soft floating card shadow
     ctx.save();
     ctx.shadowColor = isStaff
-      ? 'rgba(2, 6, 23, 0.55)'
-      : 'rgba(68, 44, 24, 0.22)';
-    ctx.shadowBlur = 18;
-    ctx.shadowOffsetY = 6;
+      ? 'rgba(0, 0, 0, 0.5)'
+      : 'rgba(20, 20, 22, 0.14)';
+    ctx.shadowBlur = 16;
+    ctx.shadowOffsetY = 5;
 
     ctx.fillStyle = isStaff
       ? isSelected
-        ? 'rgba(15, 29, 54, 0.96)'
-        : 'rgba(15, 23, 42, 0.84)'
+        ? 'rgba(20, 20, 22, 0.96)'
+        : 'rgba(24, 24, 27, 0.88)'
       : isSelected
-        ? 'rgba(194, 109, 61, 0.96)'
-        : 'rgba(255, 253, 249, 0.94)';
+        ? 'rgba(20, 20, 22, 0.95)'
+        : 'rgba(255, 255, 255, 0.96)';
     ctx.beginPath();
-    ctx.roundRect(14, 12, canvas.width - 28, canvas.height - 28, 28);
+    ctx.roundRect(14, 12, canvas.width - 28, canvas.height - 28, 22);
     ctx.fill();
     ctx.restore();
 
     ctx.strokeStyle = isSelected
-      ? isStaff
-        ? '#38BDF8'
-        : '#FFFDF9'
+      ? '#C83E2B'
       : isStaff
-        ? 'rgba(148, 163, 184, 0.32)'
-        : 'rgba(194, 109, 61, 0.24)';
+        ? 'rgba(228, 228, 231, 0.22)'
+        : '#E4E4E7';
     ctx.lineWidth = isSelected ? 4 : 2;
     ctx.beginPath();
-    ctx.roundRect(14, 12, canvas.width - 28, canvas.height - 28, 28);
+    ctx.roundRect(14, 12, canvas.width - 28, canvas.height - 28, 22);
     ctx.stroke();
 
-    // Accent status dot with halo
-    ctx.fillStyle = isSelected && !isStaff ? '#FFFDF9' : accentHex;
+    ctx.fillStyle = isSelected ? '#C83E2B' : accentHex;
     ctx.beginPath();
-    ctx.arc(54, 62, 11, 0, Math.PI * 2);
+    ctx.arc(52, 62, 10, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = isStaff || isSelected ? '#FFFFFF' : '#2C241E';
+    ctx.fillStyle = isStaff || isSelected ? '#FFFFFF' : '#141416';
     ctx.font =
       '700 34px "PingFang SC", "Noto Sans SC", -apple-system, sans-serif';
-    ctx.fillText(title.slice(0, 10), 82, 57);
+    ctx.fillText(title.slice(0, 10), 80, 57);
 
     ctx.fillStyle =
       isStaff || isSelected
-        ? 'rgba(226, 232, 240, 0.9)'
-        : 'rgba(107, 93, 82, 0.92)';
+        ? 'rgba(228, 228, 231, 0.88)'
+        : '#52525B';
     ctx.font =
       '500 24px "JetBrains Mono", "PingFang SC", -apple-system, sans-serif';
-    ctx.fillText(subtitle.slice(0, 20), 82, 89);
+    ctx.fillText(subtitle.slice(0, 20), 80, 89);
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;

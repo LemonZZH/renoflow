@@ -682,6 +682,8 @@ export type DecoratedRoom = SpatialRoom & {
   toneClass: "tone-done" | "tone-active" | "tone-pending";
   spanClass: "span-wide" | "span-normal" | "span-compact";
   budgetLabel: string;
+  dimensionMmText: string;
+  floorWasteEstimateLabel: string;
   pinCount: number;
   pinBadgeText: string;
   pinBadgeClass: "" | "warn" | "critical";
@@ -818,6 +820,28 @@ export function decorateSpatialPlan(plan: SpatialPlan) {
       concealedIssueCount > 0;
     const hasWarn = decoratedPins.some((p) => p.severityClass === "warning");
 
+    const areaVal = room.area_sqm || Number((room.width * room.depth).toFixed(1));
+    const billedArea = Number((areaVal * 1.05).toFixed(1));
+    const rawFloor = (room.hard_finish && room.hard_finish.floor_material) || "";
+    const floorUnit =
+      rawFloor.indexOf("大理石") >= 0
+        ? 420
+        : rawFloor.indexOf("微水泥") >= 0
+          ? 360
+          : rawFloor.indexOf("水磨石") >= 0
+            ? 290
+            : rawFloor.indexOf("瓷砖") >= 0 || rawFloor.indexOf("柔光砖") >= 0
+              ? 240
+              : rawFloor.indexOf("防腐木") >= 0
+                ? 260
+                : 320;
+    const floorEstYuan = Math.round(billedArea * floorUnit);
+    const dimensionMmText =
+      room.width && room.depth
+        ? `${Math.round(room.width * 1000)}×${Math.round(room.depth * 1000)}mm`
+        : "";
+    const floorWasteEstimateLabel = `含 5% 损耗 ${billedArea} ㎡，地面主材约 ${formatYuan(floorEstYuan)}`;
+
     return {
       ...room,
       progress_pct: pct,
@@ -825,6 +849,8 @@ export function decorateSpatialPlan(plan: SpatialPlan) {
       toneClass,
       spanClass: roomSpanClass(room.room_type),
       budgetLabel: formatYuan(roomBudget),
+      dimensionMmText,
+      floorWasteEstimateLabel,
       pinCount: decoratedPins.length,
       pinBadgeText: hasCritical
         ? "风险"

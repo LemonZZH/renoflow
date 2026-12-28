@@ -144,7 +144,7 @@
         <view>
           <view class="inspector-title">{{selectedRoom.name}}</view>
           <view class="inspector-sub">
-            {{selectedRoom.area_sqm}} ㎡，进度 {{selectedRoom.progress_pct}}%{{selectedRoom.budgetLabel ? '，参考预算 ' + selectedRoom.budgetLabel : ''}}
+            {{selectedRoom.area_sqm}} ㎡{{selectedRoom.dimensionMmText ? '（' + selectedRoom.dimensionMmText + '）' : ''}}，进度 {{selectedRoom.progress_pct}}%{{selectedRoom.budgetLabel ? '，参考预算 ' + selectedRoom.budgetLabel : ''}}
           </view>
         </view>
         <view class="badge {{selectedRoom.toneClass === 'tone-done' ? 'badge-sage' : 'badge-terracotta'}}">
@@ -226,6 +226,10 @@
             <view class="kv-row" wx:for="{{selectedRoom.hardFinishRows}}" wx:key="key">
               <view class="kv-label">{{item.label}}</view>
               <view class="kv-value">{{item.value}}</view>
+            </view>
+            <view class="kv-row" wx:if="{{selectedRoom.floorWasteEstimateLabel}}">
+              <view class="kv-label">损耗估算</view>
+              <view class="kv-value">{{selectedRoom.floorWasteEstimateLabel}}</view>
             </view>
           </view>
         </view>

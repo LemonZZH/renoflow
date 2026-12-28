@@ -3,6 +3,9 @@ import {
   BorderOutlined,
   CameraOutlined,
   CompassOutlined,
+  CopyOutlined,
+  DeleteOutlined,
+  DownloadOutlined,
   ExperimentOutlined,
   EyeOutlined,
   HomeOutlined,
@@ -230,7 +233,57 @@ export default function SpatialTwin3D({
     [commitRooms],
   );
 
-  // Keyboard shortcuts: R to rotate selected furniture, Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z redo
+  const handleDuplicateFurniture = useCallback(
+    (roomId: string, itemId: string) => {
+      let clonedId = '';
+      let clonedName = '';
+      commitRooms((rooms) =>
+        rooms.map((room) => {
+          if (room.id !== roomId) return room;
+          const items = room.catalog_items || [];
+          const src = items.find((i) => i.id === itemId);
+          if (!src) return room;
+          clonedId = `sku-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
+          clonedName = src.name;
+          const copy = {
+            ...src,
+            id: clonedId,
+            quantity: 1,
+            x: Number(((src.x || 0) + 0.35).toFixed(2)),
+            z: Number(((src.z || 0) + 0.35).toFixed(2)),
+          };
+          return { ...room, catalog_items: [...items, copy] };
+        }),
+      );
+      if (clonedId) {
+        setSelectedItem({ roomId, itemId: clonedId, name: clonedName });
+        message.success(`已复制「${clonedName}」`);
+      }
+    },
+    [commitRooms, message],
+  );
+
+  const handleDeleteFurniture = useCallback(
+    (roomId: string, itemId: string) => {
+      commitRooms((rooms) =>
+        rooms.map((room) =>
+          room.id !== roomId
+            ? room
+            : {
+                ...room,
+                catalog_items: (room.catalog_items || []).filter(
+                  (i) => i.id !== itemId,
+                ),
+              },
+        ),
+      );
+      setSelectedItem(null);
+      message.info('已移除选中家具（可按 Ctrl/⌘+Z 撤销）');
+    },
+    [commitRooms, message],
+  );
+
+  // Keyboard shortcuts: R rotate, Ctrl/Cmd+D duplicate, Delete/Backspace remove, Ctrl/Cmd+Z undo/redo
   useEffect(() => {
     if (!editable) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -240,6 +293,25 @@ export default function SpatialTwin3D({
         e.preventDefault();
         if (e.shiftKey) handleRedo();
         else handleUndo();
+        return;
+      }
+      if (
+        (e.metaKey || e.ctrlKey) &&
+        e.key.toLowerCase() === 'd' &&
+        selectedItem &&
+        interactionMode !== 'walk'
+      ) {
+        e.preventDefault();
+        handleDuplicateFurniture(selectedItem.roomId, selectedItem.itemId);
+        return;
+      }
+      if (
+        (e.key === 'Delete' || e.key === 'Backspace') &&
+        selectedItem &&
+        interactionMode !== 'walk'
+      ) {
+        e.preventDefault();
+        handleDeleteFurniture(selectedItem.roomId, selectedItem.itemId);
         return;
       }
       if (
@@ -259,7 +331,16 @@ export default function SpatialTwin3D({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [editable, selectedItem, interactionMode, handleUndo, handleRedo, handleRotateFurniture]);
+  }, [
+    editable,
+    selectedItem,
+    interactionMode,
+    handleUndo,
+    handleRedo,
+    handleRotateFurniture,
+    handleDuplicateFurniture,
+    handleDeleteFurniture,
+  ]);
 
   const selectRoomWithFocus = useCallback(
     (roomId: string) => {
@@ -524,6 +605,47 @@ export default function SpatialTwin3D({
     setCameraSignal((s) => ({ preset, seq: s.seq + 1 }));
   };
 
+  const handleExportPng = () => {
+    const safeName = (projectName || 'renoflow-spatial').replace(/[^\w\u4e00-\u9fa5-]+/g, '_');
+    const downloadUrl = (url: string, suffix: string) => {
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${safeName}_${suffix}.png`;
+      a.click();
+    };
+    if (viewMode === '3d' && !webglFailed) {
+      const dataUrl = engineRef.current?.captureSnapshot();
+      if (!dataUrl) {
+        message.warning('暂时无法导出 3D 画布，请稍后重试。');
+        return;
+      }
+      downloadUrl(dataUrl, nightMode ? '3d_night' : '3d');
+      message.success('已导出 3D 空间沙盘高清 PNG 图纸。');
+      return;
+    }
+    const svg = document.querySelector('.spatial-svg-canvas') as SVGSVGElement | null;
+    if (!svg) return;
+    const xml = new XMLSerializer().serializeToString(svg);
+    const blob = new Blob([xml], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1600;
+      canvas.height = 1100;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.fillStyle = isStaff ? '#141416' : '#F6F6F7';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        downloadUrl(canvas.toDataURL('image/png'), '2d_floorplan');
+        message.success('已导出 2D 建筑平面图高清 PNG。');
+      }
+      URL.revokeObjectURL(url);
+    };
+    img.src = url;
+  };
+
   const handleCaptureSnapshot = () => {
     if (!onCaptureForRender || !selectedRoom) return;
     const dataUrl = engineRef.current?.captureSnapshot() || '';
@@ -674,6 +796,14 @@ export default function SpatialTwin3D({
               </Tooltip>
             </>
           )}
+          <Tooltip title="导出当前 2D/3D 图纸 PNG">
+            <Button
+              size="small"
+              aria-label="导出空间图纸 PNG"
+              icon={<DownloadOutlined aria-hidden="true" />}
+              onClick={handleExportPng}
+            />
+          </Tooltip>
           <Tooltip title="重新同步空间数据">
             <Button
               size="small"
@@ -928,6 +1058,33 @@ export default function SpatialTwin3D({
                   >
                     旋转 90° (R)
                   </Button>
+                  <Tooltip title="复制家具 (Ctrl/⌘+D)">
+                    <Button
+                      size="small"
+                      aria-label="复制选中家具"
+                      icon={<CopyOutlined aria-hidden="true" />}
+                      onClick={() =>
+                        handleDuplicateFurniture(
+                          selectedItem.roomId,
+                          selectedItem.itemId,
+                        )
+                      }
+                    />
+                  </Tooltip>
+                  <Tooltip title="删除家具 (Delete)">
+                    <Button
+                      size="small"
+                      danger
+                      aria-label="删除选中家具"
+                      icon={<DeleteOutlined aria-hidden="true" />}
+                      onClick={() =>
+                        handleDeleteFurniture(
+                          selectedItem.roomId,
+                          selectedItem.itemId,
+                        )
+                      }
+                    />
+                  </Tooltip>
                   <Button size="small" onClick={() => setSelectedItem(null)}>
                     取消选中
                   </Button>

@@ -33,7 +33,66 @@ export type ViewLayerMode = 'surface' | 'concealed' | 'all';
 export type WallMode = 'cutaway' | 'full';
 export type SpatialInteractionMode = 'orbit' | 'walk';
 export type CameraPreset = 'iso' | 'top' | 'reset';
-export type FloorStyle = 'oak' | 'porcelain' | 'microcement' | 'deck';
+export type FloorStyle =
+  | 'oak'
+  | 'porcelain'
+  | 'marble'
+  | 'terrazzo'
+  | 'microcement'
+  | 'deck';
+
+export interface FloorMaterialPreset {
+  style: FloorStyle;
+  label: string;
+  short: string;
+  unitPriceSqm: number;
+  swatchHex: string;
+}
+
+export const FLOOR_MATERIAL_PRESETS: FloorMaterialPreset[] = [
+  {
+    style: 'oak',
+    label: '原木橡木地板',
+    short: '橡木地板',
+    unitPriceSqm: 320,
+    swatchHex: '#D6B691',
+  },
+  {
+    style: 'porcelain',
+    label: '哑光大板瓷砖',
+    short: '哑光瓷砖',
+    unitPriceSqm: 240,
+    swatchHex: '#E4E0D8',
+  },
+  {
+    style: 'marble',
+    label: '爵士白大理石砖',
+    short: '大理石',
+    unitPriceSqm: 420,
+    swatchHex: '#F2F2F4',
+  },
+  {
+    style: 'terrazzo',
+    label: '微粒水磨石砖',
+    short: '水磨石',
+    unitPriceSqm: 290,
+    swatchHex: '#DCD8D2',
+  },
+  {
+    style: 'microcement',
+    label: '素面防水微水泥',
+    short: '微水泥',
+    unitPriceSqm: 360,
+    swatchHex: '#CFD6D2',
+  },
+  {
+    style: 'deck',
+    label: '户外防腐木地板',
+    short: '防腐木',
+    unitPriceSqm: 260,
+    swatchHex: '#C5B39E',
+  },
+];
 export type WallSide = 'north' | 'south' | 'west' | 'east';
 
 export type ModelId =
@@ -784,6 +843,58 @@ export function getFloorStyleForRoom(roomType: SpatialRoomType): FloorStyle {
   if (roomType === 'bathroom') return 'microcement';
   if (roomType === 'balcony') return 'deck';
   return 'oak';
+}
+
+export function resolveFloorStyleForRoom(room: SpatialRoom): FloorStyle {
+  const raw = (room.hard_finish?.floor_material || '').toLowerCase();
+  if (raw) {
+    if (raw.includes('大理石') || raw.includes('marble')) return 'marble';
+    if (raw.includes('水磨石') || raw.includes('terrazzo')) return 'terrazzo';
+    if (raw.includes('微水泥') || raw.includes('microcement'))
+      return 'microcement';
+    if (raw.includes('防腐木') || raw.includes('deck')) return 'deck';
+    if (
+      raw.includes('瓷砖') ||
+      raw.includes('地砖') ||
+      raw.includes('柔光砖') ||
+      raw.includes('岩板') ||
+      raw.includes('porcelain')
+    )
+      return 'porcelain';
+    if (
+      raw.includes('木') ||
+      raw.includes('地板') ||
+      raw.includes('oak') ||
+      raw.includes('人字拼')
+    )
+      return 'oak';
+  }
+  return getFloorStyleForRoom(room.room_type);
+}
+
+export function computeFloorMaterialCost(room: SpatialRoom): {
+  style: FloorStyle;
+  label: string;
+  areaSqm: number;
+  billedAreaSqm: number;
+  unitPriceSqm: number;
+  totalYuan: number;
+} {
+  const style = resolveFloorStyleForRoom(room);
+  const preset =
+    FLOOR_MATERIAL_PRESETS.find((p) => p.style === style) ||
+    FLOOR_MATERIAL_PRESETS[0];
+  const areaSqm = Number((room.area_sqm || room.width * room.depth).toFixed(2));
+  const billedAreaSqm = Number((areaSqm * 1.05).toFixed(2));
+  const totalYuan = Math.round(billedAreaSqm * preset.unitPriceSqm);
+  return {
+    style,
+    label: room.hard_finish?.floor_material || preset.label,
+    areaSqm,
+    billedAreaSqm,
+    unitPriceSqm: preset.unitPriceSqm,
+    totalYuan,
+  };
 }
 
 export function computePlanMetrics(rooms: SpatialRoom[]): SpatialPlanMetrics {

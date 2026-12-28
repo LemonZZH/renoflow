@@ -41,8 +41,11 @@ import {
   CONCEALED_STATUS_META,
   CONCEALED_STATUS_OPTIONS,
   CONCEALED_SYSTEM_META,
+  computeFloorMaterialCost,
   computeRoomBudgetEstimate,
   createSpatialPin,
+  FLOOR_MATERIAL_PRESETS,
+  type FloorMaterialPreset,
   formatBudgetYuan,
   PHASE_META,
   PHASE_OPTIONS,
@@ -133,6 +136,7 @@ export default function RoomInspector({
   const catalogItems = selectedRoom.catalog_items || [];
   const concealedSystems = selectedRoom.concealed_systems || [];
   const hardFinish = selectedRoom.hard_finish;
+  const floorEstimate = computeFloorMaterialCost(selectedRoom);
 
   const catalogSubtotal = catalogItems.reduce(
     (sum, it) => sum + (it.unit_price_yuan || 0) * Math.max(1, it.quantity || 1),
@@ -216,6 +220,21 @@ export default function RoomInspector({
   const handleRemoveConcealed = (sysId: string) => {
     onUpdateRoom({
       concealed_systems: concealedSystems.filter((s) => s.id !== sysId),
+    });
+  };
+
+  const handleSelectFloorPreset = (preset: FloorMaterialPreset) => {
+    const nextHard = {
+      ...(selectedRoom.hard_finish || {}),
+      floor_material: preset.label,
+      unit_price_per_sqm:
+        selectedRoom.hard_finish?.unit_price_per_sqm ||
+        preset.unitPriceSqm + 950,
+    };
+    const nextRoom: SpatialRoom = { ...selectedRoom, hard_finish: nextHard };
+    onUpdateRoom({
+      hard_finish: nextHard,
+      budget_estimate_yuan: computeRoomBudgetEstimate(nextRoom),
     });
   };
 
@@ -550,23 +569,47 @@ export default function RoomInspector({
 
           <div className="spatial-material-box">
             <div className="spatial-inspector-subhead">
-              <span>硬装材质组合</span>
+              <span>硬装地面材质与 5% 损耗估算</span>
               {hardFinish?.style_palette && (
-                <Tag color={isStaff ? 'blue' : 'orange'}>
-                  {hardFinish.style_palette}
-                </Tag>
+                <Tag>{hardFinish.style_palette}</Tag>
               )}
             </div>
+            {canEdit && (
+              <div
+                className="spatial-floor-swatch-grid"
+                role="radiogroup"
+                aria-label="选择房间地面材质"
+              >
+                {FLOOR_MATERIAL_PRESETS.map((preset) => {
+                  const isCurrent = floorEstimate.style === preset.style;
+                  return (
+                    <button
+                      key={preset.style}
+                      type="button"
+                      role="radio"
+                      aria-checked={isCurrent}
+                      className={`spatial-floor-swatch ${isCurrent ? 'is-active' : ''}`}
+                      onClick={() => handleSelectFloorPreset(preset)}
+                    >
+                      <i style={{ background: preset.swatchHex }} />
+                      <span>{preset.short}</span>
+                      <small>¥{preset.unitPriceSqm}/㎡</small>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            <div className="spatial-floor-cost-line">
+              <span>
+                {floorEstimate.label}（含 5% 损耗 {floorEstimate.billedAreaSqm} ㎡）
+              </span>
+              <strong>
+                ¥{floorEstimate.totalYuan.toLocaleString('zh-CN')}
+              </strong>
+            </div>
             {hardFinish &&
-            (hardFinish.floor_material ||
-              hardFinish.wall_finish ||
-              hardFinish.ceiling_type) ? (
+            (hardFinish.wall_finish || hardFinish.ceiling_type) ? (
               <ul className="spatial-hard-finish-list">
-                {hardFinish.floor_material && (
-                  <li>
-                    <b>地面</b>：{hardFinish.floor_material}
-                  </li>
-                )}
                 {hardFinish.wall_finish && (
                   <li>
                     <b>墙面</b>：{hardFinish.wall_finish}
@@ -578,11 +621,7 @@ export default function RoomInspector({
                   </li>
                 )}
               </ul>
-            ) : (
-              <p>
-                {selectedRoom.material_note || '尚未选择标准化硬装材质方案'}
-              </p>
-            )}
+            ) : null}
           </div>
 
           <div className="spatial-pins-section">

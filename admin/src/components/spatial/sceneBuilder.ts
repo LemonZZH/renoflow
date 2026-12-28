@@ -23,11 +23,11 @@ import {
   FLOOR_SLAB_HEIGHT,
   FLOOR_TOP_Y,
   type FloatingPinRef,
-  getFloorStyleForRoom,
   type LayerFilter,
   matchesLayer,
   PHASE_META,
   PIN_META,
+  resolveFloorStyleForRoom,
   type SpatialPlanBounds,
   type SpatialPlanMetrics,
   type ViewLayerMode,
@@ -160,7 +160,7 @@ export function createStudioEngine(
   const scene = new THREE.Scene();
   const bgTexture = createStudioBackdropTexture(isStaff);
   scene.background = bgTexture;
-  scene.fog = new THREE.Fog(isStaff ? 0x0e172a : 0xf2e9dc, 24, 52);
+  scene.fog = new THREE.Fog(isStaff ? 0x141416 : 0xf6f6f7, 24, 52);
 
   // Studio IBL PBR Environment via RoomEnvironment + PMREMGenerator
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -306,7 +306,7 @@ export function createStudioEngine(
     renderer.toneMappingExposure = nightMode ? 1.22 : isStaff ? 1.05 : 1.08;
     scene.background = nightMode ? new THREE.Color(0x141416) : bgTexture;
     scene.fog = new THREE.Fog(
-      nightMode ? 0x141416 : isStaff ? 0x0e172a : 0xf2e9dc,
+      nightMode ? 0x141416 : isStaff ? 0x141416 : 0xf6f6f7,
       24,
       52,
     );
@@ -733,24 +733,20 @@ export function buildArchitecturalWalls(
 
   const plasterColor = isXray
     ? isStaff
-      ? 0x38bdf8
-      : 0xd9e8f5
+      ? 0x71717a
+      : 0xd4d4d8
     : isStaff
-      ? 0x2b3b54
-      : 0xf6f2ec;
-  const baseboardColor = isStaff ? 0x1e293b : 0xe4dacb;
+      ? 0x2c2c31
+      : 0xf6f6f7;
+  const baseboardColor = isStaff ? 0x1c1c20 : 0xe4e4e7;
   const capColor = isSelected
-    ? isStaff
-      ? 0x38bdf8
-      : 0xc26d3d
+    ? 0xc83e2b
     : isXray
-      ? isStaff
-        ? 0x7dd3fc
-        : 0x93c5fd
+      ? 0xa1a1aa
       : isStaff
-        ? 0x475569
-        : 0xd9cdbd;
-  const frameColor = isStaff ? 0x1e293b : 0x5c4f43;
+        ? 0x3f3f46
+        : 0xd4d4d8;
+  const frameColor = isStaff ? 0x18181b : 0x52525b;
 
   const wallMat = new THREE.MeshStandardMaterial({
     color: plasterColor,
@@ -773,9 +769,9 @@ export function buildArchitecturalWalls(
     roughness: 0.42,
     metalness: isSelected ? 0.25 : 0.08,
     emissive: isSelected
-      ? new THREE.Color(isStaff ? 0x0284c7 : 0xc26d3d)
+      ? new THREE.Color(0xc83e2b)
       : isXray
-        ? new THREE.Color(isStaff ? 0x0ea5e9 : 0x60a5fa)
+        ? new THREE.Color(0x71717a)
         : new THREE.Color(0x000000),
     emissiveIntensity: isSelected && active ? 0.32 : isXray && active ? 0.15 : 0,
     transparent: !active || isXray,
@@ -1836,8 +1832,8 @@ export function buildSpatialSceneContent(options: {
   const gridHelper = new THREE.GridHelper(
     gridSize,
     gridSize,
-    isStaff ? 0x253855 : 0xdfd4c3,
-    isStaff ? 0x162238 : 0xeae1d3,
+    isStaff ? 0x2c2c31 : 0xe4e4e7,
+    isStaff ? 0x1e1e22 : 0xededf0,
   );
   gridHelper.position.set(cx, -0.135, cz);
   contentRoot.add(gridHelper);
@@ -1855,9 +1851,9 @@ export function buildSpatialSceneContent(options: {
     spanZ + 0.36,
   );
   const plinthBaseMat = new THREE.MeshStandardMaterial({
-    color: isStaff ? 0x131f33 : 0xe3d6c4,
+    color: isStaff ? 0x1c1c20 : 0xe4e4e7,
     roughness: 0.78,
-    metalness: isStaff ? 0.15 : 0.03,
+    metalness: isStaff ? 0.12 : 0.02,
   });
   const plinthBase = new THREE.Mesh(plinthBaseGeo, plinthBaseMat);
   plinthBase.position.set(cx, -0.08, cz);
@@ -1872,9 +1868,9 @@ export function buildSpatialSceneContent(options: {
     spanZ + 0.42,
   );
   const plinthTrimMat = new THREE.MeshStandardMaterial({
-    color: isStaff ? 0x253652 : 0xd3c2ab,
+    color: isStaff ? 0x27272a : 0xd4d4d8,
     roughness: 0.55,
-    metalness: 0.12,
+    metalness: 0.08,
   });
   const plinthTrim = new THREE.Mesh(plinthTrimGeo, plinthTrimMat);
   plinthTrim.position.set(cx, -0.145, cz);
@@ -1900,8 +1896,8 @@ export function buildSpatialSceneContent(options: {
       ? phaseInfo.staffFloor
       : phaseInfo.customerFloor;
 
-    // PBR Textured Floor Slab
-    const floorStyle = getFloorStyleForRoom(room.room_type);
+    // PBR Textured Floor Slab (live-synced to room.hard_finish.floor_material)
+    const floorStyle = resolveFloorStyleForRoom(room);
     const baseTex = getFloorTexture(floorStyle, isStaff);
     const floorTex = baseTex.clone();
     floorTex.needsUpdate = true;
@@ -1918,24 +1914,26 @@ export function buildSpatialSceneContent(options: {
       map: floorTex,
       color: isSelected
         ? isStaff
-          ? 0xdbeafe
+          ? 0xf4f4f5
           : 0xffffff
         : isStaff
-          ? 0xd5deeb
-          : 0xfbf8f4,
+          ? 0xe4e4e7
+          : 0xfafafb,
       roughness:
-        floorStyle === 'porcelain'
-          ? 0.42
-          : floorStyle === 'microcement'
-            ? 0.56
-            : 0.72,
-      metalness: floorStyle === 'porcelain' ? 0.08 : 0.02,
+        floorStyle === 'marble'
+          ? 0.24
+          : floorStyle === 'porcelain' || floorStyle === 'terrazzo'
+            ? 0.42
+            : floorStyle === 'microcement'
+              ? 0.56
+              : 0.72,
+      metalness: floorStyle === 'marble' ? 0.12 : floorStyle === 'porcelain' ? 0.08 : 0.02,
       transparent: !active,
       opacity: active ? 1 : 0.22,
       emissive: isSelected
-        ? new THREE.Color(isStaff ? 0x1e3a8a : 0x9a4e24)
+        ? new THREE.Color(0xc83e2b)
         : new THREE.Color(0x000000),
-      emissiveIntensity: isSelected && active ? 0.1 : 0,
+      emissiveIntensity: isSelected && active ? 0.06 : 0,
     });
     const floorMesh = new THREE.Mesh(floorGeo, floorMat);
     floorMesh.position.y = FLOOR_SLAB_HEIGHT / 2;
