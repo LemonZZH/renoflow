@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { RoomCatalogItem, SpatialRoom } from '@/services/api';
+import { buildProceduralFurniture } from './proceduralFurniture';
 import {
   type Disposable,
   FLOOR_TOP_Y,
@@ -644,17 +645,26 @@ export function getRoomFurniturePlan(room: SpatialRoom): PlacementSpec[] {
         ? clampWidth(item.width_m)
         : anchor?.width || 0.72;
 
+    const fbH =
+      typeof item.height_m === 'number' && item.height_m > 0.1
+        ? item.height_m
+        : anchor?.fallbackSize?.[1] || 0.85;
+    const fbD =
+      typeof item.depth_m === 'number' && item.depth_m > 0.1
+        ? item.depth_m
+        : anchor?.fallbackSize?.[2] || desiredWidth * 0.75;
+
     let px: number;
     let pz: number;
     let rotY: number;
 
     if (hasExplicitPos) {
-      px = Math.max(-maxX, Math.min(maxX, item.x as number));
-      pz = Math.max(-maxZ, Math.min(maxZ, item.z as number));
       rotY =
         typeof item.rotation_y === 'number' && Number.isFinite(item.rotation_y)
           ? item.rotation_y
           : anchor?.rotY || 0;
+      px = item.x as number;
+      pz = item.z as number;
     } else if (anchor) {
       px = anchor.x;
       pz = anchor.z;
@@ -672,17 +682,20 @@ export function getRoomFurniturePlan(room: SpatialRoom): PlacementSpec[] {
           : 0;
     }
 
-    const fbH =
-      typeof item.height_m === 'number' && item.height_m > 0.1
-        ? item.height_m
-        : anchor?.fallbackSize?.[1] || 0.85;
-    const fbD =
-      typeof item.depth_m === 'number' && item.depth_m > 0.1
-        ? item.depth_m
-        : anchor?.fallbackSize?.[2] || desiredWidth * 0.75;
+    // Strictly keep the rotated footprint inside the room's inner wall perimeter
+    const absCos = Math.abs(Math.cos(rotY));
+    const absSin = Math.abs(Math.sin(rotY));
+    const effW = desiredWidth * absCos + fbD * absSin;
+    const effD = desiredWidth * absSin + fbD * absCos;
+    const boundX = Math.max(0.05, innerW / 2 - effW / 2 - 0.04);
+    const boundZ = Math.max(0.05, innerD / 2 - effD / 2 - 0.04);
+    px = Math.max(-boundX, Math.min(boundX, px));
+    pz = Math.max(-boundZ, Math.min(boundZ, pz));
 
     const spec: PlacementSpec = {
       modelId,
+      catalogItemId: instanceIdx === 0 ? item.id : undefined,
+      itemName: item.name,
       x: px,
       z: pz,
       width: desiredWidth,
@@ -769,23 +782,13 @@ export async function populateRoomFurnitureAsync(
   interactiveMeshes: THREE.Object3D[],
   disposables: Disposable[],
   isCancelled: () => boolean,
+  nightMode = false,
 ): Promise<{ loadedCount: number; fallbackCount: number }> {
-  const specs = getRoomFurniturePlan(room);
-  const uniqueIds = Array.from(new Set(specs.map((s) => s.modelId)));
-  const loadedMap = new Map<ModelId, NormalizedGlbAsset>();
-
-  await Promise.allSettled(
-    uniqueIds.map(async (id) => {
-      const asset = await loadNormalizedGlb(id);
-      loadedMap.set(id, asset);
-    }),
-  );
-
   if (isCancelled()) return { loadedCount: 0, fallbackCount: 0 };
 
+  const specs = getRoomFurniturePlan(room);
   const stackTopHeights = new Map<string, number>();
   let loadedCount = 0;
-  let fallbackCount = 0;
 
   for (const spec of specs) {
     const baseY =
@@ -794,66 +797,42 @@ export async function populateRoomFurnitureAsync(
           (spec.stackOffsetY || 0)
         : (spec.y ?? FLOOR_TOP_Y);
 
-    const asset = loadedMap.get(spec.modelId);
-    if (asset) {
-      const clone = asset.root.clone(true);
-      const scale = spec.width / asset.size.x;
-      clone.scale.setScalar(scale);
-      clone.position.set(spec.x, baseY, spec.z);
-      clone.rotation.y = spec.rotY || 0;
+    const built = buildProceduralFurniture(
+      spec,
+      isStaff,
+      dimmed,
+      nightMode,
+      disposables,
+    );
+    built.group.position.set(spec.x, baseY, spec.z);
+    built.group.rotation.y = spec.rotY || 0;
+    built.group.userData = {
+      roomId: room.id,
+      catalogItemId: spec.catalogItemId,
+      itemName: spec.itemName || spec.modelId,
+      modelId: spec.modelId,
+      width: spec.width,
+      depth: spec.fallbackSize?.[2] ?? spec.width * 0.72,
+    };
 
-      clone.traverse((child) => {
-        if (child instanceof THREE.Mesh) {
-          child.castShadow = !dimmed;
-          child.receiveShadow = true;
-          child.userData = { roomId: room.id };
-          if (Array.isArray(child.material)) {
-            const nextMats = child.material.map((m) => {
-              const tuned = tuneGlbMaterial(m, spec.modelId, isStaff, dimmed);
-              disposables.push(tuned);
-              return tuned;
-            });
-            child.material = nextMats;
-          } else if (child.material) {
-            const tuned = tuneGlbMaterial(
-              child.material,
-              spec.modelId,
-              isStaff,
-              dimmed,
-            );
-            disposables.push(tuned);
-            child.material = tuned;
-          }
-          interactiveMeshes.push(child);
-        }
-      });
+    built.group.traverse((child) => {
+      if (child instanceof THREE.Mesh) {
+        child.userData = {
+          ...child.userData,
+          roomId: room.id,
+          catalogItemId: spec.catalogItemId,
+          itemName: spec.itemName || spec.modelId,
+        };
+        interactiveMeshes.push(child);
+      }
+    });
 
-      furnitureGroup.add(clone);
-      if (spec.stackKey) {
-        stackTopHeights.set(spec.stackKey, baseY + asset.size.y * scale);
-      }
-      loadedCount += 1;
-    } else {
-      const fb = createProceduralFallbackItem(
-        spec,
-        room.id,
-        isStaff,
-        dimmed,
-        disposables,
-      );
-      fb.position.set(spec.x, baseY, spec.z);
-      fb.rotation.y = spec.rotY || 0;
-      fb.traverse((c) => {
-        if (c instanceof THREE.Mesh) interactiveMeshes.push(c);
-      });
-      furnitureGroup.add(fb);
-      if (spec.stackKey) {
-        const fbH = spec.fallbackSize?.[1] ?? 0.65;
-        stackTopHeights.set(spec.stackKey, baseY + fbH);
-      }
-      fallbackCount += 1;
+    furnitureGroup.add(built.group);
+    if (spec.stackKey) {
+      stackTopHeights.set(spec.stackKey, baseY + built.height);
     }
+    loadedCount += 1;
   }
 
-  return { loadedCount, fallbackCount };
+  return { loadedCount, fallbackCount: 0 };
 }

@@ -1,9 +1,20 @@
-import { useMemo } from 'react';
-import type { SpatialPlan } from '@/services/api';
+/**
+ * Interactive Architectural 2D Floorplan (SVG)
+ *
+ * Architectural furniture symbol rendering, wall-snap drag & millimeter ruler
+ * adapted from wy51ai/floorplan-3d (MIT License, Copyright (c) 2026 wuyi;
+ * see admin/LICENSE.floorplan-3d) and synced to RenoFlow DESIGN.md tokens.
+ */
+
+import { Button, Segmented, Space, Switch } from 'antd';
+import { useMemo, useRef, useState } from 'react';
+import type { SpatialPlan, SpatialRoom } from '@/services/api';
 import { COLORS } from '@/theme/tokens';
+import { getRoomFurniturePlan } from './glbLoader';
 import {
   type LayerFilter,
   matchesLayer,
+  type ModelId,
   PHASE_META,
   PIN_META,
   type SpatialTwinTheme,
@@ -14,7 +25,162 @@ export interface Floorplan2DProps {
   theme: SpatialTwinTheme;
   layerFilter: LayerFilter;
   selectedRoomId: string;
+  editable?: boolean;
+  selectedItem?: { roomId: string; itemId: string; name: string } | null;
   onSelectRoom: (roomId: string) => void;
+  onSelectFurniture?: (
+    selection: { roomId: string; itemId: string; name: string } | null,
+  ) => void;
+  onMoveFurniture?: (move: {
+    roomId: string;
+    itemId: string;
+    x: number;
+    z: number;
+  }) => void;
+  onRotateFurniture?: (roomId: string, itemId: string, deltaRad?: number) => void;
+}
+
+type Tool2D = 'select' | 'measure';
+
+function renderFurnitureSymbol(
+  modelId: ModelId,
+  w: number,
+  d: number,
+  isStaff: boolean,
+  isSelected: boolean,
+) {
+  const x = -w / 2;
+  const y = -d / 2;
+  const stroke = isSelected
+    ? COLORS.vermilion
+    : isStaff
+      ? 'rgba(226, 232, 240, 0.78)'
+      : COLORS.inkSecondary;
+  const fill = isStaff ? 'rgba(255, 255, 255, 0.14)' : '#FFFFFF';
+  const fillSoft = isStaff ? 'rgba(255, 255, 255, 0.08)' : COLORS.surfaceRecessed;
+  const sw = isSelected ? 1.8 : 1.1;
+
+  switch (modelId) {
+    case 'bed_double': {
+      const headH = Math.max(4, d * 0.08);
+      const pilH = Math.max(7, d * 0.17);
+      const pilW = Math.max(8, (w - 10) / 2);
+      return (
+        <>
+          <rect x={x} y={y} width={w} height={d} rx={3} fill={fill} stroke={stroke} strokeWidth={sw} />
+          <rect x={x} y={y} width={w} height={headH} rx={2} fill={stroke} fillOpacity={0.35} />
+          <rect x={x + 3} y={y + headH + 3} width={pilW} height={pilH} rx={3} fill={fillSoft} stroke={stroke} strokeWidth={0.8} />
+          <rect x={x + w - 3 - pilW} y={y + headH + 3} width={pilW} height={pilH} rx={3} fill={fillSoft} stroke={stroke} strokeWidth={0.8} />
+          <line x1={x + 2} y1={y + d * 0.45} x2={x + w - 2} y2={y + d * 0.45} stroke={stroke} strokeWidth={0.8} strokeDasharray="3 2" />
+        </>
+      );
+    }
+    case 'sofa':
+    case 'armchair': {
+      const backD = d * 0.24;
+      const armW = Math.min(8, w * 0.14);
+      const seats = modelId === 'armchair' ? 1 : w > 95 ? 3 : 2;
+      const seatW = (w - armW * 2) / seats;
+      return (
+        <>
+          <rect x={x} y={y} width={w} height={d} rx={4} fill={fill} stroke={stroke} strokeWidth={sw} />
+          <rect x={x} y={y} width={w} height={backD} rx={2} fill={fillSoft} stroke={stroke} strokeWidth={0.8} />
+          <rect x={x} y={y} width={armW} height={d} rx={2} fill={fillSoft} stroke={stroke} strokeWidth={0.8} />
+          <rect x={x + w - armW} y={y} width={armW} height={d} rx={2} fill={fillSoft} stroke={stroke} strokeWidth={0.8} />
+          {Array.from({ length: seats }).map((_, i) => (
+            <rect
+              key={i}
+              x={x + armW + i * seatW + 1}
+              y={y + backD + 1}
+              width={Math.max(4, seatW - 2)}
+              height={Math.max(4, d - backD - 3)}
+              rx={2}
+              fill="none"
+              stroke={stroke}
+              strokeWidth={0.75}
+            />
+          ))}
+        </>
+      );
+    }
+    case 'kitchen_stove': {
+      const r = Math.min(w, d) * 0.22;
+      return (
+        <>
+          <rect x={x} y={y} width={w} height={d} rx={2} fill={COLORS.graphiteInk} fillOpacity={0.85} stroke={stroke} strokeWidth={sw} />
+          <circle cx={-w * 0.24} cy={0} r={r} fill="none" stroke="#E4E4E7" strokeWidth={1} />
+          <circle cx={w * 0.24} cy={0} r={r} fill="none" stroke="#E4E4E7" strokeWidth={1} />
+        </>
+      );
+    }
+    case 'kitchen_sink':
+      return (
+        <>
+          <rect x={x} y={y} width={w} height={d} rx={2} fill={fill} stroke={stroke} strokeWidth={sw} />
+          <rect x={x + 3} y={y + 4} width={w * 0.42} height={d - 8} rx={3} fill={fillSoft} stroke={stroke} strokeWidth={0.8} />
+          <rect x={x + w * 0.54} y={y + 4} width={w * 0.42 - 3} height={d - 8} rx={3} fill={fillSoft} stroke={stroke} strokeWidth={0.8} />
+        </>
+      );
+    case 'toilet':
+      return (
+        <>
+          <rect x={x + 2} y={y} width={w - 4} height={d * 0.3} rx={2} fill={fill} stroke={stroke} strokeWidth={sw} />
+          <ellipse cx={0} cy={y + d * 0.64} rx={w * 0.44} ry={d * 0.34} fill={fill} stroke={stroke} strokeWidth={sw} />
+        </>
+      );
+    case 'bathroom_sink':
+      return (
+        <>
+          <rect x={x} y={y} width={w} height={d} rx={2} fill={fill} stroke={stroke} strokeWidth={sw} />
+          <ellipse cx={0} cy={y + d * 0.56} rx={Math.min(w * 0.32, 14)} ry={d * 0.28} fill={fillSoft} stroke={stroke} strokeWidth={0.85} />
+        </>
+      );
+    case 'bathtub':
+      return (
+        <>
+          <rect x={x} y={y} width={w} height={d} rx={4} fill={fill} stroke={stroke} strokeWidth={sw} />
+          <rect x={x + 4} y={y + 4} width={Math.max(4, w - 8)} height={Math.max(4, d - 8)} rx={Math.min(w, d) * 0.3} fill={fillSoft} stroke={stroke} strokeWidth={0.85} />
+        </>
+      );
+    case 'washer':
+      return (
+        <>
+          <rect x={x} y={y} width={w} height={d} rx={3} fill={fill} stroke={stroke} strokeWidth={sw} />
+          <circle cx={0} cy={2} r={Math.min(w, d) * 0.3} fill={fillSoft} stroke={stroke} strokeWidth={0.9} />
+        </>
+      );
+    case 'plant':
+    case 'plant_small': {
+      const r = Math.min(w, d) * 0.48;
+      return (
+        <>
+          <circle cx={0} cy={0} r={r} fill="#1F6F4A" fillOpacity={0.28} stroke="#1F6F4A" strokeWidth={sw} />
+          <circle cx={0} cy={0} r={r * 0.35} fill="#1F6F4A" fillOpacity={0.5} />
+        </>
+      );
+    }
+    case 'floor_lamp':
+      return (
+        <>
+          <circle cx={0} cy={0} r={Math.min(w, d) * 0.48} fill="#FEF6EC" stroke="#9A5B13" strokeWidth={sw} />
+          <circle cx={0} cy={0} r={2.5} fill="#9A5B13" />
+        </>
+      );
+    case 'desk':
+      return (
+        <>
+          <rect x={x} y={y} width={w} height={d} rx={2} fill={fill} stroke={stroke} strokeWidth={sw} />
+          <rect x={-w * 0.22} y={y + 3} width={w * 0.44} height={3} fill={stroke} />
+        </>
+      );
+    default:
+      return (
+        <>
+          <rect x={x} y={y} width={w} height={d} rx={2.5} fill={fill} stroke={stroke} strokeWidth={sw} />
+          <line x1={x + 3} y1={y + d - 3} x2={x + w - 3} y2={y + 3} stroke={stroke} strokeWidth={0.6} strokeOpacity={0.4} />
+        </>
+      );
+  }
 }
 
 export default function Floorplan2D({
@@ -22,9 +188,41 @@ export default function Floorplan2D({
   theme,
   layerFilter,
   selectedRoomId,
+  editable = false,
+  selectedItem = null,
   onSelectRoom,
+  onSelectFurniture,
+  onMoveFurniture,
+  onRotateFurniture,
 }: Floorplan2DProps) {
   const isStaff = theme === 'staff';
+  const [tool, setTool] = useState<Tool2D>('select');
+  const [wallSnap, setWallSnap] = useState(true);
+  const [measurePts, setMeasurePts] = useState<
+    { x: number; z: number }[]
+  >([]);
+  const [measureHover, setMeasureHover] = useState<{
+    x: number;
+    z: number;
+  } | null>(null);
+  const [dragPreview, setDragPreview] = useState<{
+    roomId: string;
+    itemId: string;
+    x: number;
+    z: number;
+  } | null>(null);
+
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const dragStateRef = useRef<{
+    room: SpatialRoom;
+    itemId: string;
+    w: number;
+    d: number;
+    offsetX: number;
+    offsetZ: number;
+    moved: boolean;
+  } | null>(null);
+
   const bounds = useMemo(() => {
     if (!plan.rooms.length) {
       return { minX: -5, maxX: 5, minZ: -5, maxZ: 5 };
@@ -40,16 +238,110 @@ export default function Floorplan2D({
       maxZ = Math.max(maxZ, r.z + r.depth / 2);
     }
     return {
-      minX: minX - 0.8,
-      maxX: maxX + 0.8,
-      minZ: minZ - 0.8,
-      maxZ: maxZ + 0.8,
+      minX: minX - 0.9,
+      maxX: maxX + 0.9,
+      minZ: minZ - 0.9,
+      maxZ: maxZ + 0.9,
     };
   }, [plan.rooms]);
 
-  const scale = 56;
-  const viewW = Math.max(360, (bounds.maxX - bounds.minX) * scale);
-  const viewH = Math.max(260, (bounds.maxZ - bounds.minZ) * scale);
+  const scale = 60; // 60px per meter
+  const viewW = Math.max(420, (bounds.maxX - bounds.minX) * scale);
+  const viewH = Math.max(300, (bounds.maxZ - bounds.minZ) * scale);
+
+  const clientToWorld = (clientX: number, clientY: number) => {
+    const svg = svgRef.current;
+    if (!svg) return { x: 0, z: 0 };
+    const pt = svg.createSVGPoint();
+    pt.x = clientX;
+    pt.y = clientY;
+    const ctm = svg.getScreenCTM();
+    if (!ctm) return { x: 0, z: 0 };
+    const local = pt.matrixTransform(ctm.inverse());
+    return {
+      x: local.x / scale + bounds.minX,
+      z: local.y / scale + bounds.minZ,
+    };
+  };
+
+  const handleSvgPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (tool === 'measure' && measurePts.length === 1) {
+      const world = clientToWorld(e.clientX, e.clientY);
+      const start = measurePts[0];
+      if (e.shiftKey) {
+        if (Math.abs(world.x - start.x) >= Math.abs(world.z - start.z)) {
+          world.z = start.z;
+        } else {
+          world.x = start.x;
+        }
+      }
+      setMeasureHover(world);
+      return;
+    }
+
+    const drag = dragStateRef.current;
+    if (!drag) return;
+    const world = clientToWorld(e.clientX, e.clientY);
+    const { room, w, d, offsetX, offsetZ } = drag;
+    const halfW = Math.max(0.2, room.width / 2 - w / 2 - 0.1);
+    const halfD = Math.max(0.2, room.depth / 2 - d / 2 - 0.1);
+    let nx = Math.max(-halfW, Math.min(halfW, world.x - room.x - offsetX));
+    let nz = Math.max(-halfD, Math.min(halfD, world.z - room.z - offsetZ));
+    if (wallSnap) {
+      if (Math.abs(nx - halfW) < 0.14) nx = halfW;
+      if (Math.abs(nx + halfW) < 0.14) nx = -halfW;
+      if (Math.abs(nz - halfD) < 0.14) nz = halfD;
+      if (Math.abs(nz + halfD) < 0.14) nz = -halfD;
+    }
+    drag.moved = true;
+    setDragPreview({
+      roomId: room.id,
+      itemId: drag.itemId,
+      x: Number(nx.toFixed(2)),
+      z: Number(nz.toFixed(2)),
+    });
+  };
+
+  const handleSvgPointerUp = () => {
+    const drag = dragStateRef.current;
+    if (!drag) return;
+    dragStateRef.current = null;
+    if (drag.moved && dragPreview) {
+      onMoveFurniture?.(dragPreview);
+    }
+    setDragPreview(null);
+  };
+
+  const handleSvgPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (tool !== 'measure') return;
+    const world = clientToWorld(e.clientX, e.clientY);
+    if (measurePts.length === 0 || measurePts.length >= 2) {
+      setMeasurePts([world]);
+      setMeasureHover(world);
+    } else {
+      const start = measurePts[0];
+      const end = { ...world };
+      if (e.shiftKey) {
+        if (Math.abs(end.x - start.x) >= Math.abs(end.z - start.z)) {
+          end.z = start.z;
+        } else {
+          end.x = start.x;
+        }
+      }
+      setMeasurePts([start, end]);
+      setMeasureHover(null);
+    }
+  };
+
+  const activeMeasureEnd =
+    measurePts.length === 2 ? measurePts[1] : measureHover;
+  const measureDistM =
+    measurePts.length >= 1 && activeMeasureEnd
+      ? Math.hypot(
+          activeMeasureEnd.x - measurePts[0].x,
+          activeMeasureEnd.z - measurePts[0].z,
+        )
+      : 0;
 
   return (
     <div
@@ -57,25 +349,90 @@ export default function Floorplan2D({
       role="region"
       aria-label="户型平面交互沙盘"
     >
+      <div className="spatial-2d-topbar">
+        <Space size={8} wrap>
+          <Segmented
+            size="small"
+            aria-label="2D 平面工具切换"
+            value={tool}
+            onChange={(v) => {
+              setTool(v as Tool2D);
+              setMeasurePts([]);
+              setMeasureHover(null);
+            }}
+            options={[
+              { label: editable ? '选择 / 拖拽' : '选择查看', value: 'select' },
+              { label: '毫米测距', value: 'measure' },
+            ]}
+          />
+          {editable && tool === 'select' && (
+            <label className="spatial-2d-snap-toggle">
+              <Switch size="small" checked={wallSnap} onChange={setWallSnap} />
+              <span>贴墙吸附</span>
+            </label>
+          )}
+          {tool === 'measure' && measurePts.length > 0 && (
+            <Button
+              size="small"
+              onClick={() => {
+                setMeasurePts([]);
+                setMeasureHover(null);
+              }}
+            >
+              清除测距
+            </Button>
+          )}
+        </Space>
+        <div className="spatial-2d-hint">
+          {tool === 'measure'
+            ? measureDistM > 0
+              ? `实测距离：${Math.round(measureDistM * 1000).toLocaleString()} mm (${measureDistM.toFixed(2)} m) · Shift 锁定正交`
+              : '在平面图上点击两点测量毫米净距（按住 Shift 锁定水平/垂直）'
+            : selectedItem && editable
+              ? `已选「${selectedItem.name}」· 拖动物件调整位置，点击按钮或按 R 旋转 90°`
+              : editable
+                ? '点击房间切换，拖动家具自动贴墙吸附并同步至 3D'
+                : '点击任意房间查看施工进度与家具清单'}
+        </div>
+        {editable && selectedItem && tool === 'select' && onRotateFurniture && (
+          <Button
+            size="small"
+            onClick={() =>
+              onRotateFurniture(selectedItem.roomId, selectedItem.itemId, Math.PI / 2)
+            }
+          >
+            旋转 90°
+          </Button>
+        )}
+      </div>
+
       <svg
+        ref={svgRef}
+        role="application"
+        aria-label="2D 建筑平面画布"
         viewBox={`0 0 ${viewW} ${viewH}`}
         className="spatial-svg-canvas"
         preserveAspectRatio="xMidYMid meet"
+        style={{ cursor: tool === 'measure' ? 'crosshair' : 'default' }}
+        onPointerDown={handleSvgPointerDown}
+        onPointerMove={handleSvgPointerMove}
+        onPointerUp={handleSvgPointerUp}
+        onPointerLeave={handleSvgPointerUp}
       >
         <defs>
           <pattern
             id={`grid-${theme}`}
-            width="28"
-            height="28"
+            width={scale * 0.5}
+            height={scale * 0.5}
             patternUnits="userSpaceOnUse"
           >
             <path
-              d="M 28 0 L 0 0 0 28"
+              d={`M ${scale * 0.5} 0 L 0 0 0 ${scale * 0.5}`}
               fill="none"
               stroke={
                 isStaff
                   ? 'rgba(148, 163, 184, 0.14)'
-                  : 'rgba(194, 109, 61, 0.12)'
+                  : 'rgba(20, 20, 22, 0.07)'
               }
               strokeWidth="1"
             />
@@ -92,25 +449,28 @@ export default function Floorplan2D({
           const active = matchesLayer(room.phase, layerFilter);
           const phaseInfo = PHASE_META[room.phase] || PHASE_META.mep;
           const fillHex = isStaff ? phaseInfo.staffHex : phaseInfo.customerHex;
+          const furnSpecs = getRoomFurniturePlan(room);
 
           return (
             <g
               key={room.id}
-              onClick={() => onSelectRoom(room.id)}
+              onClick={() =>
+                onSelectRoom(tool === 'select' ? room.id : selectedRoomId)
+              }
               style={{
-                cursor: 'pointer',
+                cursor: tool === 'measure' ? 'crosshair' : 'pointer',
                 opacity: active ? 1 : 0.28,
                 transition: 'opacity 0.2s ease',
               }}
             >
               <rect
-                x={rx + 3}
-                y={ry + 3}
-                width={Math.max(20, rw - 6)}
-                height={Math.max(20, rh - 6)}
-                rx={10}
+                x={rx + 2}
+                y={ry + 2}
+                width={Math.max(20, rw - 4)}
+                height={Math.max(20, rh - 4)}
+                rx={6}
                 fill={fillHex}
-                fillOpacity={isSelected ? 0.34 : 0.18}
+                fillOpacity={isSelected ? 0.18 : 0.09}
                 stroke={
                   isSelected
                     ? isStaff
@@ -118,68 +478,126 @@ export default function Floorplan2D({
                       : COLORS.vermilion
                     : isStaff
                       ? 'rgba(203, 213, 225, 0.55)'
-                      : 'rgba(82, 82, 91, 0.45)'
+                      : COLORS.borderStrong
                 }
-                strokeWidth={isSelected ? 3.5 : 1.75}
+                strokeWidth={isSelected ? 2.8 : 1.5}
               />
+
+              {/* Architectural top-down furniture symbols */}
+              {furnSpecs.map((spec, idx) => {
+                const isDraggingThis =
+                  dragPreview &&
+                  spec.catalogItemId &&
+                  dragPreview.roomId === room.id &&
+                  dragPreview.itemId === spec.catalogItemId;
+                const fxLocal = isDraggingThis ? dragPreview.x : spec.x;
+                const fzLocal = isDraggingThis ? dragPreview.z : spec.z;
+                const cx = (room.x + fxLocal - bounds.minX) * scale;
+                const cy = (room.z + fzLocal - bounds.minZ) * scale;
+                const fw = Math.max(12, spec.width * scale);
+                const fd = Math.max(
+                  10,
+                  (spec.fallbackSize?.[2] ?? spec.width * 0.72) * scale,
+                );
+                const rotDeg = -((spec.rotY || 0) * 180) / Math.PI;
+                const isItemSel = Boolean(
+                  selectedItem &&
+                    spec.catalogItemId &&
+                    selectedItem.roomId === room.id &&
+                    selectedItem.itemId === spec.catalogItemId,
+                );
+                const canDrag =
+                  editable && tool === 'select' && Boolean(spec.catalogItemId);
+
+                return (
+                  <g
+                    key={`${room.id}-${spec.catalogItemId || spec.modelId}-${idx}`}
+                    transform={`translate(${cx}, ${cy}) rotate(${rotDeg})`}
+                    style={{ cursor: canDrag ? 'move' : 'inherit' }}
+                    onPointerDown={(ev) => {
+                      if (!canDrag || !spec.catalogItemId) return;
+                      ev.stopPropagation();
+                      const world = clientToWorld(ev.clientX, ev.clientY);
+                      onSelectRoom(room.id);
+                      onSelectFurniture?.({
+                        roomId: room.id,
+                        itemId: spec.catalogItemId,
+                        name: spec.itemName || spec.modelId,
+                      });
+                      dragStateRef.current = {
+                        room,
+                        itemId: spec.catalogItemId,
+                        w: spec.width,
+                        d: spec.fallbackSize?.[2] ?? spec.width * 0.72,
+                        offsetX: world.x - (room.x + fxLocal),
+                        offsetZ: world.z - (room.z + fzLocal),
+                        moved: false,
+                      };
+                    }}
+                  >
+                    {renderFurnitureSymbol(
+                      spec.modelId,
+                      fw,
+                      fd,
+                      isStaff,
+                      isItemSel,
+                    )}
+                    {isItemSel && (
+                      <rect
+                        x={-fw / 2 - 4}
+                        y={-fd / 2 - 4}
+                        width={fw + 8}
+                        height={fd + 8}
+                        rx={4}
+                        fill="none"
+                        stroke={COLORS.vermilion}
+                        strokeWidth={1.6}
+                        strokeDasharray="4 3"
+                      />
+                    )}
+                    <title>{spec.itemName || spec.modelId}</title>
+                  </g>
+                );
+              })}
+
+              {/* Room architectural label & millimeter dimensions */}
               <text
                 x={rx + rw / 2}
-                y={ry + rh / 2 - 8}
+                y={ry + 20}
                 textAnchor="middle"
                 fill={isStaff ? '#F8FAFC' : COLORS.graphiteInk}
-                fontSize="14"
+                fontSize="13"
                 fontWeight="700"
+                style={{ pointerEvents: 'none' }}
               >
                 {room.name}
               </text>
               <text
                 x={rx + rw / 2}
-                y={ry + rh / 2 + 11}
+                y={ry + 35}
                 textAnchor="middle"
-                fill={isStaff ? '#CBD5E1' : COLORS.inkSecondary}
-                fontSize="12"
+                fill={isStaff ? '#CBD5E1' : COLORS.inkMuted}
+                fontSize="11"
                 fontWeight="500"
+                style={{ pointerEvents: 'none' }}
               >
-                {phaseInfo.short} {room.progress_pct}% / {room.area_sqm}㎡
+                {Math.round(room.width * 1000)}×{Math.round(room.depth * 1000)}mm ·{' '}
+                {room.area_sqm}㎡ · {room.progress_pct}%
               </text>
-
-              <rect
-                x={rx + rw * 0.22}
-                y={ry + rh / 2 + 20}
-                width={rw * 0.56}
-                height={5}
-                rx={2.5}
-                fill={
-                  isStaff
-                    ? 'rgba(15, 23, 42, 0.55)'
-                    : 'rgba(20, 20, 22, 0.10)'
-                }
-              />
-              <rect
-                x={rx + rw * 0.22}
-                y={ry + rh / 2 + 20}
-                width={
-                  (rw * 0.56 * Math.min(100, Math.max(0, room.progress_pct))) /
-                  100
-                }
-                height={5}
-                rx={2.5}
-                fill={fillHex}
-              />
 
               {room.pins.map((pin, idx) => {
                 const pinMeta = PIN_META[pin.category] || PIN_META.checkpoint;
-                const px = rx + rw - 20 - idx * 18;
-                const py = ry + 20;
+                const px = rx + rw - 16 - idx * 16;
+                const py = ry + rh - 16;
                 return (
                   <g key={pin.id}>
                     <circle
                       cx={px}
                       cy={py}
-                      r={8}
+                      r={6.5}
                       fill={pinMeta.hex}
-                      stroke={isStaff ? '#0F172A' : COLORS.surfaceWhite}
-                      strokeWidth={2}
+                      stroke={isStaff ? '#141416' : COLORS.surfaceWhite}
+                      strokeWidth={1.8}
                     />
                     <title>
                       {pin.label}：{pin.detail}
@@ -190,6 +608,64 @@ export default function Floorplan2D({
             </g>
           );
         })}
+
+        {/* Interactive Millimeter Measurement Overlay */}
+        {measurePts.length >= 1 && activeMeasureEnd && (
+          <g style={{ pointerEvents: 'none' }}>
+            <line
+              x1={(measurePts[0].x - bounds.minX) * scale}
+              y1={(measurePts[0].z - bounds.minZ) * scale}
+              x2={(activeMeasureEnd.x - bounds.minX) * scale}
+              y2={(activeMeasureEnd.z - bounds.minZ) * scale}
+              stroke={COLORS.vermilion}
+              strokeWidth={2}
+              strokeDasharray="6 4"
+            />
+            <circle
+              cx={(measurePts[0].x - bounds.minX) * scale}
+              cy={(measurePts[0].z - bounds.minZ) * scale}
+              r={4.5}
+              fill={COLORS.vermilion}
+            />
+            <circle
+              cx={(activeMeasureEnd.x - bounds.minX) * scale}
+              cy={(activeMeasureEnd.z - bounds.minZ) * scale}
+              r={4.5}
+              fill={COLORS.vermilion}
+            />
+            {measureDistM > 0.05 && (
+              <g
+                transform={`translate(${
+                  (((measurePts[0].x + activeMeasureEnd.x) / 2) - bounds.minX) *
+                  scale
+                }, ${
+                  (((measurePts[0].z + activeMeasureEnd.z) / 2) - bounds.minZ) *
+                    scale -
+                  14
+                })`}
+              >
+                <rect
+                  x={-44}
+                  y={-12}
+                  width={88}
+                  height={22}
+                  rx={4}
+                  fill={COLORS.graphiteInk}
+                />
+                <text
+                  x={0}
+                  y={3}
+                  textAnchor="middle"
+                  fill="#FFFFFF"
+                  fontSize="11.5"
+                  fontWeight="600"
+                >
+                  {Math.round(measureDistM * 1000)} mm
+                </text>
+              </g>
+            )}
+          </g>
+        )}
       </svg>
     </div>
   );

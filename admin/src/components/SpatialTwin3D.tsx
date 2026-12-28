@@ -6,11 +6,16 @@ import {
   ExperimentOutlined,
   EyeOutlined,
   HomeOutlined,
+  MoonOutlined,
+  RedoOutlined,
   ReloadOutlined,
+  RotateRightOutlined,
   SafetyCertificateOutlined,
+  SunOutlined,
+  UndoOutlined,
   WarningOutlined,
 } from '@ant-design/icons';
-import { App, Button, Segmented, Space, Tag, Tooltip } from 'antd';
+import { App, Button, Segmented, Slider, Space, Tag, Tooltip } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type * as THREE from 'three';
 import {
@@ -36,15 +41,17 @@ import {
   type CameraPreset,
   CONCEALED_SYSTEM_META,
   computePlanMetrics,
-  getValidationBadge,
   type FloatingPinRef,
+  getValidationBadge,
   LAYER_OPTIONS,
   type LayerFilter,
   normalizeSpatialPlan,
   PHASE_META,
+  type SpatialInteractionMode,
   type SpatialTwinTheme,
   VIEW_LAYER_OPTIONS,
   type ViewLayerMode,
+  type WallMode,
 } from './spatial/types';
 
 export interface SpatialSnapshotPayload {
@@ -64,6 +71,12 @@ export interface SpatialTwin3DProps {
   onCaptureForRender?: (payload: SpatialSnapshotPayload) => void;
 }
 
+function formatSunHour(hour: number): string {
+  const h = Math.floor(hour);
+  const m = Math.round((hour - h) * 60);
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
 export default function SpatialTwin3D({
   projectId,
   projectName,
@@ -79,13 +92,26 @@ export default function SpatialTwin3D({
   const [plan, setPlan] = useState<SpatialPlan>(() =>
     buildFallbackSpatialPlan(projectId, detail),
   );
+  const [undoStack, setUndoStack] = useState<SpatialRoom[][]>([]);
+  const [redoStack, setRedoStack] = useState<SpatialRoom[][]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [selectedRoomId, setSelectedRoomId] = useState('living-dining');
+  const [selectedItem, setSelectedItem] = useState<{
+    roomId: string;
+    itemId: string;
+    name: string;
+  } | null>(null);
   const [layerFilter, setLayerFilter] = useState<LayerFilter>('all');
   const [viewLayer, setViewLayer] = useState<ViewLayerMode>('surface');
   const [viewMode, setViewMode] = useState<'3d' | '2d'>('3d');
+  const [interactionMode, setInteractionMode] =
+    useState<SpatialInteractionMode>('orbit');
+  const [walkLocked, setWalkLocked] = useState(false);
+  const [wallMode, setWallMode] = useState<WallMode>('cutaway');
+  const [sunHour, setSunHour] = useState<number>(11);
+  const [nightMode, setNightMode] = useState<boolean>(false);
   const [webglFailed, setWebglFailed] = useState(false);
   const [glbStatus, setGlbStatus] = useState<'loading' | 'ready' | 'fallback'>(
     'loading',
@@ -115,17 +141,137 @@ export default function SpatialTwin3D({
   );
   const planMetricsRef = useRef(planMetrics);
   planMetricsRef.current = planMetrics;
+  const planRoomsRef = useRef(plan.rooms);
+  planRoomsRef.current = plan.rooms;
+  const editableRef = useRef(editable);
+  editableRef.current = editable;
+
+  const commitRooms = useCallback((updater: (rooms: SpatialRoom[]) => SpatialRoom[]) => {
+    setPlan((prev) => {
+      setUndoStack((u) => [...u.slice(-29), prev.rooms]);
+      setRedoStack([]);
+      return { ...prev, rooms: updater(prev.rooms) };
+    });
+    setDirty(true);
+  }, []);
+
+  const handleUndo = useCallback(() => {
+    setUndoStack((prevUndo) => {
+      if (!prevUndo.length) return prevUndo;
+      const last = prevUndo[prevUndo.length - 1];
+      setPlan((cur) => {
+        setRedoStack((r) => [...r.slice(-29), cur.rooms]);
+        return { ...cur, rooms: last };
+      });
+      setDirty(true);
+      return prevUndo.slice(0, -1);
+    });
+  }, []);
+
+  const handleRedo = useCallback(() => {
+    setRedoStack((prevRedo) => {
+      if (!prevRedo.length) return prevRedo;
+      const next = prevRedo[prevRedo.length - 1];
+      setPlan((cur) => {
+        setUndoStack((u) => [...u.slice(-29), cur.rooms]);
+        return { ...cur, rooms: next };
+      });
+      setDirty(true);
+      return prevRedo.slice(0, -1);
+    });
+  }, []);
+
+  const handleMoveFurniture = useCallback(
+    (move: { roomId: string; itemId: string; x: number; z: number }) => {
+      commitRooms((rooms) =>
+        rooms.map((room) =>
+          room.id !== move.roomId
+            ? room
+            : {
+                ...room,
+                catalog_items: (room.catalog_items || []).map((item) =>
+                  item.id === move.itemId
+                    ? { ...item, x: move.x, z: move.z }
+                    : item,
+                ),
+              },
+        ),
+      );
+    },
+    [commitRooms],
+  );
+  const handleMoveFurnitureRef = useRef(handleMoveFurniture);
+  handleMoveFurnitureRef.current = handleMoveFurniture;
+
+  const handleRotateFurniture = useCallback(
+    (roomId: string, itemId: string, deltaRad = Math.PI / 2) => {
+      commitRooms((rooms) =>
+        rooms.map((room) =>
+          room.id !== roomId
+            ? room
+            : {
+                ...room,
+                catalog_items: (room.catalog_items || []).map((item) =>
+                  item.id === itemId
+                    ? {
+                        ...item,
+                        rotation_y: Number(
+                          (((item.rotation_y || 0) + deltaRad) % (Math.PI * 2)).toFixed(
+                            4,
+                          ),
+                        ),
+                      }
+                    : item,
+                ),
+              },
+        ),
+      );
+    },
+    [commitRooms],
+  );
+
+  // Keyboard shortcuts: R to rotate selected furniture, Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z redo
+  useEffect(() => {
+    if (!editable) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) handleRedo();
+        else handleUndo();
+        return;
+      }
+      if (
+        !e.metaKey &&
+        !e.ctrlKey &&
+        e.key.toLowerCase() === 'r' &&
+        selectedItem &&
+        interactionMode !== 'walk'
+      ) {
+        e.preventDefault();
+        handleRotateFurniture(
+          selectedItem.roomId,
+          selectedItem.itemId,
+          e.shiftKey ? -Math.PI / 2 : Math.PI / 2,
+        );
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [editable, selectedItem, interactionMode, handleUndo, handleRedo, handleRotateFurniture]);
 
   const selectRoomWithFocus = useCallback(
     (roomId: string) => {
       setSelectedRoomId(roomId);
+      if (interactionMode === 'walk') return;
       const room = plan.rooms.find((r) => r.id === roomId);
       if (!room) return;
       const target = computeRoomFocusCamera(room);
       targetLookAtRef.current = target.lookAt;
       targetCameraPosRef.current = target.position;
     },
-    [plan.rooms],
+    [plan.rooms, interactionMode],
   );
   const selectRoomWithFocusRef = useRef(selectRoomWithFocus);
   selectRoomWithFocusRef.current = selectRoomWithFocus;
@@ -170,6 +316,9 @@ export default function SpatialTwin3D({
       const remote = token ? await getSpatialPlan(token, projectId) : null;
       const next = normalizeSpatialPlan(projectId, remote, detail);
       setPlan(next);
+      setUndoStack([]);
+      setRedoStack([]);
+      setSelectedItem(null);
       setSelectedRoomId((prev) =>
         next.rooms.some((r) => r.id === prev) ? prev : next.rooms[0]?.id || '',
       );
@@ -180,6 +329,9 @@ export default function SpatialTwin3D({
     } catch {
       const fb = buildFallbackSpatialPlan(projectId, detail);
       setPlan(fb);
+      setUndoStack([]);
+      setRedoStack([]);
+      setSelectedItem(null);
       setSelectedRoomId((prev) =>
         fb.rooms.some((r) => r.id === prev) ? prev : fb.rooms[0]?.id || '',
       );
@@ -210,11 +362,16 @@ export default function SpatialTwin3D({
       container,
       isStaff,
       initialMetrics: planMetricsRef.current,
+      planRoomsRef,
+      editableRef,
       interactiveMeshesRef,
       pinMeshesRef,
       targetCameraPosRef,
       targetLookAtRef,
       onSelectRoom: (roomId) => selectRoomWithFocusRef.current(roomId),
+      onSelectFurniture: (sel) => setSelectedItem(sel),
+      onMoveFurniture: (move) => handleMoveFurnitureRef.current(move),
+      onWalkLockChange: (locked) => setWalkLocked(locked),
       onWebglFailed: () => {
         setWebglFailed(true);
         setViewMode('2d');
@@ -232,32 +389,50 @@ export default function SpatialTwin3D({
     };
   }, [viewMode, webglFailed, isStaff]);
 
-  // Populate Cutaway Dollhouse, Concealed X-Ray & CC0 .glb Furniture
+  // Populate Cutaway/Full Walls, Concealed X-Ray & Procedural PBR Furniture
   useEffect(() => {
     if (viewMode !== '3d' || webglFailed || !contentRootRef.current) return;
-    return buildSpatialSceneContent({
+    const cleanup = buildSpatialSceneContent({
       contentRoot: contentRootRef.current,
       plan,
       planMetrics,
       isStaff,
       layerFilter,
       viewLayer,
+      wallMode,
+      nightMode,
       selectedRoomId,
       interactiveMeshesRef,
       pinMeshesRef,
       onGlbStatus: setGlbStatus,
     });
+    engineRef.current?.updateLighting(sunHour, nightMode);
+    engineRef.current?.syncSelectionHighlight(selectedItem?.itemId || null);
+    return cleanup;
   }, [
     plan,
     planMetrics,
     isStaff,
     layerFilter,
     viewLayer,
+    wallMode,
+    nightMode,
     selectedRoomId,
     viewMode,
     webglFailed,
     engineEpoch,
   ]);
+
+  // Lightweight live lighting updates without rebuilding geometry
+  useEffect(() => {
+    if (viewMode !== '3d' || webglFailed) return;
+    engineRef.current?.updateLighting(sunHour, nightMode);
+  }, [sunHour, nightMode, viewMode, webglFailed, engineEpoch]);
+
+  useEffect(() => {
+    if (viewMode !== '3d' || webglFailed) return;
+    engineRef.current?.syncSelectionHighlight(selectedItem?.itemId || null);
+  }, [selectedItem, viewMode, webglFailed, engineEpoch]);
 
   const selectedRoom = useMemo(
     () =>
@@ -276,15 +451,26 @@ export default function SpatialTwin3D({
     [plan.rooms],
   );
 
+  const toggleInteractionMode = (next: SpatialInteractionMode) => {
+    if (next === 'walk') {
+      setWallMode('full');
+      setSelectedItem(null);
+      setInteractionMode('walk');
+      engineRef.current?.setWalkMode(true, selectedRoom);
+    } else {
+      setInteractionMode('orbit');
+      setWalkLocked(false);
+      engineRef.current?.setWalkMode(false);
+    }
+  };
+
   const updateSelectedRoom = (patchFields: Partial<SpatialRoom>) => {
     if (!selectedRoom) return;
-    setPlan((prev) => ({
-      ...prev,
-      rooms: prev.rooms.map((r) =>
+    commitRooms((rooms) =>
+      rooms.map((r) =>
         r.id === selectedRoom.id ? { ...r, ...patchFields } : r,
       ),
-    }));
-    setDirty(true);
+    );
   };
 
   const handleSave = async () => {
@@ -333,8 +519,10 @@ export default function SpatialTwin3D({
     [validation, selectedRoomId],
   );
 
-  const triggerCamera = (preset: CameraPreset) =>
+  const triggerCamera = (preset: CameraPreset) => {
+    if (interactionMode === 'walk') toggleInteractionMode('orbit');
     setCameraSignal((s) => ({ preset, seq: s.seq + 1 }));
+  };
 
   const handleCaptureSnapshot = () => {
     if (!onCaptureForRender || !selectedRoom) return;
@@ -344,7 +532,9 @@ export default function SpatialTwin3D({
         '当前未处于 3D 视图或无法抓取画布，将直接跳转至效果图工作室。',
       );
     } else {
-      message.success(`已锁定「${selectedRoom.name}」3D 视角构图，正在打开效果图工作室。`);
+      message.success(
+        `已锁定「${selectedRoom.name}」3D 视角构图，正在打开效果图工作室。`,
+      );
     }
     onCaptureForRender({
       roomId: selectedRoom.id,
@@ -368,19 +558,15 @@ export default function SpatialTwin3D({
               <h3>
                 {isStaff ? '3D 空间装修孪生沙盘' : '我的家 · 3D 实景装修沙盘'}
               </h3>
-              <Tag color={isStaff ? 'blue' : 'orange'}>
-                {plan.style || '定制方案'}
-              </Tag>
+              <Tag>{plan.style || '定制方案'}</Tag>
               <Tag>{plan.total_area_sqm} ㎡</Tag>
-              <Tag color={isStaff ? 'cyan' : 'green'}>
-                综合进度 {overallProgress}%
-              </Tag>
+              <Tag color="green">综合进度 {overallProgress}%</Tag>
             </div>
             <p>
               {projectName ? `${projectName} · ` : ''}
               {isStaff
-                ? '拖拽旋转 / 滚轮缩放 / 点击房间聚焦并更新施工阶段同步业主端'
-                : '拖拽旋转沉浸查看每个房间实景软装布局、施工阶段与待确认点位'}
+                ? 'PBR 实景家具、2D/3D 拖拽吸附、第一人称漫游与日照夜景（含隐蔽工程透视）'
+                : '拖拽旋转或进入第一人称漫游查看新家采光、夜景灯光与各房间施工进展'}
             </p>
           </div>
         </div>
@@ -411,16 +597,23 @@ export default function SpatialTwin3D({
           <Segmented
             size="small"
             aria-label="切换 3D 或 2D 视图"
-            value={viewMode}
+            value={viewMode === '2d' ? '2d' : interactionMode}
             onChange={(val) => {
-              if (val === '3d' && webglFailed) {
+              if (val === '2d') {
+                if (interactionMode === 'walk') toggleInteractionMode('orbit');
+                setViewMode('2d');
+                return;
+              }
+              if (webglFailed) {
                 message.info('当前浏览器未启用 WebGL，已保持 2D 交互平面图。');
                 return;
               }
-              setViewMode(val as '3d' | '2d');
+              setViewMode('3d');
+              toggleInteractionMode(val as SpatialInteractionMode);
             }}
             options={[
-              { label: '3D 沙盘', value: '3d', disabled: webglFailed },
+              { label: '3D 沙盘', value: 'orbit', disabled: webglFailed },
+              { label: '漫游', value: 'walk', disabled: webglFailed },
               { label: '2D 平面', value: '2d' },
             ]}
           />
@@ -457,6 +650,28 @@ export default function SpatialTwin3D({
                   锁定 3D 视角生成效果图
                 </Button>
               )}
+            </>
+          )}
+          {editable && (
+            <>
+              <Tooltip title="撤销 (Ctrl/⌘+Z)">
+                <Button
+                  size="small"
+                  aria-label="撤销空间修改"
+                  icon={<UndoOutlined aria-hidden="true" />}
+                  disabled={!undoStack.length}
+                  onClick={handleUndo}
+                />
+              </Tooltip>
+              <Tooltip title="重做 (Ctrl/⌘+Shift+Z)">
+                <Button
+                  size="small"
+                  aria-label="重做空间修改"
+                  icon={<RedoOutlined aria-hidden="true" />}
+                  disabled={!redoStack.length}
+                  onClick={handleRedo}
+                />
+              </Tooltip>
             </>
           )}
           <Tooltip title="重新同步空间数据">
@@ -497,6 +712,50 @@ export default function SpatialTwin3D({
               options={LAYER_OPTIONS}
             />
           </div>
+          {viewMode === '3d' && !webglFailed && (
+            <>
+              <div className="spatial-layer-filter">
+                <Segmented
+                  size="small"
+                  aria-label="墙体显示高度切换"
+                  value={wallMode}
+                  onChange={(v) => setWallMode(v as WallMode)}
+                  options={[
+                    { label: '剖切墙', value: 'cutaway' },
+                    { label: '全高墙', value: 'full' },
+                  ]}
+                />
+              </div>
+              <div className="spatial-lighting-strip">
+                <SunOutlined aria-hidden="true" />
+                <span className="spatial-sun-time">{formatSunHour(sunHour)}</span>
+                <Slider
+                  min={6}
+                  max={18}
+                  step={0.5}
+                  value={sunHour}
+                  disabled={nightMode}
+                  tooltip={{ formatter: (v) => formatSunHour(v ?? 11) }}
+                  onChange={(v) => setSunHour(v)}
+                  style={{ width: 88, margin: '0 6px' }}
+                />
+                <Button
+                  size="small"
+                  type={nightMode ? 'primary' : 'default'}
+                  icon={
+                    nightMode ? (
+                      <MoonOutlined aria-hidden="true" />
+                    ) : (
+                      <SunOutlined aria-hidden="true" />
+                    )
+                  }
+                  onClick={() => setNightMode((n) => !n)}
+                >
+                  {nightMode ? '夜景灯光' : '日间采光'}
+                </Button>
+              </div>
+            </>
+          )}
         </div>
         <div
           className="spatial-room-pills"
@@ -573,12 +832,11 @@ export default function SpatialTwin3D({
                   <button
                     type="button"
                     className={`spatial-validation-issue is-${issue.severity}`}
-                    onClick={() => issue.room_id && selectRoomWithFocus(issue.room_id)}
+                    onClick={() =>
+                      issue.room_id && selectRoomWithFocus(issue.room_id)
+                    }
                   >
-                    <Tag
-                      color={issue.severity === 'error' ? 'red' : 'orange'}
-                     
-                    >
+                    <Tag color={issue.severity === 'error' ? 'red' : 'orange'}>
                       {issue.severity === 'error' ? '冲突' : '提醒'}
                     </Tag>
                     <span className="spatial-validation-issue-body">
@@ -610,23 +868,89 @@ export default function SpatialTwin3D({
               theme={theme}
               layerFilter={layerFilter}
               selectedRoomId={selectedRoom?.id || ''}
+              editable={editable}
+              selectedItem={selectedItem}
               onSelectRoom={setSelectedRoomId}
+              onSelectFurniture={setSelectedItem}
+              onMoveFurniture={handleMoveFurniture}
+              onRotateFurniture={handleRotateFurniture}
             />
           )}
+
+          {/* First-Person Walkthrough Overlay */}
+          {viewMode === '3d' &&
+            !webglFailed &&
+            interactionMode === 'walk' &&
+            !walkLocked && (
+              <div className="spatial-walk-overlay">
+                <div className="spatial-walk-card">
+                  <strong>第一人称实景漫游</strong>
+                  <p>
+                    点击下方开始，使用 <code>WASD</code> / 方向键行走，鼠标环视，
+                    <code>Shift</code> 快走，<code>Esc</code> 随时暂停。
+                  </p>
+                  <Space size={8}>
+                    <Button
+                      type="primary"
+                      onClick={() => engineRef.current?.lockWalkPointer()}
+                    >
+                      开始漫游
+                    </Button>
+                    <Button onClick={() => toggleInteractionMode('orbit')}>
+                      返回 3D 轨道视角
+                    </Button>
+                  </Space>
+                </div>
+              </div>
+            )}
+
+          {/* Selected Furniture Quick Controls in 3D */}
+          {viewMode === '3d' &&
+            !webglFailed &&
+            editable &&
+            selectedItem &&
+            interactionMode === 'orbit' && (
+              <div className="spatial-selected-furn-bar">
+                <span>
+                  已选 <strong>{selectedItem.name}</strong> · 再次拖动调整位置
+                </span>
+                <Space size={6}>
+                  <Button
+                    size="small"
+                    icon={<RotateRightOutlined aria-hidden="true" />}
+                    onClick={() =>
+                      handleRotateFurniture(
+                        selectedItem.roomId,
+                        selectedItem.itemId,
+                        Math.PI / 2,
+                      )
+                    }
+                  >
+                    旋转 90° (R)
+                  </Button>
+                  <Button size="small" onClick={() => setSelectedItem(null)}>
+                    取消选中
+                  </Button>
+                </Space>
+              </div>
+            )}
+
           {viewMode === '3d' && !webglFailed && (
             <div className="spatial-viewport-badge" aria-live="polite">
               <span
                 className={`spatial-viewport-dot ${glbStatus === 'ready' ? 'is-ready' : ''}`}
               />
-              {viewLayer === 'concealed'
-                ? '隐蔽工程 X-Ray 透视 · 水电 / 防水 / 燃气 / 固定柜'
-                : viewLayer === 'all'
-                  ? '全图层透视：实景软装与隐蔽管线叠加'
-                  : glbStatus === 'loading'
-                    ? '正在加载 PBR 实景家具模型…'
+              {interactionMode === 'walk'
+                ? '第一人称漫游中：WASD 移动，鼠标环视，按 Esc 暂停'
+                : viewLayer === 'concealed'
+                  ? '隐蔽工程 X-Ray 透视：水电、防水、燃气与固定柜'
+                  : viewLayer === 'all'
+                    ? '全图层透视：实景软装与隐蔽管线叠加'
                     : glbStatus === 'ready'
-                      ? 'PBR 实景家具，拖拽旋转或点击房间聚焦'
-                      : '几何兼容模式，拖拽旋转或点击房间聚焦'}
+                      ? editable
+                        ? '精细 PBR 家具已就绪：单击家具选中后拖拽摆放，按 R 旋转'
+                        : '精细 PBR 实景家具：拖拽旋转，或切换漫游与日照夜景'
+                      : '正在初始化 3D 空间沙盘…'}
             </div>
           )}
           <div className="spatial-viewport-legend">
@@ -652,7 +976,7 @@ export default function SpatialTwin3D({
               {webglFailed
                 ? '2D 交互平面（兼容模式）'
                 : viewMode === '3d'
-                  ? `WebGL PBR 3D · ${plan.rooms.length} 空间 · ${totalPins} 点位`
+                  ? `PBR 3D · ${wallMode === 'full' ? '全高墙' : '剖切墙'} · ${nightMode ? '夜景' : formatSunHour(sunHour)} · ${plan.rooms.length} 空间 · ${totalPins} 点位`
                   : `2D 建筑平面 · ${plan.rooms.length} 空间 · ${totalPins} 点位`}
             </span>
           </div>

@@ -30,6 +30,8 @@ export function getValidationBadge(report: SpatialValidationReport): {
 }
 export type LayerFilter = 'all' | 'mep' | 'waterproof' | 'carpentry' | 'done';
 export type ViewLayerMode = 'surface' | 'concealed' | 'all';
+export type WallMode = 'cutaway' | 'full';
+export type SpatialInteractionMode = 'orbit' | 'walk';
 export type CameraPreset = 'iso' | 'top' | 'reset';
 export type FloorStyle = 'oak' | 'porcelain' | 'microcement' | 'deck';
 export type WallSide = 'north' | 'south' | 'west' | 'east';
@@ -99,6 +101,10 @@ export interface NormalizedGlbAsset {
 
 export interface PlacementSpec {
   modelId: ModelId;
+  /** Optional catalog_items[].id so 2D/3D drag & rotate persists back to room.catalog_items */
+  catalogItemId?: string;
+  /** Optional display name for 2D/3D selection HUD */
+  itemName?: string;
   x: number;
   z: number;
   y?: number;
