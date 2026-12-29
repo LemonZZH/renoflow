@@ -447,6 +447,7 @@ class SpatialAiCommandIn(Input):
 class SpatialAiCommandOut(BaseModel):
     command: str
     understood: bool
+    planner_mode: Literal["deterministic_fastpath", "llm_fallback", "hybrid"] = "deterministic_fastpath"
     summary: str
     actions: list[dict[str, Any]] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)

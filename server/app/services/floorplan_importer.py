@@ -111,13 +111,64 @@ _HARD_FINISH_PRESET_BY_TYPE: dict[str, str] = {
 }
 
 _DEFAULT_SKUS_BY_TYPE: dict[str, tuple[tuple[str, float, float], ...]] = {
-    "living": (("sofa-3seat", 0.0, 0.25), ("coffee-table-slate", 0.0, 0.0), ("tv-cabinet-oak", 0.0, -0.32)),
-    "kitchen": (("fridge-double", -0.25, -0.22), ("gas-stove-set", 0.2, -0.22)),
-    "bathroom": (("smart-toilet", -0.22, -0.2), ("cab-bath-vanity", 0.22, -0.2)),
-    "bedroom": (("bed-queen-180", 0.0, -0.05), ("cab-wardrobe-full", -0.3, -0.25)),
-    "study": (("desk-study", 0.0, -0.22), ("bookcase-tall", -0.28, -0.22)),
-    "balcony": (("washer-tower", -0.32, 0.0), ("plant-fiddle", 0.32, 0.0)),
+    "living": (("sofa-3seat", 0.0, 0.34), ("coffee-table-slate", 0.0, 0.0), ("tv-cabinet-oak", 0.0, -0.38)),
+    "kitchen": (("fridge-double", -0.30, -0.28), ("gas-stove-set", 0.28, -0.28)),
+    "bathroom": (("smart-toilet", -0.26, -0.26), ("cab-bath-vanity", 0.26, -0.26)),
+    "bedroom": (("bed-queen-180", 0.14, 0.06), ("cab-wardrobe-full", -0.34, -0.28)),
+    "study": (("desk-study", 0.20, -0.26), ("bookcase-tall", -0.32, -0.26)),
+    "balcony": (("washer-tower", -0.36, 0.0), ("plant-fiddle", 0.36, 0.0)),
 }
+
+
+def _place_non_overlapping_skus(
+    rid: str,
+    rtype: str,
+    x: float,
+    z: float,
+    w: float,
+    d: float,
+) -> list[dict[str, Any]]:
+    """Hydrate room SKUs clamped strictly inside room bounds and skipping any item that would collide."""
+    from .catalog import get_catalog_item
+
+    raw_specs = _DEFAULT_SKUS_BY_TYPE.get(rtype, ())
+    placed_boxes: list[tuple[float, float, float, float]] = []
+    entries: list[dict[str, Any]] = []
+
+    for i, (sku_id, fx, fz) in enumerate(raw_specs):
+        sku = get_catalog_item(sku_id)
+        if not sku:
+            continue
+        iw = float(sku.get("width_m") or 0.6)
+        id_ = float(sku.get("depth_m") or 0.6)
+        if iw > w - 0.24 or id_ > d - 0.24:
+            continue
+        max_dx = max(0.0, w / 2 - iw / 2 - 0.12)
+        max_dz = max(0.0, d / 2 - id_ / 2 - 0.12)
+        px = round(x + max(-max_dx, min(max_dx, fx * w)), 2)
+        pz = round(z + max(-max_dz, min(max_dz, fz * d)), 2)
+        x0, x1 = px - iw / 2, px + iw / 2
+        z0, z1 = pz - id_ / 2, pz + id_ / 2
+
+        # Skip if overlaps any already placed floor item (preserve ≥0.08m clearance)
+        collides = False
+        for bx0, bx1, bz0, bz1 in placed_boxes:
+            if min(x1, bx1) - max(x0, bx0) > -0.06 and min(z1, bz1) - max(z0, bz0) > -0.06:
+                collides = True
+                break
+        if collides:
+            continue
+
+        placed_boxes.append((x0, x1, z0, z1))
+        entries.append({
+            "id": f"ci-{rid}-{i + 1}",
+            "sku_id": sku_id,
+            "x": px,
+            "z": pz,
+            "rotation_y": 0.0,
+        })
+
+    return _build_room_catalog_items(tuple(entries))
 
 
 def _default_concealed_for_room(rid: str, rtype: str) -> list[dict[str, Any]]:
@@ -163,17 +214,7 @@ def _hydrate_rooms(raw_rooms: list[dict[str, Any]], style: str) -> list[s.Spatia
 
         hf = _build_hard_finish_dict(_HARD_FINISH_PRESET_BY_TYPE.get(rtype, "hf-cream-wood"))
         hf["style_palette"] = style
-        entries = tuple(
-            {
-                "id": f"ci-{rid}-{i + 1}",
-                "sku_id": sku_id,
-                "x": round(x + fx * max(0.2, w - 1.1), 2),
-                "z": round(z + fz * max(0.2, d - 1.1), 2),
-                "rotation_y": 0.0,
-            }
-            for i, (sku_id, fx, fz) in enumerate(_DEFAULT_SKUS_BY_TYPE.get(rtype, ()))
-        )
-        cat_items = _build_room_catalog_items(entries)
+        cat_items = _place_non_overlapping_skus(rid, rtype, x, z, w, d)
         concealed = _default_concealed_for_room(rid, rtype)
         budget = compute_room_budget_yuan(rtype, area, hf, cat_items, scale=1.0)
 
@@ -262,9 +303,7 @@ def _try_vlm_extract_rooms(
             ],
         },
     ]
-    try:
-        msg, _ = provider._request_message(messages, operation="floorplan_import_vision")
-        raw_text = str(msg.get("content") or "").strip()
+    def _extract_valid_rooms(raw_text: str) -> list[dict[str, Any]] | None:
         match = re.search(r"\{.*\}", raw_text, re.DOTALL)
         if not match:
             return None
@@ -282,6 +321,23 @@ def _try_vlm_extract_rooms(
                 continue
             valid.append(item)
         return valid if len(valid) >= 2 else None
+
+    try:
+        msg, _ = provider._request_message(messages, operation="floorplan_import_vision")
+        raw_text = str(msg.get("content") or "").strip()
+        try:
+            res = _extract_valid_rooms(raw_text)
+            if res:
+                return res
+        except Exception:
+            pass
+        # 1-shot lightweight text-only JSON repair
+        repair_msgs = [
+            {"role": "system", "content": '仅修复以下 JSON 格式错误，返回 {"rooms":[{"id":"...","name":"...","room_type":"living","x":0,"z":0,"width":4.2,"depth":3.6}]}，不编造新房间。'},
+            {"role": "user", "content": raw_text[:4000]},
+        ]
+        rep_msg, _ = provider._request_message(repair_msgs, operation="floorplan_import_repair")
+        return _extract_valid_rooms(str(rep_msg.get("content") or "").strip())
     except Exception:
         return None
 

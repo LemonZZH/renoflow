@@ -8,6 +8,7 @@ and 6-rule architectural compliance verification.
 from __future__ import annotations
 
 from copy import deepcopy
+import json
 import re
 from typing import Any
 from uuid import uuid4
@@ -130,10 +131,84 @@ def _total_budget(rooms: list[dict[str, Any]]) -> int:
     return int(sum(int(r.get("budget_estimate_yuan") or 0) for r in rooms))
 
 
+def _try_llm_plan_ops(
+    provider: Any,
+    unrecognized_clauses: list[str],
+    rooms: list[dict[str, Any]],
+    catalog_by_id: dict[str, dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Fallback to configured OpenAI-compatible LLM for complex natural-language spatial intents."""
+    if not unrecognized_clauses or provider is None or not hasattr(provider, "_request_message"):
+        return []
+    if getattr(provider, "name", "") == "mock":
+        return []
+
+    rooms_brief = [
+        {"id": r["id"], "name": r["name"], "room_type": r["room_type"], "width": r["width"], "depth": r["depth"]}
+        for r in rooms
+    ]
+    skus_brief = [
+        {"sku_id": s_id, "name": item["name"], "category": item["category"]}
+        for s_id, item in catalog_by_id.items()
+        if item.get("category") != "hard_finish"
+    ][:24]
+    floor_options = [label for _, label, _ in _FLOOR_PRESETS]
+
+    system_prompt = (
+        "你是 RenoFlow 3D 空间规划器。把用户的中文装修口语指令转成严格 JSON 对象："
+        '{"ops":[...]}，每个 op 只能是以下 5 种之一：'
+        '{"op":"demolish_wall","room_a":"<room_id>","room_b":"<room_id>"},'
+        '{"op":"restore_wall","room_a":"<room_id>","room_b":"<room_id>"},'
+        '{"op":"set_floor_material","room_id":"<room_id>","floor_material":"<合法地材名>"},'
+        '{"op":"add_item","room_id":"<room_id>","sku_id":"<sku_id>"},'
+        '{"op":"remove_item","room_id":"<room_id>","sku_id":"<sku_id>"},'
+        '{"op":"resize_room","room_id":"<room_id>","width":3.8,"depth":3.6}。'
+        "严禁拆除承重外墙；不确定的指令返回空数组。只输出单行 JSON，不输出解释。"
+    )
+    user_payload = {
+        "clauses": unrecognized_clauses,
+        "rooms": rooms_brief,
+        "floor_materials": floor_options,
+        "skus": skus_brief,
+    }
+    messages = [
+        {"role": "system", "content": system_prompt},
+        {"role": "user", "content": json.dumps(user_payload, ensure_ascii=False, separators=(",", ":"))},
+    ]
+
+    def _parse_ops(raw: str) -> list[dict[str, Any]]:
+        match = re.search(r"\{.*\}", raw, re.DOTALL)
+        if not match:
+            raise ValueError("no json object")
+        parsed = json.loads(match.group(0))
+        ops = parsed.get("ops")
+        if not isinstance(ops, list):
+            raise ValueError("ops must be list")
+        return [o for o in ops if isinstance(o, dict)][:8]
+
+    try:
+        msg, _ = provider._request_message(messages, operation="spatial_copilot_plan")
+        raw = str(msg.get("content") or "")
+        try:
+            return _parse_ops(raw)
+        except Exception:
+            # 1-shot lightweight repair
+            repair_msgs = [
+                {"role": "system", "content": '仅修复 JSON 格式，返回 {"ops":[...]}，不编造新指令。'},
+                {"role": "user", "content": raw[:3000]},
+            ]
+            rep_msg, _ = provider._request_message(repair_msgs, operation="spatial_copilot_repair")
+            return _parse_ops(str(rep_msg.get("content") or ""))
+    except Exception:
+        return []
+
+
 def execute_spatial_ai_command(
     command: str,
     rooms_in: list[s.SpatialRoom],
     demolished_walls_in: list[str],
+    *,
+    provider: Any = None,
 ) -> dict[str, Any]:
     """Parse a natural-language spatial editing instruction and return preview/updated state."""
     cleaned = command.strip()
@@ -151,6 +226,7 @@ def execute_spatial_ai_command(
 
     actions: list[dict[str, Any]] = []
     warnings: list[str] = []
+    unrecognized_clauses: list[str] = []
 
     for clause in clauses:
         matched_rooms = _match_rooms_in_clause(clause, rooms)
@@ -313,7 +389,96 @@ def execute_spatial_ai_command(
                     handled = True
 
         if not handled:
-            warnings.append(f"暂未识别指令片段「{clause}」，可尝试指定房间+动作（如：打通客厅和厨房、主卧换大理石地板、客厅加一台双开门冰箱）。")
+            unrecognized_clauses.append(clause)
+
+    fastpath_count = len(actions)
+    llm_applied_count = 0
+    if unrecognized_clauses:
+        llm_ops = _try_llm_plan_ops(provider, unrecognized_clauses, rooms, catalog_by_id)
+        room_by_id = {str(r["id"]): r for r in rooms}
+        valid_floors = {label: price for _, label, price in _FLOOR_PRESETS}
+        for op_obj in llm_ops:
+            op = str(op_obj.get("op") or "")
+            if op in {"demolish_wall", "restore_wall"}:
+                ra = room_by_id.get(str(op_obj.get("room_a") or ""))
+                rb = room_by_id.get(str(op_obj.get("room_b") or ""))
+                if ra and rb and ra is not rb and ra.get("room_type") != "balcony" and rb.get("room_type") != "balcony" and _rooms_are_adjacent(ra, rb):
+                    a_id, b_id = sorted([str(ra["id"]), str(rb["id"])])
+                    pair_key = f"pair:{a_id}|{b_id}"
+                    if op == "demolish_wall" and pair_key not in demolished:
+                        demolished.add(pair_key)
+                        actions.append({"op": op, "room_id": ra["id"], "room_name": f"{ra['name']} ↔ {rb['name']}", "description": f"AI 规划：已打通「{ra['name']} ↔ {rb['name']}」非承重隔墙"})
+                        llm_applied_count += 1
+                    elif op == "restore_wall" and pair_key in demolished:
+                        demolished.remove(pair_key)
+                        actions.append({"op": op, "room_id": ra["id"], "room_name": f"{ra['name']} ↔ {rb['name']}", "description": f"AI 规划：已恢复「{ra['name']} ↔ {rb['name']}」室内隔墙"})
+                        llm_applied_count += 1
+            elif op == "set_floor_material":
+                target = room_by_id.get(str(op_obj.get("room_id") or ""))
+                mat = str(op_obj.get("floor_material") or "")
+                if target and mat in valid_floors:
+                    hf = dict(target.get("hard_finish") or {})
+                    hf["floor_material"] = mat
+                    target["hard_finish"] = hf
+                    _recompute_room_budget(target)
+                    actions.append({"op": op, "room_id": target["id"], "room_name": target["name"], "description": f"AI 规划：「{target['name']}」地材切换为 {mat}"})
+                    llm_applied_count += 1
+            elif op in {"add_item", "remove_item"}:
+                target = room_by_id.get(str(op_obj.get("room_id") or ""))
+                sku = catalog_by_id.get(str(op_obj.get("sku_id") or ""))
+                if target and sku and sku.get("category") != "hard_finish":
+                    items = list(target.get("catalog_items") or [])
+                    if op == "remove_item":
+                        kept = [it for it in items if it.get("sku_id") != sku["sku_id"]]
+                        if len(kept) < len(items):
+                            target["catalog_items"] = kept
+                            _recompute_room_budget(target)
+                            actions.append({"op": op, "room_id": target["id"], "room_name": target["name"], "description": f"AI 规划：从「{target['name']}」移除 {sku['name']}"})
+                            llm_applied_count += 1
+                    else:
+                        items.append({
+                            "id": f"ci-ai-{uuid4().hex[:8]}",
+                            "sku_id": sku["sku_id"],
+                            "name": sku["name"],
+                            "category": sku["category"],
+                            "glb_model": sku.get("glb_model") or "kitchen_cabinet",
+                            "variant": sku.get("variant"),
+                            "quantity": 1,
+                            "unit_price_yuan": int(sku.get("unit_price_yuan") or 0),
+                            "width_m": sku.get("width_m"),
+                            "depth_m": sku.get("depth_m"),
+                            "height_m": sku.get("height_m"),
+                            "x": round(float(target["x"]), 2),
+                            "z": round(float(target["z"]), 2),
+                            "rotation_y": 0.0,
+                        })
+                        target["catalog_items"] = items
+                        _recompute_room_budget(target)
+                        actions.append({"op": op, "room_id": target["id"], "room_name": target["name"], "description": f"AI 规划：在「{target['name']}」新增 {sku['name']}"})
+                        llm_applied_count += 1
+            elif op == "resize_room":
+                target = room_by_id.get(str(op_obj.get("room_id") or ""))
+                if target:
+                    try:
+                        nw = round(max(1.4, min(12.0, float(op_obj.get("width") or target["width"]))), 2)
+                        nd = round(max(1.4, min(12.0, float(op_obj.get("depth") or target["depth"]))), 2)
+                        target["width"], target["depth"], target["area_sqm"] = nw, nd, round(nw * nd, 1)
+                        _recompute_room_budget(target)
+                        actions.append({"op": op, "room_id": target["id"], "room_name": target["name"], "description": f"AI 规划：「{target['name']}」调整为 {int(round(nw * 1000))}×{int(round(nd * 1000))}mm"})
+                        llm_applied_count += 1
+                    except Exception:
+                        pass
+
+        if llm_applied_count == 0:
+            for clause in unrecognized_clauses:
+                warnings.append(f"暂未识别指令片段「{clause}」，可尝试指定房间+动作（如：打通客厅和厨房、主卧换大理石地板、客厅加一台双开门冰箱）。")
+
+    if llm_applied_count > 0 and fastpath_count > 0:
+        planner_mode = "hybrid"
+    elif llm_applied_count > 0:
+        planner_mode = "llm_fallback"
+    else:
+        planner_mode = "deterministic_fastpath"
 
     demolished_sorted = sorted(demolished)
     budget_after = _total_budget(rooms)
@@ -330,6 +495,7 @@ def execute_spatial_ai_command(
     return {
         "command": cleaned,
         "understood": len(actions) > 0,
+        "planner_mode": planner_mode,
         "summary": summary,
         "actions": actions,
         "warnings": warnings,

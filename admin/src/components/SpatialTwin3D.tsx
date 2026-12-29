@@ -8,20 +8,16 @@ import {
   CopyOutlined,
   DeleteOutlined,
   DownloadOutlined,
-  ExperimentOutlined,
-  EyeOutlined,
   FileExcelOutlined,
   HomeOutlined,
-  MoonOutlined,
   RedoOutlined,
   ReloadOutlined,
   RotateRightOutlined,
   SafetyCertificateOutlined,
-  SunOutlined,
   UndoOutlined,
   WarningOutlined,
 } from '@ant-design/icons';
-import { App, Button, Segmented, Slider, Space, Tag, Tooltip } from 'antd';
+import { App, Button, Segmented, Space, Tag, Tooltip } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type * as THREE from 'three';
 import {
@@ -39,6 +35,8 @@ import Floorplan2D from './spatial/Floorplan2D';
 import FloorplanImportModal from './spatial/FloorplanImportModal';
 import RoomInspector from './spatial/RoomInspector';
 import SpatialCopilotBar from './spatial/SpatialCopilotBar';
+import SpatialToolbar from './spatial/SpatialToolbar';
+import SpatialValidationPanel from './spatial/SpatialValidationPanel';
 import { exportSpatialBoqCsv } from './spatial/boqExport';
 import {
   buildSpatialSceneContent,
@@ -55,13 +53,11 @@ import {
   computeRoomBudgetEstimate,
   type FloatingPinRef,
   getValidationBadge,
-  LAYER_OPTIONS,
   type LayerFilter,
   normalizeSpatialPlan,
   PHASE_META,
   type SpatialInteractionMode,
   type SpatialTwinTheme,
-  VIEW_LAYER_OPTIONS,
   type ViewLayerMode,
   type WallMode,
 } from './spatial/types';
@@ -356,6 +352,36 @@ export default function SpatialTwin3D({
     setSelectedRoomId(remaining[0]?.id || '');
     message.info('已移除该空间（可按 Ctrl/⌘+Z 撤销）。');
   };
+
+  const handleResizeRoom = useCallback(
+    (resize: {
+      roomId: string;
+      x: number;
+      z: number;
+      width: number;
+      depth: number;
+    }) => {
+      commitRooms((rooms) =>
+        rooms.map((r) => {
+          if (r.id !== resize.roomId) return r;
+          const area = Number((resize.width * resize.depth).toFixed(1));
+          const updated: SpatialRoom = {
+            ...r,
+            x: resize.x,
+            z: resize.z,
+            width: resize.width,
+            depth: resize.depth,
+            area_sqm: area,
+          };
+          return {
+            ...updated,
+            budget_estimate_yuan: computeRoomBudgetEstimate(updated),
+          };
+        }),
+      );
+    },
+    [commitRooms],
+  );
 
   const handleUndo = useCallback(() => {
     setUndoStack((prevUndo) => {
@@ -1070,114 +1096,25 @@ export default function SpatialTwin3D({
         </Space>
       </div>
 
-      <div className="spatial-twin-toolbar">
-        <div className="spatial-toolbar-controls">
-          <div className="spatial-layer-filter">
-            <span className="spatial-toolbar-label">
-              <ExperimentOutlined aria-hidden="true" /> 透视图层
-            </span>
-            <Segmented
-              size="small"
-              aria-label="明面实景与隐蔽工程透视图层切换"
-              value={viewLayer}
-              onChange={(v) => setViewLayer(v as ViewLayerMode)}
-              options={VIEW_LAYER_OPTIONS}
-            />
-          </div>
-          <div className="spatial-layer-filter">
-            <span className="spatial-toolbar-label">
-              <EyeOutlined aria-hidden="true" /> 施工阶段
-            </span>
-            <Segmented
-              size="small"
-              aria-label="施工阶段图层筛选"
-              value={layerFilter}
-              onChange={(v) => setLayerFilter(v as LayerFilter)}
-              options={LAYER_OPTIONS}
-            />
-          </div>
-          {viewMode === '3d' && !webglFailed && (
-            <>
-              <div className="spatial-layer-filter">
-                <Segmented
-                  size="small"
-                  aria-label="墙体显示高度切换"
-                  value={wallMode}
-                  onChange={(v) => setWallMode(v as WallMode)}
-                  options={[
-                    { label: '剖切墙', value: 'cutaway' },
-                    { label: '全高墙', value: 'full' },
-                  ]}
-                />
-              </div>
-              <div className="spatial-lighting-strip">
-                <SunOutlined aria-hidden="true" />
-                <span className="spatial-sun-time">{formatSunHour(sunHour)}</span>
-                <Slider
-                  min={6}
-                  max={18}
-                  step={0.5}
-                  value={sunHour}
-                  disabled={nightMode}
-                  tooltip={{ formatter: (v) => formatSunHour(v ?? 11) }}
-                  onChange={(v) => setSunHour(v)}
-                  style={{ width: 88, margin: '0 6px' }}
-                />
-                <Button
-                  size="small"
-                  type={nightMode ? 'primary' : 'default'}
-                  icon={
-                    nightMode ? (
-                      <MoonOutlined aria-hidden="true" />
-                    ) : (
-                      <SunOutlined aria-hidden="true" />
-                    )
-                  }
-                  onClick={() => setNightMode((n) => !n)}
-                >
-                  {nightMode ? '夜景灯光' : '日间采光'}
-                </Button>
-              </div>
-            </>
-          )}
-        </div>
-        <div
-          className="spatial-room-pills"
-          role="tablist"
-          aria-label="快速定位房间"
-        >
-          {plan.rooms.map((room) => {
-            const pInfo = PHASE_META[room.phase] || PHASE_META.mep;
-            const active = room.id === selectedRoom?.id;
-            return (
-              <button
-                key={room.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                className={`spatial-room-pill ${active ? 'is-active' : ''}`}
-                onClick={() => selectRoomWithFocus(room.id)}
-              >
-                <i
-                  style={{
-                    background: isStaff ? pInfo.staffHex : pInfo.customerHex,
-                  }}
-                />
-                <span>{room.name}</span>
-                {room.pins.length > 0 && <b>{room.pins.length}</b>}
-                {roomIssueCount(room.id) > 0 && (
-                  <span
-                    className="spatial-room-pill-alert"
-                    title={`${roomIssueCount(room.id)} 项空间校核问题`}
-                  >
-                    !
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      <SpatialToolbar
+        rooms={plan.rooms}
+        selectedRoomId={selectedRoom?.id}
+        isStaff={isStaff}
+        viewMode={viewMode}
+        webglFailed={webglFailed}
+        viewLayer={viewLayer}
+        layerFilter={layerFilter}
+        wallMode={wallMode}
+        sunHour={sunHour}
+        nightMode={nightMode}
+        roomIssueCount={roomIssueCount}
+        setViewLayer={setViewLayer}
+        setLayerFilter={setLayerFilter}
+        setWallMode={setWallMode}
+        setSunHour={setSunHour}
+        setNightMode={setNightMode}
+        selectRoomWithFocus={selectRoomWithFocus}
+      />
 
       {editable && isStaff && (
         <SpatialCopilotBar
@@ -1198,62 +1135,14 @@ export default function SpatialTwin3D({
       />
 
       {validationOpen && validation && (
-        <section
-          id="spatial-validation-panel"
-          className="spatial-validation-panel"
-          data-testid="spatial-validation-panel"
-          aria-label="空间动线与碰撞校核"
-        >
-          <div className="spatial-validation-head">
-            <div>
-              <strong>3D 空间动线 / 碰撞 / 规范校核</strong>
-              <span>
-                已检 {validation.rules_checked} 条规则 · {validation.error_count}{' '}
-                处冲突 · {validation.warning_count} 处提醒
-              </span>
-            </div>
-            {editable && isStaff && (
-              <Button
-                size="small"
-                icon={<ReloadOutlined aria-hidden="true" />}
-                loading={validating}
-                onClick={() => void handleRevalidate()}
-              >
-                重新校核
-              </Button>
-            )}
-          </div>
-          {validation.issues.length === 0 ? (
-            <p className="spatial-validation-empty">
-              全部规则通过，主通道与家具间距、开门/插座避让均满足要求。
-            </p>
-          ) : (
-            <ul className="spatial-validation-list">
-              {validation.issues.map((issue) => (
-                <li key={issue.id}>
-                  <button
-                    type="button"
-                    className={`spatial-validation-issue is-${issue.severity}`}
-                    onClick={() =>
-                      issue.room_id && selectRoomWithFocus(issue.room_id)
-                    }
-                  >
-                    <Tag color={issue.severity === 'error' ? 'red' : 'orange'}>
-                      {issue.severity === 'error' ? '冲突' : '提醒'}
-                    </Tag>
-                    <span className="spatial-validation-issue-body">
-                      <b>
-                        {issue.room_name || issue.room_id} · {issue.title}
-                      </b>
-                      {issue.detail && <em>{issue.detail}</em>}
-                      {issue.suggestion && <i>建议：{issue.suggestion}</i>}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+        <SpatialValidationPanel
+          validation={validation}
+          editable={editable}
+          isStaff={isStaff}
+          validating={validating}
+          handleRevalidate={handleRevalidate}
+          selectRoomWithFocus={selectRoomWithFocus}
+        />
       )}
 
       <div className="spatial-twin-body">
@@ -1276,6 +1165,7 @@ export default function SpatialTwin3D({
               onSelectFurniture={setSelectedItem}
               onMoveFurniture={handleMoveFurniture}
               onRotateFurniture={handleRotateFurniture}
+              onResizeRoom={handleResizeRoom}
               onToggleDemolishWall={handleToggleDemolishWall}
               onLoadBearingAttempt={handleLoadBearingAttempt}
             />

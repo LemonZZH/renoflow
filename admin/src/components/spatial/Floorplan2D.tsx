@@ -39,6 +39,13 @@ export interface Floorplan2DProps {
     z: number;
   }) => void;
   onRotateFurniture?: (roomId: string, itemId: string, deltaRad?: number) => void;
+  onResizeRoom?: (resize: {
+    roomId: string;
+    x: number;
+    z: number;
+    width: number;
+    depth: number;
+  }) => void;
   onToggleDemolishWall?: (pairKey: string, label: string) => void;
   onLoadBearingAttempt?: () => void;
 }
@@ -215,6 +222,7 @@ export default function Floorplan2D({
   onSelectFurniture,
   onMoveFurniture,
   onRotateFurniture,
+  onResizeRoom,
   onToggleDemolishWall,
   onLoadBearingAttempt,
 }: Floorplan2DProps) {
@@ -222,6 +230,13 @@ export default function Floorplan2D({
   const [tool, setTool] = useState<Tool2D>('select');
   const [wallSnap, setWallSnap] = useState(true);
   const [hoveredWallKey, setHoveredWallKey] = useState<string | null>(null);
+  const [resizePreview, setResizePreview] = useState<{
+    roomId: string;
+    x: number;
+    z: number;
+    width: number;
+    depth: number;
+  } | null>(null);
   const [measurePts, setMeasurePts] = useState<
     { x: number; z: number }[]
   >([]);
@@ -237,6 +252,11 @@ export default function Floorplan2D({
   } | null>(null);
 
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const resizeStateRef = useRef<{
+    room: SpatialRoom;
+    edge: 'east' | 'west' | 'north' | 'south';
+    moved: boolean;
+  } | null>(null);
   const dragStateRef = useRef<{
     room: SpatialRoom;
     itemId: string;
@@ -438,6 +458,34 @@ export default function Floorplan2D({
       return;
     }
 
+    const rsz = resizeStateRef.current;
+    if (rsz) {
+      const world = clientToWorld(e.clientX, e.clientY);
+      const { room, edge } = rsz;
+      const snap = (v: number) => Math.round(v * 10) / 10;
+      const x0 = room.x - room.width / 2;
+      const x1 = room.x + room.width / 2;
+      const z0 = room.z - room.depth / 2;
+      const z1 = room.z + room.depth / 2;
+      let nx0 = x0;
+      let nx1 = x1;
+      let nz0 = z0;
+      let nz1 = z1;
+      if (edge === 'east') nx1 = Math.max(x0 + 1.4, Math.min(x0 + 12, snap(world.x)));
+      if (edge === 'west') nx0 = Math.min(x1 - 1.4, Math.max(x1 - 12, snap(world.x)));
+      if (edge === 'south') nz1 = Math.max(z0 + 1.4, Math.min(z0 + 12, snap(world.z)));
+      if (edge === 'north') nz0 = Math.min(z1 - 1.4, Math.max(z1 - 12, snap(world.z)));
+      rsz.moved = true;
+      setResizePreview({
+        roomId: room.id,
+        x: Number(((nx0 + nx1) / 2).toFixed(2)),
+        z: Number(((nz0 + nz1) / 2).toFixed(2)),
+        width: Number((nx1 - nx0).toFixed(2)),
+        depth: Number((nz1 - nz0).toFixed(2)),
+      });
+      return;
+    }
+
     const drag = dragStateRef.current;
     if (!drag) return;
     const world = clientToWorld(e.clientX, e.clientY);
@@ -462,6 +510,15 @@ export default function Floorplan2D({
   };
 
   const handleSvgPointerUp = () => {
+    const rsz = resizeStateRef.current;
+    if (rsz) {
+      resizeStateRef.current = null;
+      if (rsz.moved && resizePreview) {
+        onResizeRoom?.(resizePreview);
+      }
+      setResizePreview(null);
+      return;
+    }
     const drag = dragStateRef.current;
     if (!drag) return;
     dragStateRef.current = null;
@@ -610,10 +667,15 @@ export default function Floorplan2D({
         <rect width={viewW} height={viewH} fill={`url(#grid-${theme})`} />
 
         {plan.rooms.map((room) => {
-          const rx = (room.x - room.width / 2 - bounds.minX) * scale;
-          const ry = (room.z - room.depth / 2 - bounds.minZ) * scale;
-          const rw = room.width * scale;
-          const rh = room.depth * scale;
+          const isResizing = resizePreview && resizePreview.roomId === room.id;
+          const effX = isResizing ? resizePreview.x : room.x;
+          const effZ = isResizing ? resizePreview.z : room.z;
+          const effW = isResizing ? resizePreview.width : room.width;
+          const effD = isResizing ? resizePreview.depth : room.depth;
+          const rx = (effX - effW / 2 - bounds.minX) * scale;
+          const ry = (effZ - effD / 2 - bounds.minZ) * scale;
+          const rw = effW * scale;
+          const rh = effD * scale;
           const isSelected = room.id === selectedRoomId;
           const active = matchesLayer(room.phase, layerFilter);
           const phaseInfo = PHASE_META[room.phase] || PHASE_META.mep;
@@ -758,10 +820,47 @@ export default function Floorplan2D({
                   fontWeight="500"
                 >
                   {rw < 175
-                    ? `${Math.round(room.width * 1000)}×${Math.round(room.depth * 1000)}mm`
-                    : `${Math.round(room.width * 1000)}×${Math.round(room.depth * 1000)}mm · ${room.area_sqm}㎡`}
+                    ? `${Math.round(effW * 1000)}×${Math.round(effD * 1000)}mm`
+                    : `${Math.round(effW * 1000)}×${Math.round(effD * 1000)}mm · ${(effW * effD).toFixed(1)}㎡`}
                 </text>
               </g>
+
+              {/* Draggable 2D Wall-Edge Resize Handles (when selected & editable) */}
+              {isSelected && editable && tool === 'select' && onResizeRoom && (
+                <g data-testid="room-resize-handles">
+                  {(
+                    [
+                      { edge: 'east', cx: rx + rw, cy: ry + rh / 2, w: 8, h: 24, cur: 'ew-resize' },
+                      { edge: 'west', cx: rx, cy: ry + rh / 2, w: 8, h: 24, cur: 'ew-resize' },
+                      { edge: 'south', cx: rx + rw / 2, cy: ry + rh, w: 24, h: 8, cur: 'ns-resize' },
+                      { edge: 'north', cx: rx + rw / 2, cy: ry, w: 24, h: 8, cur: 'ns-resize' },
+                    ] as const
+                  ).map((h) => (
+                    <rect
+                      key={h.edge}
+                      x={h.cx - h.w / 2}
+                      y={h.cy - h.h / 2}
+                      width={h.w}
+                      height={h.h}
+                      rx={3}
+                      fill={COLORS.vermilion}
+                      stroke="#FFFFFF"
+                      strokeWidth={1.5}
+                      style={{ cursor: h.cur }}
+                      onPointerDown={(ev) => {
+                        ev.stopPropagation();
+                        resizeStateRef.current = {
+                          room,
+                          edge: h.edge,
+                          moved: false,
+                        };
+                      }}
+                    >
+                      <title>拖动调整「{room.name}」毫米尺寸（100mm 步进吸附）</title>
+                    </rect>
+                  ))}
+                </g>
+              )}
 
               {room.pins.map((pin, idx) => {
                 const pinMeta = PIN_META[pin.category] || PIN_META.checkpoint;

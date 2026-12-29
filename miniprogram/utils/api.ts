@@ -185,6 +185,18 @@ export type SpatialPlanSummary = {
   [key: string]: unknown;
 };
 
+export type SpatialDesignScheme = {
+  id: string;
+  name: string;
+  note?: string;
+  style?: string;
+  total_area_sqm: number;
+  estimated_budget_yuan: number;
+  validation_score: number;
+  demolished_walls?: string[];
+  rooms?: SpatialRoom[];
+};
+
 export type SpatialPlan = {
   project_id: string;
   version: number;
@@ -193,6 +205,8 @@ export type SpatialPlan = {
   total_area_sqm: number;
   style?: string | null;
   rooms: SpatialRoom[];
+  demolished_walls?: string[];
+  schemes?: SpatialDesignScheme[];
   summary?: string | SpatialPlanSummary | null;
 };
 

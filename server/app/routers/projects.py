@@ -401,7 +401,12 @@ def run_spatial_ai_command(
     base_plan = get_project_spatial_plan(db, project, include_draft_changes=True)
     rooms_in = body.rooms if body.rooms is not None else base_plan.rooms
     walls_in = body.demolished_walls if body.demolished_walls is not None else base_plan.demolished_walls
-    result = execute_spatial_ai_command(body.command, rooms_in, walls_in)
+    result = execute_spatial_ai_command(
+        body.command,
+        rooms_in,
+        walls_in,
+        provider=get_provider(),
+    )
     if body.apply and result["understood"]:
         save_project_spatial_plan(
             project,

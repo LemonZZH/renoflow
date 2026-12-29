@@ -1329,3 +1329,109 @@
   padding: 24rpx;
   box-sizing: border-box;
 }
+
+/* Multi-Scheme A/B Comparison & 52-Day Gantt Timeline (DESIGN.md Swiss Graphite) */
+.mp-schemes-block {
+  margin-bottom: 18rpx;
+}
+
+.mp-scheme-card {
+  padding: 16rpx 18rpx;
+  border-radius: 14rpx;
+  border: 1rpx solid #E4E4E7;
+  background: #F6F6F7;
+  margin-bottom: 12rpx;
+}
+
+.mp-scheme-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+
+.mp-scheme-name {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: #141416;
+}
+
+.mp-scheme-meta {
+  margin-top: 8rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 23rpx;
+  color: #52525B;
+}
+
+.mp-scheme-budget {
+  font-weight: 700;
+  color: #141416;
+}
+
+.mp-gantt-block {
+  margin-bottom: 20rpx;
+  padding: 16rpx 18rpx;
+  border-radius: 14rpx;
+  border: 1rpx solid #E4E4E7;
+  background: #F6F6F7;
+}
+
+.mp-gantt-row {
+  margin-bottom: 14rpx;
+}
+
+.mp-gantt-row:last-child {
+  margin-bottom: 0;
+}
+
+.mp-gantt-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8rpx;
+  margin-bottom: 6rpx;
+}
+
+.mp-gantt-title {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #141416;
+}
+
+.mp-gantt-critical {
+  font-size: 20rpx;
+  color: #C83E2B;
+  border: 1rpx solid #F5C2C0;
+  background: #FEF2F2;
+  padding: 0 8rpx;
+  border-radius: 6rpx;
+}
+
+.mp-gantt-rail {
+  position: relative;
+  height: 16rpx;
+  border-radius: 8rpx;
+  background: #E4E4E7;
+  overflow: hidden;
+}
+
+.mp-gantt-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 8rpx;
+  background: #A1A1AA;
+}
+
+.mp-gantt-bar.is-done {
+  background: #1F6F4A;
+}
+
+.mp-gantt-bar.is-in_progress {
+  background: #C83E2B;
+}

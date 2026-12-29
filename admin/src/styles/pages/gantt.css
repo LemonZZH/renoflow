@@ -1,0 +1,146 @@
+/* Construction Gantt Timeline (DESIGN.md Swiss Graphite) */
+.gantt-card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.gantt-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gantt-scale-header {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  gap: 14px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.gantt-day-ticks {
+  display: flex;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+
+.gantt-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.gantt-row {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  gap: 14px;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.gantt-row:last-child {
+  border-bottom: none;
+}
+
+.gantt-label-col {
+  min-width: 0;
+}
+
+.gantt-stage-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.gantt-critical-tag {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #C83E2B;
+  border: 1px solid #F5C2C0;
+  background: #FEF2F2;
+  padding: 0 5px;
+  border-radius: 4px;
+  line-height: 1.5;
+  flex-shrink: 0;
+}
+
+.gantt-label-col small {
+  display: block;
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.gantt-track-rail {
+  position: relative;
+  height: 26px;
+  border-radius: 6px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+}
+
+.gantt-bar {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #E4E4E7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gantt-bar.is-done {
+  background: #1F6F4A;
+}
+
+.gantt-bar.is-in_progress {
+  background: #3F3F46;
+}
+
+.gantt-bar-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  background: #141416;
+  opacity: 0.45;
+}
+
+.gantt-bar.is-done .gantt-bar-fill {
+  display: none;
+}
+
+.gantt-bar-text {
+  position: relative;
+  z-index: 1;
+  font-size: 11px;
+  font-weight: 600;
+  color: #141416;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.gantt-bar.is-done .gantt-bar-text,
+.gantt-bar.is-in_progress .gantt-bar-text {
+  color: #FFFFFF;
+}
+
+@media (max-width: 768px) {
+  .gantt-scale-header,
+  .gantt-row {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+}

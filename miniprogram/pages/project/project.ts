@@ -16,6 +16,12 @@ import {
   type SiteInspection,
   type SpatialPlan,
 } from "../../utils/api";
+import {
+  buildMiniProgramGanttStages,
+  decorateDesignSchemes,
+  type MiniProgramGanttStage,
+  type MiniProgramSchemeCard,
+} from "../../utils/schedule";
 import { THEME_COLORS } from "../../utils/theme";
 import {
   decorateRoomRenders,
@@ -56,6 +62,9 @@ Page({
     spatialRows: [] as DecoratedRoom[][],
     spatialSourceLabel: "",
     spatialBudgetLabel: "",
+    demolishedWallCount: 0,
+    designSchemes: [] as MiniProgramSchemeCard[],
+    ganttStages: [] as MiniProgramGanttStage[],
     concealedSummary: { verified: 0, total: 0, issues: 0 },
     selectedRoomId: "",
     selectedRoom: null as DecoratedRoom | null,
@@ -141,6 +150,11 @@ Page({
         spatialRows: decorated.rows,
         spatialSourceLabel: decorated.sourceLabel,
         spatialBudgetLabel: decorated.totalBudgetLabel,
+        demolishedWallCount: Array.isArray(rawPlan.demolished_walls)
+          ? rawPlan.demolished_walls.length
+          : 0,
+        designSchemes: decorateDesignSchemes(rawPlan),
+        ganttStages: buildMiniProgramGanttStages(d.tasks),
         concealedSummary: decorated.concealedSummary,
         selectedRoomId: selectedRoom ? selectedRoom.id : "",
         selectedRoom,

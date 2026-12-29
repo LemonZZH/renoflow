@@ -10,17 +10,19 @@
 
 | 维度 | 已验证指标 | 证据与复现入口 |
 | --- | --- | --- |
-| **自动化测试与 E2E CI** | **125 / 125** 核心后端 `pytest` + **2 / 2** LangGraph 对照（共 **127 / 127**，9 领域 / 72 条路由零冲突）+ 新增 Playwright `studio-e2e.mjs` 覆盖双主题、108㎡ 旗舰样板、3D/X-Ray、空间校核、效果图、VIP 巡检与交付手册 | [`scripts/verify-local.sh`](scripts/verify-local.sh) · [`admin/scripts/studio-e2e.mjs`](admin/scripts/studio-e2e.mjs) |
-| **3D 空间校验与交付手册** | 5 规则确定性 3D 空间碰撞/动线/燃气安全校验引擎（`spatial_validator.py`）+ **《新家竣工交付与 10 年隐蔽工程维保手册》**（`GET /handover-dossier`，支持打印导 PDF 与 JSON 存档，员工/业主双端可用） | [`server/app/services/spatial_validator.py`](server/app/services/spatial_validator.py) · [`server/app/services/handover.py`](server/app/services/handover.py) |
+| **自动化测试与 CI** | **139 / 139** 后端 `pytest`（9 领域 / **75 条路由**零冲突，含空间 Copilot 双轨、户型图识图建 3D、A/B 方案、MCP 7 工具 RBAC）+ 微信小程序 7 页编译与 5 组业务单测 + 前端 Biome / TypeScript / `unslop-anything` 0 findings | [`scripts/verify-local.sh`](scripts/verify-local.sh) · [`.github/workflows/ci.yml`](.github/workflows/ci.yml) |
+| **3D/2D 空间孪生与 6 规则校核** | **23 款程序化 PBR 家具** + 第一人称漫游 & 06:00–18:00 日照/夜景灯光 + **6 种实时 PBR 地材（含 5% 损耗算量）** + **2D/3D 拆改隔墙（承重外墙保护）** + 2D 毫米拖拽调尺寸/测距 + 标准 **`.GLB` 3D 导出** & **BOQ CSV 报价表导出** + **6 规则确定性安全校核** + 多方案 **A/B 快照对比** | [`admin/src/components/SpatialTwin3D.tsx`](admin/src/components/SpatialTwin3D.tsx) · [`server/app/services/spatial_validator.py`](server/app/services/spatial_validator.py) |
+| **Spatial Copilot & 户型图建 3D** | **自然语言 3D 空间 Copilot**（`POST /spatial-plan/ai-command`，4 复合指令快路径 **`2.37 ms`** + 复杂口语 LLM 1-shot 修复兜底 + 6 规则安全闸门）；**户型图上传建 3D**（`POST /spatial-plan/import-floorplan`，VLM + 图幅比例模板双轨，防碰撞 SKU 装配评测 **5/5 均达 100 分**、面积误差 `0.0%–0.2%`） | [`server/app/services/spatial_copilot.py`](server/app/services/spatial_copilot.py) · [`docs/eval/floorplan-import-eval-20261229.md`](docs/eval/floorplan-import-eval-20261229.md) |
+| **效果图、甘特图与交付手册** | 效果图工作室支持 **3D 底图 ↔ 实景卷帘对比滑块** + **360° 全景环视**；任务页内置 **52 天标准施工工序甘特图与关键路径**；**《新家竣工交付与 10 年隐蔽工程维保手册》**（`GET /handover-dossier`）员工/业主双端可用 | [`admin/src/components/studio/BeforeAfterCompare.tsx`](admin/src/components/studio/BeforeAfterCompare.tsx) · [`admin/src/components/studio/ConstructionGantt.tsx`](admin/src/components/studio/ConstructionGantt.tsx) |
 | **多模态模型迭代闭环** | **Whisper ASR**（`large-v3-turbo` 5 场景热加载 `~0.5s`；内置家装热词+纠偏后术语命中 **`81.2% → 100%`**、字准 **`99.2%`**）；**工地 VLM 质检**（`qwen2.5-vl-7b` 1-shot 修复 + 分阶段上限 + 单调隐蔽状态机，复测 **`15/15` 零降级、0 状态倒退**）；**二阶段语义护栏**（20 题召回 **`41.7% → 91.7% → 100%`**、良性误杀 **`0%`**、F1 **`100%`**） | [`asr-eval`](docs/eval/asr-eval-20261217.md) · [`site-vision-eval`](docs/eval/site-vision-eval-20261217.md) · [`semantic-guardrail-eval`](docs/eval/semantic-guardrail-eval-20261217.md) |
-| **双端视觉区分** | PC 员工端（**Precision Slate** 精密工程蓝）与 PC 业主端 / 微信小程序（**Warm Residential** 亚麻米白 + 赤陶 + 森绿）彻底视觉隔离，含 4 阶段装修旅程条与空间进度图 | [`docs/UI_DESIGN_SYSTEM.md`](docs/UI_DESIGN_SYSTEM.md) · [`miniprogram/`](miniprogram/) |
+| **统一设计系统（SSoT）** | 根目录 [`DESIGN.md`](DESIGN.md) 确立 **Swiss Graphite 瑞士石墨（`#141416`）× 纯白浅灰（`#FFFFFF`/`#F6F6F7`）× 建筑朱砂红（`#C83E2B` ≤5%）** 规范，PC 与微信小程序共享单一 Token 源（0 off-spec hex） | [`DESIGN.md`](DESIGN.md) · [`admin/src/theme/tokens.ts`](admin/src/theme/tokens.ts) · [`miniprogram/utils/theme.ts`](miniprogram/utils/theme.ts) |
 | **RAG 混合检索评测** | **36 题**（18 篇 SOP / 70 切片，`pgvector` + `bge-m3` 1024d）总体 Recall@1 **97.2%** / Recall@3 **100.0%** / MRR@5 **0.986**；口语痛点 **94.4%**（vs BM25 `77.8%`，+16.6pp），均耗 **53.34 ms** | [`docs/eval/rag-eval-20261216.md`](docs/eval/rag-eval-20261216.md) · [`scripts/eval_rag.py`](scripts/eval_rag.py) |
 | **RAG 端到端生成评测** | **24 题**（14 可答 + 10 负样本，`qwen3.8-27b`）Citation Precision **100.0%**（`35/35` 零幻觉引用）、Key Fact Coverage **100.0%**（`43/43`）、Refusal Accuracy **100.0%**（`10/10`）、误拒率 **0.0%** | [`docs/eval/rag-gen-eval-20261216.md`](docs/eval/rag-gen-eval-20261216.md) |
 | **多模态视觉实测** | **6 张**真实家装图文样本（报价单/水电隐患/闭水表/户型图/变更单/验收单，`AI_VISION=true`）：`640px` 结构化解析 **100% (6/6)**，`768px` 已完成 5 图关键要点 **100% (21/21)** | [`docs/eval/vision-eval-20261216.md`](docs/eval/vision-eval-20261216.md) · [`scripts/eval_vision.py`](scripts/eval_vision.py) |
 | **Agent 基线与编排对比** | **18 / 18** 真实模型基线通过（Schema 压缩降 **21.5%** Prompt Token）；**100 轮**原生状态机 vs LangGraph 1.3.3 HITL 实测对照（`2.08 ms` vs `2.05 ms` p50，0 vs +24 依赖） | [`docs/AGENT_ARCHITECTURE.md`](docs/AGENT_ARCHITECTURE.md) · [`docs/LANGGRAPH_COMPARISON.md`](docs/LANGGRAPH_COMPARISON.md) |
-| **安全护栏与 MCP 生态** | 输入 Prompt Injection 拦截 + 附件/RAG 间接注入清洗 + 输出 RBAC PII 二次脱敏；标准 **MCP 2025-03-26**（Streamable HTTP `POST /api/v1/mcp` + `stdio`）5 工具 + 知识库 Resource | [`server/app/services/guardrails.py`](server/app/services/guardrails.py) · [`server/app/services/mcp_server.py`](server/app/services/mcp_server.py) |
+| **安全护栏与 MCP 生态** | 输入 Prompt Injection 拦截 + 附件/RAG 间接注入清洗 + 输出 RBAC PII 二次脱敏；标准 **MCP 2025-03-26**（Streamable HTTP `POST /api/v1/mcp` + `stdio`）**7 工具**（含 `inspect_spatial_plan_and_bom` 与 `validate_spatial_compliance`）+ 知识库 Resource | [`server/app/services/guardrails.py`](server/app/services/guardrails.py) · [`server/app/services/mcp_server.py`](server/app/services/mcp_server.py) |
 | **并发压测与开源 DX** | 单 Worker 异步并发实测（**2,000 次请求 / 0 失败**，`c=50`：`spatial-plan` **495 QPS** / `MCP` **62 QPS** / `RAG 检索` **58 QPS**）；配备根目录 `Makefile`、`scripts/demo_mcp.py` 与 `deploy/mcp-clients.example.json` | [`docs/eval/concurrency-bench-20261217.md`](docs/eval/concurrency-bench-20261217.md) · [`Makefile`](Makefile) |
-| **开源与二开文档体系** | 完整全栈架构、AI Agent 工程规范、家装业务域模型、6 步行业 Fork 指南、双端设计系统与开源治理（`ROADMAP` / `SECURITY` / `CODE_OF_CONDUCT` / Issue & PR 模板） | [`docs/FORK_AND_CUSTOMIZE.md`](docs/FORK_AND_CUSTOMIZE.md) · [`docs/BUSINESS_DOMAIN.md`](docs/BUSINESS_DOMAIN.md) |
+| **开源与二开文档体系** | 完整全栈架构、AI Agent 工程规范、家装业务域模型、6 步行业 Fork 指南、统一设计系统与开源治理（`ROADMAP` / `SECURITY` / `CODE_OF_CONDUCT` / Issue & PR 模板） | [`docs/FORK_AND_CUSTOMIZE.md`](docs/FORK_AND_CUSTOMIZE.md) · [`docs/BUSINESS_DOMAIN.md`](docs/BUSINESS_DOMAIN.md) |
 
 ## 系统架构
 
@@ -67,11 +69,15 @@ flowchart TB
 
 ## 核心界面与评测实测
 
-### 1. 员工端精密工程工作台 & Three.js 3D 空间施工沙盘（`/projects/:id/spatial`）
+### 1. 员工端建筑工作室 & Three.js PBR 3D/2D 空间装修孪生（`/projects/:id/spatial`）
 
-PC 员工端（**RenoFlow Pro Studio**）采用深岩蓝精密工程视觉语言，内置程序化 **Three.js WebGL 3D 户型沙盘**（支持拖拽旋转/缩放、施工阶段图层筛选、房间与风险锚点实时编辑并同步业主端；无 WebGL 环境自动降级为交互式 2D SVG 平面图）：
+PC 员工端（**RenoFlow Pro Studio**）遵循 [`DESIGN.md`](DESIGN.md) **瑞士石墨（Swiss Graphite `#141416`）× 建筑朱砂红（`#C83E2B`）** 建筑工作室视觉语言，内置程序化 **Three.js PBR 3D/2D 空间孪生引擎**（23 款程序化 PBR 家具、第一人称漫游、日照/夜景灯光、6 种实时地材 + 5% 损耗算量、2D 拆改隔墙与四边毫米拖拽、自然语言 AI Copilot、多方案 A/B 对比、标准 `.GLB` 与 BOQ CSV 一键导出）：
 
-![员工端 3D 空间装修孪生沙盘](docs/assets/staff-3d-spatial-twin.png)
+| Swiss Graphite 3D PBR 空间沙盘 | 2D 拆改隔墙与承重外墙保护 |
+| :---: | :---: |
+| ![员工端 3D 空间装修孪生沙盘](docs/assets/staff-3d-spatial-twin.png) | ![2D 平面拆改隔墙与开放打通](docs/assets/staff-2d-demolition-openplan.png) |
+| **3D 实时开放打通（客餐厅 ↔ 厨房）** | **自然语言 Copilot 换爵士白大理石 + 开放式布局** |
+| ![3D 开放式客餐厨打通效果](docs/assets/staff-3d-openplan-kitchen.png) | ![3D Spatial Copilot 实时改图与换材](docs/assets/staff-3d-copilot-marble.png) |
 
 一键切换「隐蔽工程 X-Ray 透视」视图，实时呈现给排水管路、强弱电套管、1800mm 防水涂刷区、明装天然气红线与固定定制柜预留占位，并与「效果图方案工作室」「每日工地 AI 视觉巡检」形成完整交付闭环：
 

@@ -11,7 +11,8 @@ jobs:
       - run: pip install -r server/requirements.txt
       - run: python -m pytest -q
         working-directory: server
-      - run: python -m py_compile scripts/backup.py scripts/restore.py scripts/local-upstream-stub.py scripts/production-smoke.py scripts/manage-staff.py scripts/compare_langgraph_vs_native.py scripts/demo_mcp.py server/app/mcp_stdio.py server/app/services/spatial.py server/app/services/wechat.py server/app/services/passwords.py
+      - run: python -m py_compile scripts/backup.py scripts/restore.py scripts/local-upstream-stub.py scripts/production-smoke.py scripts/manage-staff.py scripts/compare_langgraph_vs_native.py scripts/demo_mcp.py scripts/eval_floorplan_import.py server/app/mcp_stdio.py server/app/services/spatial.py server/app/services/spatial_defaults.py server/app/services/spatial_budget.py server/app/services/spatial_copilot.py server/app/services/floorplan_importer.py server/app/services/wechat.py server/app/services/passwords.py
+      - run: python scripts/eval_floorplan_import.py
   frontends:
     runs-on: ubuntu-latest
     strategy:

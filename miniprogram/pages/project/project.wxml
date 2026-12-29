@@ -97,6 +97,25 @@
       <view class="pill" wx:if="{{concealedSummary.total}}">
         隐蔽建档 {{concealedSummary.verified}}/{{concealedSummary.total}}
       </view>
+      <view class="pill pill-terracotta" wx:if="{{demolishedWallCount}}">
+        已拆改 {{demolishedWallCount}} 面非承重隔墙
+      </view>
+    </view>
+
+    <!-- Multi-Scheme A/B Comparison Cards (Customer Read-Only) -->
+    <view class="mp-schemes-block" wx:if="{{designSchemes.length}}">
+      <view class="inspector-label">多方案 A/B 对比（{{designSchemes.length}} 套）</view>
+      <view class="mp-scheme-card" wx:for="{{designSchemes}}" wx:key="id">
+        <view class="mp-scheme-head">
+          <view class="mp-scheme-name">{{item.name}}</view>
+          <view class="pill pill-sage">{{item.scoreLabel}}</view>
+        </view>
+        <view class="mp-scheme-meta">
+          <text>{{item.areaLabel}} · {{item.demolishedLabel}}</text>
+          <text class="mp-scheme-budget">{{item.budgetLabel}}</text>
+        </view>
+        <view class="muted" wx:if="{{item.note}}" style="margin-top: 6rpx;">{{item.note}}</view>
+      </view>
     </view>
 
     <view class="floorplan-frame">
@@ -507,6 +526,25 @@
       <view class="card-title">装修任务清单</view>
       <text class="pill">{{detail.tasks.length || 0}} 项</text>
     </view>
+    <view class="mp-gantt-block" wx:if="{{ganttStages.length}}">
+      <view class="inspector-label">52 天标准施工工序时间轴</view>
+      <view class="mp-gantt-row" wx:for="{{ganttStages}}" wx:key="key">
+        <view class="mp-gantt-head">
+          <view class="mp-gantt-title">
+            <text>{{item.label}}</text>
+            <text class="mp-gantt-critical" wx:if="{{item.critical}}">关键路径</text>
+          </view>
+          <text class="muted">{{item.dayRange}} · {{item.statusLabel}}</text>
+        </view>
+        <view class="mp-gantt-rail">
+          <view
+            class="mp-gantt-bar is-{{item.status}}"
+            style="left: {{item.leftPct}}%; width: {{item.widthPct}}%;"
+          />
+        </view>
+      </view>
+    </view>
+
     <view class="task-tabs">
       <button class="{{taskFilter === 'all' ? 'active' : ''}}" data-filter="all" bindtap="filter">全部</button>
       <button class="{{taskFilter === 'doing' ? 'active' : ''}}" data-filter="doing" bindtap="filter">进行中</button>

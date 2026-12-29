@@ -256,3 +256,55 @@ def test_floorplan_image_import_and_design_schemes_persistence(client):
     assert saved2.status_code == 200
     assert len(saved2.json()["schemes"]) == 2
     assert {sc["id"] for sc in saved2.json()["schemes"]} == {"scheme-a", "scheme-b"}
+
+
+def test_showcase_seeds_ab_schemes_and_3d_snapshots_and_copilot_llm_fallback(client):
+    from app.services.spatial_copilot import execute_spatial_ai_command
+
+    staff_h, _, _ = _seed_workspace("org-showcase-ab")
+    seed = client.post(f"{P}/projects/seed-showcase", headers=staff_h)
+    assert seed.status_code == 201
+    pid = seed.json()["project_id"]
+
+    # Showcase comes with 2 pre-seeded A/B schemes out of the box
+    plan = client.get(f"{P}/projects/{pid}/spatial-plan", headers=staff_h).json()
+    assert len(plan["schemes"]) == 2
+    assert {sc["id"] for sc in plan["schemes"]} == {"scheme-a-standard", "scheme-b-openplan"}
+
+    # Showcase perspective renders for living-dining & bedroom-master include 3D snapshots for Before/After slider
+    renders = client.get(f"{P}/projects/{pid}/renders", headers=staff_h).json()
+    with_snap = [r for r in renders if r.get("has_snapshot") and r.get("has_image")]
+    assert len(with_snap) >= 2
+
+    # Spatial Copilot LLM fallback with 1-shot JSON repair + deterministic safety gate
+    class _StubRepairProvider:
+        name = "openai"
+        calls = 0
+
+        def _request_message(self, messages, operation="chat", **kwargs):
+            self.calls += 1
+            if self.calls == 1:
+                return {"content": "not valid json"}, None
+            return {
+                "content": (
+                    '{"ops":['
+                    '{"op":"set_floor_material","room_id":"bathroom-master","floor_material":"素面防水微水泥"},'
+                    '{"op":"demolish_wall","room_a":"balcony","room_b":"kitchen"}'
+                    ']}'
+                )
+            }, None
+
+    from app import schemas as s
+
+    rooms_models = [s.SpatialRoom.model_validate(r) for r in plan["rooms"]]
+    out = execute_spatial_ai_command(
+        "家里有老人容易滑倒，麻烦把卫浴区域处理得更防滑一些",
+        rooms_models,
+        [],
+        provider=_StubRepairProvider(),
+    )
+    assert out["understood"] is True
+    assert out["planner_mode"] == "llm_fallback"
+    assert len(out["actions"]) == 1  # valid bathroom floor swap applied; invalid non-adjacent balcony|kitchen wall blocked!
+    assert out["actions"][0]["op"] == "set_floor_material"
+    assert out["demolished_walls"] == []

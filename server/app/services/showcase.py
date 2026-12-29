@@ -8,6 +8,7 @@ slim containers without those files degrade cleanly to prompt-ready renders and 
 """
 from __future__ import annotations
 
+from copy import deepcopy
 import shutil
 from datetime import timedelta
 from pathlib import Path
@@ -24,7 +25,8 @@ from ..security import CurrentUser
 from ..workflow import audit
 from .rag import seed_builtin_kb
 from .render_studio import compile_room_render_spec, save_validated_image_bytes
-from .spatial import build_default_spatial_plan
+from .spatial import build_default_spatial_plan, compute_room_budget_yuan
+from .spatial_validator import validate_spatial_plan
 
 SHOWCASE_PROJECT_NAME = "南山海岸城 108㎡ 现代原木奶油风（旗舰样板）"
 SHOWCASE_ADDRESS = "深圳市南山区海岸城 3 栋 1201"
@@ -365,16 +367,68 @@ def seed_flagship_showcase(
     db.flush()
 
     plan = build_default_spatial_plan(db, project)
+    base_rooms_payload = [r.model_dump(mode="json") for r in plan.rooms]
+    base_budget = int(sum(int(r.budget_estimate_yuan or 0) for r in plan.rooms))
+    base_val = validate_spatial_plan({"rooms": base_rooms_payload, "demolished_walls": []})
+
+    # Pre-seed Scheme A (baseline) & Scheme B (open-plan kitchen + marble master bedroom) for instant A/B demo
+    scheme_b_rooms = deepcopy(base_rooms_payload)
+    for rm in scheme_b_rooms:
+        if rm.get("id") == "bedroom-master":
+            hf = dict(rm.get("hard_finish") or {})
+            hf["floor_material"] = "爵士白大理石砖"
+            rm["hard_finish"] = hf
+            rm["budget_estimate_yuan"] = compute_room_budget_yuan(
+                str(rm.get("room_type") or "bedroom"),
+                float(rm.get("area_sqm") or 15.0),
+                hf,
+                rm.get("catalog_items") or [],
+                scale=1.0,
+            )
+    scheme_b_walls = ["pair:kitchen|living-dining"]
+    scheme_b_budget = int(sum(int(r.get("budget_estimate_yuan") or 0) for r in scheme_b_rooms))
+    scheme_b_val = validate_spatial_plan({"rooms": scheme_b_rooms, "demolished_walls": scheme_b_walls})
+
+    seeded_schemes = [
+        {
+            "id": "scheme-a-standard",
+            "name": "方案 A · 保留隔墙标准版",
+            "note": "封闭厨房防油烟，全屋原木橡木基线方案",
+            "style": plan.style,
+            "total_area_sqm": plan.total_area_sqm,
+            "estimated_budget_yuan": base_budget,
+            "validation_score": int(base_val.get("score") or 100),
+            "demolished_walls": [],
+            "rooms": base_rooms_payload,
+            "created_at": now_ts.isoformat(),
+        },
+        {
+            "id": "scheme-b-openplan",
+            "name": "方案 B · 开放客餐厨 + 爵士白大理石",
+            "note": "打通客厅与厨房非承重隔墙，主卧升级爵士白大理石地砖",
+            "style": plan.style,
+            "total_area_sqm": plan.total_area_sqm,
+            "estimated_budget_yuan": scheme_b_budget,
+            "validation_score": int(scheme_b_val.get("score") or 94),
+            "demolished_walls": scheme_b_walls,
+            "rooms": scheme_b_rooms,
+            "created_at": now_ts.isoformat(),
+        },
+    ]
+
     project.spatial_plan_json = {
         "version": plan.version,
         "unit": plan.unit,
         "total_area_sqm": plan.total_area_sqm,
         "style": plan.style,
-        "rooms": [r.model_dump(mode="json") for r in plan.rooms],
+        "rooms": base_rooms_payload,
+        "demolished_walls": [],
+        "schemes": seeded_schemes,
     }
     rooms_by_id = {r.id: r for r in plan.rooms}
+    snapshot_sample = _RENDER_SAMPLE_DIR / "spatial-3d-snapshot.png"
 
-    # Room renders: real sample images when available, otherwise honest prompt-ready records.
+    # Room renders: real sample images + 3D snapshot on key perspective rooms for Before/After curtain compare.
     for idx, (room_id, filename, status, projection_mode, note) in enumerate(_RENDER_PLAN):
         room = rooms_by_id.get(room_id)
         if room is None:
@@ -389,9 +443,16 @@ def seed_flagship_showcase(
         spec_json = dict(compiled["spec_json"])
         spec_json["showcase_seed"] = True
         image_path = _save_render_image(_RENDER_SAMPLE_DIR / filename)
+        snapshot_path = (
+            _save_render_image(snapshot_sample)
+            if projection_mode == "perspective" and room_id in {"living-dining", "bedroom-master"}
+            else None
+        )
         if image_path:
             spec_json["image_generation_mode"] = "designer_uploaded"
             spec_json["uploaded_filename"] = filename
+        if snapshot_path:
+            spec_json["generation_mode"] = "image_to_image"
         render_ts = now_ts + timedelta(seconds=idx)
         db.add(m.RoomRender(
             organization_id=organization_id,
@@ -406,6 +467,7 @@ def seed_flagship_showcase(
             status=status,
             projection_mode=compiled["projection_mode"],
             image_path=image_path,
+            snapshot_path=snapshot_path,
             customer_feedback="整体很喜欢，确认按此方案施工。" if status == "approved" else None,
             created_by=staff_user.id,
             created_at=render_ts,
