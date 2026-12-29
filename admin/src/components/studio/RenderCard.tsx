@@ -6,7 +6,8 @@ import {
   RobotOutlined,
   SendOutlined,
 } from '@ant-design/icons';
-import { Alert, Button, Space, Tag } from 'antd';
+import { Alert, Button, Segmented, Space, Tag } from 'antd';
+import { useState } from 'react';
 import {
   date,
   label,
@@ -17,6 +18,7 @@ import {
 } from '@/services/api';
 import { CATALOG_CATEGORY_LABELS } from '../spatial/types';
 import AuthImage from './AuthImage';
+import BeforeAfterCompare from './BeforeAfterCompare';
 
 const STATUS_TAG_COLORS: Record<string, string> = {
   draft: 'default',
@@ -92,6 +94,10 @@ export default function RenderCard({
       render.source === 'uploaded_render',
   );
   const showSnapshotImg = Boolean(render.has_snapshot || render.snapshot_url);
+  const canCompare = showRenderImg && showSnapshotImg;
+  const [previewMode, setPreviewMode] = useState<'render' | 'compare'>(
+    'render',
+  );
   const isPromptOnly = render.source === 'prompt_ready';
   const isImageToImage = render.spec_json?.generation_mode === 'image_to_image';
   const isPanorama = render.projection_mode === 'equirectangular_360';
@@ -128,7 +134,31 @@ export default function RenderCard({
         </Space>
       </div>
 
-      {showRenderImg ? (
+      {canCompare && (
+        <div className="studio-compare-toggle-row">
+          <Segmented
+            size="small"
+            aria-label="切换效果图或 3D 底图卷帘对比"
+            value={previewMode}
+            onChange={(v) => setPreviewMode(v as 'render' | 'compare')}
+            options={[
+              { label: '实景效果图', value: 'render' },
+              { label: '3D 底图 ↔ 实景对比', value: 'compare' },
+            ]}
+          />
+        </div>
+      )}
+
+      {canCompare && previewMode === 'compare' ? (
+        <BeforeAfterCompare
+          beforeSrc={
+            render.snapshot_url || renderImageUrl(render.id, 'snapshot')
+          }
+          afterSrc={render.image_url || renderImageUrl(render.id)}
+          token={token}
+          height={260}
+        />
+      ) : showRenderImg ? (
         <AuthImage
           src={render.image_url || renderImageUrl(render.id)}
           token={token}

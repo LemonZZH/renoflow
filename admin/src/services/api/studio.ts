@@ -373,6 +373,32 @@ export type SpatialPlanUpdatePayload = {
   rooms: SpatialRoom[];
   demolished_walls?: string[];
 };
+export type SpatialAiCommandAction = {
+  op: string;
+  room_id: string;
+  room_name: string;
+  description: string;
+};
+export type SpatialAiCommandPayload = {
+  command: string;
+  rooms?: SpatialRoom[];
+  demolished_walls?: string[];
+  style?: string;
+  apply?: boolean;
+};
+export type SpatialAiCommandResult = {
+  command: string;
+  understood: boolean;
+  summary: string;
+  actions: SpatialAiCommandAction[];
+  warnings: string[];
+  budget_before_yuan: number;
+  budget_after_yuan: number;
+  budget_delta_yuan: number;
+  rooms: SpatialRoom[];
+  demolished_walls: string[];
+  validation?: SpatialValidationReport;
+};
 
 
 export const getSpatialPlan = (token: string, projectId: string) =>
@@ -399,6 +425,16 @@ export const validateSpatialPlan = (
     '/projects/' + encodeURIComponent(projectId) + '/spatial-plan/validate',
     token,
     payload ?? {},
+  );
+export const runSpatialAiCommand = (
+  token: string,
+  projectId: string,
+  payload: SpatialAiCommandPayload,
+) =>
+  post<SpatialAiCommandResult>(
+    '/projects/' + encodeURIComponent(projectId) + '/spatial-plan/ai-command',
+    token,
+    payload,
   );
 export const getHandoverDossier = (projectId: string, token: string) =>
   api<HandoverDossier>(

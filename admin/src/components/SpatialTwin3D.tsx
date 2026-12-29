@@ -3,11 +3,13 @@ import {
   BorderOutlined,
   CameraOutlined,
   CompassOutlined,
+  CodeSandboxOutlined,
   CopyOutlined,
   DeleteOutlined,
   DownloadOutlined,
   ExperimentOutlined,
   EyeOutlined,
+  FileExcelOutlined,
   HomeOutlined,
   MoonOutlined,
   RedoOutlined,
@@ -32,6 +34,8 @@ import {
 } from '@/services/api';
 import Floorplan2D from './spatial/Floorplan2D';
 import RoomInspector from './spatial/RoomInspector';
+import SpatialCopilotBar from './spatial/SpatialCopilotBar';
+import { exportSpatialBoqCsv } from './spatial/boqExport';
 import {
   buildSpatialSceneContent,
   computePresetCamera,
@@ -195,6 +199,64 @@ export default function SpatialTwin3D({
   const handleLoadBearingAttempt = useCallback(() => {
     message.warning('外墙为承重结构，受建筑规范保护严禁拆改');
   }, [message]);
+
+  const handleApplyAiMutation = useCallback(
+    (next: {
+      rooms: SpatialRoom[];
+      demolished_walls: string[];
+      validation?: SpatialValidationReport;
+    }) => {
+      setPlan((prev) => {
+        setUndoStack((u) => [
+          ...u.slice(-29),
+          { rooms: prev.rooms, demolished_walls: prev.demolished_walls || [] },
+        ]);
+        setRedoStack([]);
+        const totalArea = Number(
+          next.rooms.reduce((s, r) => s + (r.area_sqm || 0), 0).toFixed(1),
+        );
+        return {
+          ...prev,
+          total_area_sqm: totalArea,
+          rooms: next.rooms,
+          demolished_walls: next.demolished_walls,
+        };
+      });
+      if (next.validation) setValidation(next.validation);
+      setDirty(true);
+    },
+    [],
+  );
+
+  const handleExportGlb = async () => {
+    if (viewMode !== '3d' || webglFailed || !engineRef.current) {
+      message.info('请先切换至 3D 沙盘视图再导出标准 .GLB 3D 模型。');
+      return;
+    }
+    try {
+      const blob = await engineRef.current.exportGlb();
+      const url = URL.createObjectURL(blob);
+      const safeName = (projectName || 'renoflow-spatial').replace(
+        /[^\w\u4e00-\u9fa5-]+/g,
+        '_',
+      );
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${safeName}_3d_model.glb`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      message.success('已导出标准二进制 3D 模型 (.glb)，可导入 Blender / 剪映 / Quick Look。');
+    } catch (err) {
+      message.error(
+        err instanceof Error ? err.message : '导出 .GLB 模型失败，请稍后重试。',
+      );
+    }
+  };
+
+  const handleExportBoq = () => {
+    exportSpatialBoqCsv(plan, projectName);
+    message.success('已导出标准化 BOQ 报价与工程量清单 (.csv，含 5% 地材损耗)。');
+  };
 
   const handleUndo = useCallback(() => {
     setUndoStack((prevUndo) => {
@@ -858,6 +920,30 @@ export default function SpatialTwin3D({
               onClick={handleExportPng}
             />
           </Tooltip>
+          {viewMode === '3d' && !webglFailed && (
+            <Tooltip title="导出标准 3D 模型 (.glb)">
+              <Button
+                size="small"
+                data-testid="export-glb-btn"
+                aria-label="导出 3D GLB 模型"
+                icon={<CodeSandboxOutlined aria-hidden="true" />}
+                onClick={() => void handleExportGlb()}
+              >
+                GLB
+              </Button>
+            </Tooltip>
+          )}
+          <Tooltip title="导出标准化 BOQ 报价工程量清单 (CSV)">
+            <Button
+              size="small"
+              data-testid="export-boq-btn"
+              aria-label="导出 BOQ 报价清单 CSV"
+              icon={<FileExcelOutlined aria-hidden="true" />}
+              onClick={handleExportBoq}
+            >
+              BOQ
+            </Button>
+          </Tooltip>
           <Tooltip title="重新同步空间数据">
             <Button
               size="small"
@@ -978,6 +1064,15 @@ export default function SpatialTwin3D({
           })}
         </div>
       </div>
+
+      {editable && isStaff && (
+        <SpatialCopilotBar
+          projectId={projectId}
+          token={token}
+          plan={plan}
+          onApplyMutation={handleApplyAiMutation}
+        />
+      )}
 
       {validationOpen && validation && (
         <section

@@ -406,6 +406,28 @@ class SpatialPlanUpdate(Input):
     demolished_walls: list[str] = Field(default_factory=list, max_length=64)
 
 
+class SpatialAiCommandIn(Input):
+    command: str = Field(min_length=2, max_length=400)
+    rooms: list[SpatialRoom] | None = Field(default=None, max_length=24)
+    demolished_walls: list[str] | None = Field(default=None, max_length=64)
+    style: str | None = Field(default=None, max_length=80)
+    apply: bool = False
+
+
+class SpatialAiCommandOut(BaseModel):
+    command: str
+    understood: bool
+    summary: str
+    actions: list[dict[str, Any]] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    budget_before_yuan: int = 0
+    budget_after_yuan: int = 0
+    budget_delta_yuan: int = 0
+    rooms: list[SpatialRoom] = Field(default_factory=list)
+    demolished_walls: list[str] = Field(default_factory=list)
+    validation: dict[str, Any] = Field(default_factory=dict)
+
+
 ServiceTier = Literal["standard", "vip_patrol"]
 RenderSource = Literal["ai_generated", "prompt_ready", "uploaded_render"]
 RenderStatus = Literal["draft", "published", "approved", "revision_requested"]

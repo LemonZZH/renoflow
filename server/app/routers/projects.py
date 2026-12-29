@@ -24,6 +24,7 @@ from ..services.agent import generate_client_update
 from ..services.handover import build_handover_dossier
 from ..services.showcase import seed_flagship_showcase
 from ..services.spatial import get_project_spatial_plan, save_project_spatial_plan
+from ..services.spatial_copilot import execute_spatial_ai_command
 from ..services.spatial_validator import validate_spatial_plan
 
 router = APIRouter(prefix=PREFIX, tags=["projects"])
@@ -386,6 +387,37 @@ def validate_project_spatial_plan(
         "rooms": [r.model_dump(mode="json") for r in plan.rooms],
         "demolished_walls": plan.demolished_walls,
     })
+
+
+@router.post("/projects/{project_id}/spatial-plan/ai-command", response_model=s.SpatialAiCommandOut)
+def run_spatial_ai_command(
+    project_id: str,
+    body: s.SpatialAiCommandIn,
+    user: CurrentUser = Depends(require_staff),
+    db: Session = Depends(get_db),
+):
+    project = owned(db, m.Project, project_id, user)
+    base_plan = get_project_spatial_plan(db, project, include_draft_changes=True)
+    rooms_in = body.rooms if body.rooms is not None else base_plan.rooms
+    walls_in = body.demolished_walls if body.demolished_walls is not None else base_plan.demolished_walls
+    result = execute_spatial_ai_command(body.command, rooms_in, walls_in)
+    if body.apply and result["understood"]:
+        save_project_spatial_plan(
+            project,
+            s.SpatialPlanUpdate(
+                style=body.style or base_plan.style,
+                unit=base_plan.unit,
+                rooms=result["rooms"],
+                demolished_walls=result["demolished_walls"],
+            ),
+        )
+        audit(db, user, "spatial_ai_command", project, {
+            "command": body.command[:160],
+            "actions": len(result["actions"]),
+            "budget_delta_yuan": result["budget_delta_yuan"],
+        })
+        db.commit()
+    return s.SpatialAiCommandOut(**result)
 
 
 @router.get("/projects/{project_id}/handover-dossier")

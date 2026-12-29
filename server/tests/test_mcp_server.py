@@ -102,13 +102,16 @@ def test_mcp_info_and_auth_rbac(client):
     assert body["protocol_version"] == MCP_PROTOCOL_VERSION
     assert body["transport"] == "streamable-http"
     assert "propose_project_change_draft" in body["tools"]
-    assert len(body["tools"]) == 5
+    assert "inspect_spatial_plan_and_bom" in body["tools"]
+    assert "validate_spatial_compliance" in body["tools"]
+    assert len(body["tools"]) == 7
 
     c_info = client.get("/api/v1/mcp", headers=ctx["customer_headers"])
     assert c_info.status_code == 200
     c_body = c_info.json()
     assert "propose_project_change_draft" not in c_body["tools"]
-    assert len(c_body["tools"]) == 4
+    assert "inspect_spatial_plan_and_bom" in c_body["tools"]
+    assert len(c_body["tools"]) == 6
 
 
 def test_mcp_lifecycle_initialize_notification_ping_and_unknown(client):
@@ -339,5 +342,5 @@ def test_mcp_propose_project_change_draft_rbac_and_approval_gate(client):
 
         out = dispatch_mcp_request(db, ctx["admin_user"], {"jsonrpc": "2.0", "id": 99, "method": "tools/list"})
         assert out is not None
-        assert len(out["result"]["tools"]) == 5
+        assert len(out["result"]["tools"]) == 7
         assert json.loads(json.dumps(out))["id"] == 99

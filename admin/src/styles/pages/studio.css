@@ -2208,3 +2208,158 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+/* 3D Spatial Natural-Language Copilot Bar (DESIGN.md Swiss Graphite) */
+.spatial-copilot-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-subtle);
+}
+
+.spatial-copilot-input-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.spatial-copilot-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: #141416;
+  color: #FFFFFF;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.spatial-copilot-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.spatial-copilot-examples-label {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.spatial-copilot-chip {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-secondary);
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.spatial-copilot-chip:hover:not(:disabled) {
+  border-color: #141416;
+  color: #141416;
+}
+
+.spatial-copilot-chip:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.spatial-copilot-feedback {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Render Before/After Curtain Comparison Slider */
+.studio-compare-toggle-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
+
+.studio-compare-stage {
+  position: relative;
+  width: 100%;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #141416;
+  user-select: none;
+}
+
+.studio-compare-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+}
+
+.studio-compare-divider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #FFFFFF;
+  transform: translateX(-1px);
+  pointer-events: none;
+  box-shadow: 0 0 8px rgba(20, 20, 22, 0.55);
+}
+
+.studio-compare-handle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: #141416;
+  color: #FFFFFF;
+  border: 2px solid #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transform: translate(-50%, -50%);
+  font-size: 13px;
+}
+
+.studio-compare-badge {
+  position: absolute;
+  top: 10px;
+  padding: 2px 8px;
+  border-radius: 5px;
+  background: rgba(20, 20, 22, 0.78);
+  color: #FFFFFF;
+  font-size: 12px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.studio-compare-badge.is-left {
+  left: 10px;
+}
+
+.studio-compare-badge.is-right {
+  right: 10px;
+}
+
+.studio-compare-range {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
+}

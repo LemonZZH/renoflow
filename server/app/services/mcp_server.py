@@ -19,6 +19,8 @@ from ..security import (
 from ..workflow import audit, owned
 from .guardrails import sanitize_untrusted_context, scan_prompt_injection
 from .rag import _lookup_standard_topics, permitted_documents, retrieve_chunks
+from .spatial import get_project_spatial_plan
+from .spatial_validator import validate_spatial_plan
 
 MCP_PROTOCOL_VERSION = "2025-03-26"
 MCP_SERVER_INFO = {"name": "renoflow-mcp", "version": "0.2.0"}
@@ -84,6 +86,38 @@ def _mcp_tool_definitions(user: CurrentUser) -> list[dict[str, Any]]:
                     "limit": {"type": "integer", "minimum": 1, "maximum": 30, "default": 10},
                 },
                 "required": [],
+                "additionalProperties": False,
+            },
+            "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True},
+        },
+        {
+            "name": "inspect_spatial_plan_and_bom",
+            "description": (
+                "读取指定装修项目的 3D 空间孪生布局、房间毫米尺寸、拆改隔墙记录与标准化 BOQ/BOM 报价算量明细"
+                "（含 5% 地面主材铺贴损耗与家具/家电 SKU 清单）。"
+            ),
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project_id": {"type": "string", "minLength": 1, "maxLength": 64, "description": "目标装修项目 ID"},
+                },
+                "required": ["project_id"],
+                "additionalProperties": False,
+            },
+            "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True},
+        },
+        {
+            "name": "validate_spatial_compliance",
+            "description": (
+                "对指定装修项目的 3D 空间方案运行全部 6 条确定性建筑/安全规范校核"
+                "（越界、碰撞重叠、主通道净宽、家电开门散热、燃气明装红线、拆改隔墙防水/通气提醒），返回得分与整改建议。"
+            ),
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project_id": {"type": "string", "minLength": 1, "maxLength": 64, "description": "目标装修项目 ID"},
+                },
+                "required": ["project_id"],
                 "additionalProperties": False,
             },
             "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True},
@@ -239,6 +273,82 @@ def _execute_mcp_tool(db: Session, user: CurrentUser, name: str, arguments: dict
         ]
         payload = {"ok": True, "count": len(items), "projects": items}
         _record_audit(True, {"count": len(items)})
+        return _tool_response(payload)
+
+    if name == "inspect_spatial_plan_and_bom":
+        project_id = str(arguments.get("project_id") or "").strip()
+        if not project_id:
+            return _tool_response({"ok": False, "error": "project_id 为必填项"}, is_error=True)
+        try:
+            proj = owned(db, m.Project, project_id, user)
+        except Exception:
+            _record_audit(False, {"error": "not_found_or_forbidden", "project_id": project_id})
+            return _tool_response({"ok": False, "error": "项目不存在或无权访问"}, is_error=True)
+        plan = get_project_spatial_plan(db, proj, include_draft_changes=user.role in STAFF_ROLES)
+        bom_rooms = []
+        total_budget = 0
+        for r in plan.rooms:
+            area = float(r.area_sqm)
+            waste_area = round(area * 1.05, 2)
+            room_budget = int(r.budget_estimate_yuan or 0)
+            total_budget += room_budget
+            bom_rooms.append({
+                "id": r.id,
+                "name": r.name,
+                "room_type": r.room_type,
+                "dimensions_mm": f"{int(round(r.width * 1000))}x{int(round(r.depth * 1000))}",
+                "area_sqm": area,
+                "floor_area_with_5pct_waste_sqm": waste_area,
+                "floor_material": (r.hard_finish or {}).get("floor_material") or r.material_note,
+                "phase": r.phase,
+                "progress_pct": r.progress_pct,
+                "budget_estimate_yuan": room_budget,
+                "sku_count": len(r.catalog_items),
+                "skus": [
+                    {
+                        "sku_id": it.get("sku_id"),
+                        "name": it.get("name"),
+                        "category": it.get("category"),
+                        "quantity": int(it.get("quantity") or 1),
+                        "unit_price_yuan": int(it.get("unit_price_yuan") or 0),
+                    }
+                    for it in r.catalog_items
+                ],
+            })
+        payload = {
+            "ok": True,
+            "project_id": proj.id,
+            "project_name": proj.name,
+            "style": plan.style,
+            "total_area_sqm": plan.total_area_sqm,
+            "demolished_walls": plan.demolished_walls,
+            "estimated_total_yuan": total_budget,
+            "rooms": bom_rooms,
+        }
+        _record_audit(True, {"project_id": proj.id, "rooms": len(bom_rooms), "total_yuan": total_budget})
+        return _tool_response(payload)
+
+    if name == "validate_spatial_compliance":
+        project_id = str(arguments.get("project_id") or "").strip()
+        if not project_id:
+            return _tool_response({"ok": False, "error": "project_id 为必填项"}, is_error=True)
+        try:
+            proj = owned(db, m.Project, project_id, user)
+        except Exception:
+            _record_audit(False, {"error": "not_found_or_forbidden", "project_id": project_id})
+            return _tool_response({"ok": False, "error": "项目不存在或无权访问"}, is_error=True)
+        plan = get_project_spatial_plan(db, proj, include_draft_changes=user.role in STAFF_ROLES)
+        report = validate_spatial_plan({
+            "rooms": [r.model_dump(mode="json") for r in plan.rooms],
+            "demolished_walls": plan.demolished_walls,
+        })
+        payload = {
+            "ok": True,
+            "project_id": proj.id,
+            "project_name": proj.name,
+            **report,
+        }
+        _record_audit(True, {"project_id": proj.id, "score": report["score"], "issues": report["total_issues"]})
         return _tool_response(payload)
 
     if name == "propose_project_change_draft":

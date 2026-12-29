@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { PointerLockControls } from 'three/examples/jsm/controls/PointerLockControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import type {
   ConcealedSystem,
   SpatialPlan,
@@ -103,6 +104,7 @@ export interface StudioEngineHandle {
   lockWalkPointer: () => void;
   syncSelectionHighlight: (itemId: string | null) => void;
   captureSnapshot: () => string | null;
+  exportGlb: () => Promise<Blob>;
   dispose: () => void;
 }
 
@@ -609,6 +611,42 @@ export function createStudioEngine(
     }
   };
 
+  const exportGlb = (): Promise<Blob> =>
+    new Promise((resolve, reject) => {
+      const exporter = new GLTFExporter();
+      // Clone mesh hierarchy without Sprites/GridHelpers/Lights for clean Blender/QuickLook GLB
+      const exportGroup = new THREE.Group();
+      exportGroup.name = 'RenoFlowSpatialTwin';
+      contentRoot.updateMatrixWorld(true);
+      contentRoot.traverse((obj) => {
+        if (
+          obj instanceof THREE.Mesh &&
+          !(obj.material instanceof THREE.ShadowMaterial)
+        ) {
+          const clone = obj.clone();
+          clone.applyMatrix4(obj.matrixWorld);
+          clone.matrixAutoUpdate = true;
+          exportGroup.add(clone);
+        }
+      });
+      exporter.parse(
+        exportGroup,
+        (result) => {
+          if (result instanceof ArrayBuffer) {
+            resolve(new Blob([result], { type: 'model/gltf-binary' }));
+          } else {
+            resolve(
+              new Blob([JSON.stringify(result)], {
+                type: 'model/gltf+json',
+              }),
+            );
+          }
+        },
+        (err) => reject(err instanceof Error ? err : new Error(String(err))),
+        { binary: true },
+      );
+    });
+
   return {
     contentRoot,
     camera,
@@ -618,6 +656,7 @@ export function createStudioEngine(
     lockWalkPointer,
     syncSelectionHighlight,
     captureSnapshot,
+    exportGlb,
     dispose,
   };
 }

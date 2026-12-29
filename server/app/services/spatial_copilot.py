@@ -1,0 +1,345 @@
+"""Natural-language 3D Spatial Copilot (inspired by TangSY/aedifex NL-to-3D editing).
+
+Parses multi-clause Chinese renovation commands into deterministic, undoable
+spatial-plan mutations (wall demolition/restoration, PBR floor material swap,
+catalog SKU add/remove, millimeter/meter room resizing) with live budget delta
+and 6-rule architectural compliance verification.
+"""
+from __future__ import annotations
+
+from copy import deepcopy
+import re
+from typing import Any
+from uuid import uuid4
+
+from .. import schemas as s
+from .catalog import list_catalog
+from .spatial import _normalize_demolished_walls, compute_room_budget_yuan
+from .spatial_validator import validate_spatial_plan
+
+_FLOOR_PRESETS: tuple[tuple[tuple[str, ...], str, int], ...] = (
+    (("大理石", "爵士白", "石材"), "爵士白大理石砖", 420),
+    (("水磨石",), "微粒水磨石砖", 290),
+    (("微水泥",), "素面防水微水泥", 360),
+    (("防腐木", "户外木", "阳台木"), "户外防腐木地板", 260),
+    (("橡木", "木地板", "原木", "鱼骨拼", "人字拼"), "原木橡木地板", 320),
+    (("瓷砖", "哑光砖", "柔光砖", "大板砖"), "哑光大板瓷砖", 240),
+)
+
+_ROOM_TYPE_ALIASES: dict[str, tuple[str, ...]] = {
+    "living": ("客厅", "餐厅", "客餐厅", "大厅", "起居室"),
+    "kitchen": ("厨房", "厨区"),
+    "bathroom": ("主卫", "卫生间", "卫浴", "洗手间", "浴室", "厕所"),
+    "bedroom": ("主卧", "卧室", "主卧室"),
+    "study": ("次卧", "书房", "客房", "次卧室", "工作间"),
+    "balcony": ("阳台", "生活阳台", "露台"),
+}
+
+_SKU_SYNONYMS: tuple[tuple[tuple[str, ...], str], ...] = (
+    (("双开门冰箱", "双开冰箱", "大冰箱", "零嵌冰箱"), "fridge-double"),
+    (("单开门冰箱", "单门冰箱", "小冰箱"), "fridge-single"),
+    (("冰箱",), "fridge-double"),
+    (("洗烘", "洗衣机", "烘干机"), "washer-tower"),
+    (("燃气灶", "油烟机", "灶具"), "gas-stove-set"),
+    (("洗碗机",), "dishwasher-builtin"),
+    (("智能马桶", "马桶"), "smart-toilet"),
+    (("浴缸",), "bathtub-soaking"),
+    (("三人沙发", "布艺沙发", "大沙发"), "sofa-3seat"),
+    (("单人沙发", "休闲椅"), "sofa-single"),
+    (("摇椅",), "rocking-chair"),
+    (("沙发",), "sofa-3seat"),
+    (("茶几",), "coffee-table-slate"),
+    (("电视柜",), "tv-cabinet-oak"),
+    (("电视", "65吋", "65寸"), "tv-65inch"),
+    (("餐桌",), "dining-table-oak"),
+    (("大床", "双人床", "床"), "bed-queen-180"),
+    (("书桌", "办公桌", "电脑桌"), "desk-study"),
+    (("书柜", "书架"), "bookcase-tall"),
+    (("衣柜", "通顶衣柜"), "cab-wardrobe-full"),
+    (("浴室柜",), "cab-bath-vanity"),
+    (("绿植", "琴叶榕", "植物", "盆栽"), "plant-fiddle"),
+    (("落地灯", "台灯", "灯"), "floor-lamp-warm"),
+)
+
+
+def _rooms_are_adjacent(a: dict[str, Any], b: dict[str, Any]) -> bool:
+    ax, az, aw, ad = float(a["x"]), float(a["z"]), float(a["width"]), float(a["depth"])
+    bx, bz, bw, bd = float(b["x"]), float(b["z"]), float(b["width"]), float(b["depth"])
+    x_overlap = min(ax + aw / 2, bx + bw / 2) - max(ax - aw / 2, bx - bw / 2)
+    z_overlap = min(az + ad / 2, bz + bd / 2) - max(az - ad / 2, bz - bd / 2)
+    touch_x = abs(abs(ax - bx) - (aw + bw) / 2) <= 0.25 and z_overlap >= 0.30
+    touch_z = abs(abs(az - bz) - (ad + bd) / 2) <= 0.25 and x_overlap >= 0.30
+    return touch_x or touch_z
+
+
+def _match_rooms_in_clause(clause: str, rooms: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Return rooms referenced in the clause ordered by first occurrence."""
+    if any(k in clause for k in ("全屋", "所有房间", "全部房间", "每个房间")):
+        return list(rooms)
+
+    scored: list[tuple[int, dict[str, Any]]] = []
+    for room in rooms:
+        name = str(room.get("name") or "")
+        rtype = str(room.get("room_type") or "")
+        candidates = [name, *(p for p in re.split(r"[/、\s]+", name) if p)]
+        candidates.extend(_ROOM_TYPE_ALIASES.get(rtype, ()))
+        best_pos: int | None = None
+        for token in candidates:
+            if not token:
+                continue
+            idx = clause.find(token)
+            if idx != -1 and (best_pos is None or idx < best_pos):
+                best_pos = idx
+        if best_pos is not None:
+            scored.append((best_pos, room))
+
+    scored.sort(key=lambda pair: pair[0])
+    seen: set[str] = set()
+    ordered: list[dict[str, Any]] = []
+    for _, r in scored:
+        rid = str(r["id"])
+        if rid not in seen:
+            seen.add(rid)
+            ordered.append(r)
+    return ordered
+
+
+def _find_sku_in_clause(clause: str, catalog_by_id: dict[str, dict[str, Any]]) -> dict[str, Any] | None:
+    for item in catalog_by_id.values():
+        if item.get("category") == "hard_finish":
+            continue
+        if item.get("name") and str(item["name"]) in clause:
+            return item
+    for keywords, sku_id in _SKU_SYNONYMS:
+        if any(k in clause for k in keywords) and sku_id in catalog_by_id:
+            return catalog_by_id[sku_id]
+    return None
+
+
+def _recompute_room_budget(room: dict[str, Any]) -> None:
+    room["budget_estimate_yuan"] = compute_room_budget_yuan(
+        str(room.get("room_type") or "living"),
+        float(room.get("area_sqm") or 10.0),
+        room.get("hard_finish") or {},
+        room.get("catalog_items") or [],
+        scale=1.0,
+    )
+
+
+def _total_budget(rooms: list[dict[str, Any]]) -> int:
+    return int(sum(int(r.get("budget_estimate_yuan") or 0) for r in rooms))
+
+
+def execute_spatial_ai_command(
+    command: str,
+    rooms_in: list[s.SpatialRoom],
+    demolished_walls_in: list[str],
+) -> dict[str, Any]:
+    """Parse a natural-language spatial editing instruction and return preview/updated state."""
+    cleaned = command.strip()
+    rooms = [deepcopy(r.model_dump(mode="json")) for r in rooms_in]
+    room_ids = {str(r["id"]) for r in rooms}
+    demolished = set(_normalize_demolished_walls(demolished_walls_in, room_ids))
+    budget_before = _total_budget(rooms)
+
+    catalog_by_id = {str(item["sku_id"]): item for item in list_catalog()}
+    clauses = [
+        c.strip()
+        for c in re.split(r"[，,；;。！？!\n]+|(?:并且|同时|以及)", cleaned)
+        if c.strip()
+    ]
+
+    actions: list[dict[str, Any]] = []
+    warnings: list[str] = []
+
+    for clause in clauses:
+        matched_rooms = _match_rooms_in_clause(clause, rooms)
+        handled = False
+
+        # 1. Wall demolition / restoration
+        wants_restore = any(k in clause for k in ("恢复", "还原", "砌回", "砌墙", "保留隔墙"))
+        wants_demolish = any(k in clause for k in ("打通", "拆改", "拆除", "拆掉", "拆墙", "开放式", "去掉隔墙"))
+        if (wants_demolish or wants_restore) and any(
+            k in clause for k in ("墙", "打通", "开放式", "隔断", "隔墙")
+        ):
+            if any(k in clause for k in ("外墙", "承重墙", "剪力墙")):
+                warnings.append("建筑外墙与承重墙受结构安全保护，严禁通过指令拆除。")
+                handled = True
+            elif len(matched_rooms) >= 2:
+                ra, rb = matched_rooms[0], matched_rooms[1]
+                if ra.get("room_type") == "balcony" or rb.get("room_type") == "balcony":
+                    warnings.append(f"「{ra['name']}」与「{rb['name']}」之间为阳台推拉门洞口，不支持作为室内隔墙拆改。")
+                    handled = True
+                elif not _rooms_are_adjacent(ra, rb):
+                    warnings.append(f"「{ra['name']}」与「{rb['name']}」不相邻，没有共用室内隔墙可拆改。")
+                    handled = True
+                else:
+                    a_id, b_id = sorted([str(ra["id"]), str(rb["id"])])
+                    pair_key = f"pair:{a_id}|{b_id}"
+                    if wants_restore:
+                        if pair_key in demolished:
+                            demolished.remove(pair_key)
+                            actions.append({
+                                "op": "restore_wall",
+                                "room_id": ra["id"],
+                                "room_name": f"{ra['name']} ↔ {rb['name']}",
+                                "description": f"已恢复「{ra['name']} ↔ {rb['name']}」室内隔墙",
+                            })
+                        else:
+                            warnings.append(f"「{ra['name']} ↔ {rb['name']}」隔墙当前未拆除，无需恢复。")
+                    else:
+                        if pair_key not in demolished:
+                            demolished.add(pair_key)
+                            actions.append({
+                                "op": "demolish_wall",
+                                "room_id": ra["id"],
+                                "room_name": f"{ra['name']} ↔ {rb['name']}",
+                                "description": f"已打通「{ra['name']} ↔ {rb['name']}」非承重隔墙（开放式布局）",
+                            })
+                        else:
+                            warnings.append(f"「{ra['name']} ↔ {rb['name']}」隔墙此前已打通。")
+                    handled = True
+            elif wants_demolish and "开放式厨房" in clause:
+                kitchen = next((r for r in rooms if r.get("room_type") == "kitchen"), None)
+                living = next((r for r in rooms if r.get("room_type") == "living"), None)
+                if kitchen and living and _rooms_are_adjacent(kitchen, living):
+                    a_id, b_id = sorted([str(kitchen["id"]), str(living["id"])])
+                    pair_key = f"pair:{a_id}|{b_id}"
+                    demolished.add(pair_key)
+                    actions.append({
+                        "op": "demolish_wall",
+                        "room_id": kitchen["id"],
+                        "room_name": f"{living['name']} ↔ {kitchen['name']}",
+                        "description": f"已打通「{living['name']} ↔ {kitchen['name']}」隔墙实现开放式厨房",
+                    })
+                    handled = True
+
+        # 2. PBR Floor material swap
+        if not handled:
+            for keywords, mat_label, unit_price in _FLOOR_PRESETS:
+                if any(k in clause for k in keywords) and any(
+                    v in clause for v in ("换", "改", "铺", "地板", "地砖", "地面", "材质", "砖", "水泥")
+                ):
+                    targets = matched_rooms or ([rooms[0]] if rooms else [])
+                    for room in targets:
+                        hf = dict(room.get("hard_finish") or {})
+                        hf["floor_material"] = mat_label
+                        room["hard_finish"] = hf
+                        _recompute_room_budget(room)
+                        actions.append({
+                            "op": "set_floor_material",
+                            "room_id": room["id"],
+                            "room_name": room["name"],
+                            "description": f"「{room['name']}」地材已切换为 {mat_label}（约 ¥{unit_price}/㎡）",
+                        })
+                    handled = True
+                    break
+
+        # 3. Room dimension resize (e.g. 4.2x3.6 or 4200x3600)
+        if not handled and matched_rooms:
+            dim_match = re.search(r"(\d+(?:\.\d+)?)\s*[xX×*]\s*(\d+(?:\.\d+)?)\s*(mm|毫米|m|米)?", clause)
+            if dim_match:
+                raw_w, raw_d = float(dim_match.group(1)), float(dim_match.group(2))
+                unit = (dim_match.group(3) or "").lower()
+                if unit in ("mm", "毫米") or raw_w > 30 or raw_d > 30:
+                    raw_w /= 1000.0
+                    raw_d /= 1000.0
+                new_w = round(max(1.4, min(12.0, raw_w)), 2)
+                new_d = round(max(1.4, min(12.0, raw_d)), 2)
+                target = matched_rooms[0]
+                target["width"] = new_w
+                target["depth"] = new_d
+                target["area_sqm"] = round(new_w * new_d, 1)
+                _recompute_room_budget(target)
+                actions.append({
+                    "op": "resize_room",
+                    "room_id": target["id"],
+                    "room_name": target["name"],
+                    "description": f"「{target['name']}」尺寸调整为 {int(round(new_w * 1000))}×{int(round(new_d * 1000))}mm（{target['area_sqm']}㎡）",
+                })
+                handled = True
+
+        # 4. Catalog SKU add / remove
+        if not handled:
+            sku = _find_sku_in_clause(clause, catalog_by_id)
+            wants_remove = any(k in clause for k in ("删", "移除", "去掉", "不要", "撤掉", "取消"))
+            wants_add = any(k in clause for k in ("加", "添", "放", "配", "装", "增", "摆"))
+            if sku and (wants_add or wants_remove):
+                target = matched_rooms[0] if matched_rooms else next(
+                    (r for r in rooms if r.get("room_type") in (sku.get("room_types") or [])),
+                    rooms[0] if rooms else None,
+                )
+                if target is not None:
+                    items = list(target.get("catalog_items") or [])
+                    if wants_remove:
+                        kept = [it for it in items if it.get("sku_id") != sku["sku_id"]]
+                        if len(kept) < len(items):
+                            target["catalog_items"] = kept
+                            _recompute_room_budget(target)
+                            actions.append({
+                                "op": "remove_item",
+                                "room_id": target["id"],
+                                "room_name": target["name"],
+                                "description": f"已从「{target['name']}」移除 {sku['name']}",
+                            })
+                        else:
+                            warnings.append(f"「{target['name']}」中当前未摆放「{sku['name']}」。")
+                    else:
+                        new_item = {
+                            "id": f"ci-ai-{uuid4().hex[:8]}",
+                            "sku_id": sku["sku_id"],
+                            "name": sku["name"],
+                            "category": sku["category"],
+                            "glb_model": sku.get("glb_model") or "kitchen_cabinet",
+                            "variant": sku.get("variant"),
+                            "quantity": 1,
+                            "unit_price_yuan": int(sku.get("unit_price_yuan") or 0),
+                            "width_m": sku.get("width_m"),
+                            "depth_m": sku.get("depth_m"),
+                            "height_m": sku.get("height_m"),
+                            "x": round(float(target["x"]), 2),
+                            "z": round(float(target["z"]), 2),
+                            "rotation_y": 0.0,
+                        }
+                        items.append(new_item)
+                        target["catalog_items"] = items
+                        _recompute_room_budget(target)
+                        actions.append({
+                            "op": "add_item",
+                            "room_id": target["id"],
+                            "room_name": target["name"],
+                            "description": f"已在「{target['name']}」新增 {sku['name']}（¥{int(sku.get('unit_price_yuan') or 0):,}）",
+                        })
+                    handled = True
+
+        if not handled:
+            warnings.append(f"暂未识别指令片段「{clause}」，可尝试指定房间+动作（如：打通客厅和厨房、主卧换大理石地板、客厅加一台双开门冰箱）。")
+
+    demolished_sorted = sorted(demolished)
+    budget_after = _total_budget(rooms)
+    validation = validate_spatial_plan({"rooms": rooms, "demolished_walls": demolished_sorted})
+    validated_rooms = [s.SpatialRoom.model_validate(r) for r in rooms]
+
+    if actions:
+        summary = f"已执行 {len(actions)} 项空间调整：" + "；".join(a["description"] for a in actions)
+    elif warnings:
+        summary = warnings[0]
+    else:
+        summary = "未检测到可执行的 3D 空间调整。"
+
+    return {
+        "command": cleaned,
+        "understood": len(actions) > 0,
+        "summary": summary,
+        "actions": actions,
+        "warnings": warnings,
+        "budget_before_yuan": budget_before,
+        "budget_after_yuan": budget_after,
+        "budget_delta_yuan": budget_after - budget_before,
+        "rooms": validated_rooms,
+        "demolished_walls": demolished_sorted,
+        "validation": validation,
+    }
+
+
+__all__ = ["execute_spatial_ai_command"]
