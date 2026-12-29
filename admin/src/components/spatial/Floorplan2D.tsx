@@ -18,6 +18,7 @@ import {
   PHASE_META,
   PIN_META,
   type SpatialTwinTheme,
+  wallPairKey,
 } from './types';
 
 export interface Floorplan2DProps {
@@ -38,9 +39,29 @@ export interface Floorplan2DProps {
     z: number;
   }) => void;
   onRotateFurniture?: (roomId: string, itemId: string, deltaRad?: number) => void;
+  onToggleDemolishWall?: (pairKey: string, label: string) => void;
+  onLoadBearingAttempt?: () => void;
 }
 
-type Tool2D = 'select' | 'measure';
+type Tool2D = 'select' | 'measure' | 'demolish';
+
+interface InteriorPartitionSegment {
+  pairKey: string;
+  label: string;
+  x1: number;
+  z1: number;
+  x2: number;
+  z2: number;
+  horizontal: boolean;
+}
+
+interface ExteriorWallSegment {
+  id: string;
+  x1: number;
+  z1: number;
+  x2: number;
+  z2: number;
+}
 
 function renderFurnitureSymbol(
   modelId: ModelId,
@@ -194,10 +215,13 @@ export default function Floorplan2D({
   onSelectFurniture,
   onMoveFurniture,
   onRotateFurniture,
+  onToggleDemolishWall,
+  onLoadBearingAttempt,
 }: Floorplan2DProps) {
   const isStaff = theme === 'staff';
   const [tool, setTool] = useState<Tool2D>('select');
   const [wallSnap, setWallSnap] = useState(true);
+  const [hoveredWallKey, setHoveredWallKey] = useState<string | null>(null);
   const [measurePts, setMeasurePts] = useState<
     { x: number; z: number }[]
   >([]);
@@ -248,6 +272,141 @@ export default function Floorplan2D({
   const scale = 60; // 60px per meter
   const viewW = Math.max(420, (bounds.maxX - bounds.minX) * scale);
   const viewH = Math.max(300, (bounds.maxZ - bounds.minZ) * scale);
+
+  const demolishedSet = useMemo(
+    () => new Set(plan.demolished_walls || []),
+    [plan.demolished_walls],
+  );
+
+  // Derive shared non-load-bearing interior partition walls and exterior load-bearing walls
+  const { interiorWalls, exteriorWalls } = useMemo(() => {
+    const interiors: InteriorPartitionSegment[] = [];
+    const seenPairs = new Set<string>();
+    const rooms = plan.rooms;
+
+    for (let i = 0; i < rooms.length; i++) {
+      const a = rooms[i];
+      if (a.room_type === 'balcony') continue;
+      const ax0 = a.x - a.width / 2;
+      const ax1 = a.x + a.width / 2;
+      const az0 = a.z - a.depth / 2;
+      const az1 = a.z + a.depth / 2;
+      for (let j = i + 1; j < rooms.length; j++) {
+        const b = rooms[j];
+        if (b.room_type === 'balcony') continue;
+        const bx0 = b.x - b.width / 2;
+        const bx1 = b.x + b.width / 2;
+        const bz0 = b.z - b.depth / 2;
+        const bz1 = b.z + b.depth / 2;
+        const key = wallPairKey(a.id, b.id);
+        if (seenPairs.has(key)) continue;
+
+        const zOverlapStart = Math.max(az0, bz0);
+        const zOverlapEnd = Math.min(az1, bz1);
+        if (zOverlapEnd - zOverlapStart >= 0.4) {
+          if (Math.abs(ax1 - bx0) <= 0.14) {
+            seenPairs.add(key);
+            interiors.push({
+              pairKey: key,
+              label: `${a.name} ↔ ${b.name}`,
+              x1: (ax1 + bx0) / 2,
+              z1: zOverlapStart,
+              x2: (ax1 + bx0) / 2,
+              z2: zOverlapEnd,
+              horizontal: false,
+            });
+            continue;
+          }
+          if (Math.abs(bx1 - ax0) <= 0.14) {
+            seenPairs.add(key);
+            interiors.push({
+              pairKey: key,
+              label: `${a.name} ↔ ${b.name}`,
+              x1: (bx1 + ax0) / 2,
+              z1: zOverlapStart,
+              x2: (bx1 + ax0) / 2,
+              z2: zOverlapEnd,
+              horizontal: false,
+            });
+            continue;
+          }
+        }
+
+        const xOverlapStart = Math.max(ax0, bx0);
+        const xOverlapEnd = Math.min(ax1, bx1);
+        if (xOverlapEnd - xOverlapStart >= 0.4) {
+          if (Math.abs(az1 - bz0) <= 0.14) {
+            seenPairs.add(key);
+            interiors.push({
+              pairKey: key,
+              label: `${a.name} ↔ ${b.name}`,
+              x1: xOverlapStart,
+              z1: (az1 + bz0) / 2,
+              x2: xOverlapEnd,
+              z2: (az1 + bz0) / 2,
+              horizontal: true,
+            });
+            continue;
+          }
+          if (Math.abs(bz1 - az0) <= 0.14) {
+            seenPairs.add(key);
+            interiors.push({
+              pairKey: key,
+              label: `${a.name} ↔ ${b.name}`,
+              x1: xOverlapStart,
+              z1: (bz1 + az0) / 2,
+              x2: xOverlapEnd,
+              z2: (bz1 + az0) / 2,
+              horizontal: true,
+            });
+          }
+        }
+      }
+    }
+
+    // Exterior perimeter walls (outermost structural boundary of indoor rooms, excluding balcony)
+    let rawMinX = Number.POSITIVE_INFINITY;
+    let rawMaxX = Number.NEGATIVE_INFINITY;
+    let rawMinZ = Number.POSITIVE_INFINITY;
+    let rawMaxZ = Number.NEGATIVE_INFINITY;
+    for (const r of rooms) {
+      if (r.room_type === 'balcony') continue;
+      rawMinX = Math.min(rawMinX, r.x - r.width / 2);
+      rawMaxX = Math.max(rawMaxX, r.x + r.width / 2);
+      rawMinZ = Math.min(rawMinZ, r.z - r.depth / 2);
+      rawMaxZ = Math.max(rawMaxZ, r.z + r.depth / 2);
+    }
+    const exteriors: ExteriorWallSegment[] = [];
+    for (const r of rooms) {
+      if (r.room_type === 'balcony') continue;
+      const x0 = r.x - r.width / 2;
+      const x1 = r.x + r.width / 2;
+      const z0 = r.z - r.depth / 2;
+      const z1 = r.z + r.depth / 2;
+      if (Math.abs(z0 - rawMinZ) <= 0.14) {
+        exteriors.push({ id: `${r.id}-n`, x1: x0, z1: z0, x2: x1, z2: z0 });
+      }
+      if (Math.abs(x0 - rawMinX) <= 0.14) {
+        exteriors.push({ id: `${r.id}-w`, x1: x0, z1: z0, x2: x0, z2: z1 });
+      }
+      if (Math.abs(x1 - rawMaxX) <= 0.14) {
+        exteriors.push({ id: `${r.id}-e`, x1: x1, z1: z0, x2: x1, z2: z1 });
+      }
+      if (Math.abs(z1 - rawMaxZ) <= 0.14) {
+        const bordersBalcony = rooms.some(
+          (b) =>
+            b.room_type === 'balcony' &&
+            Math.abs(b.z - b.depth / 2 - z1) <= 0.14 &&
+            Math.min(x1, b.x + b.width / 2) - Math.max(x0, b.x - b.width / 2) >=
+              0.4,
+        );
+        if (!bordersBalcony) {
+          exteriors.push({ id: `${r.id}-s`, x1: x0, z1: z1, x2: x1, z2: z1 });
+        }
+      }
+    }
+    return { interiorWalls: interiors, exteriorWalls: exteriors };
+  }, [plan.rooms]);
 
   const clientToWorld = (clientX: number, clientY: number) => {
     const svg = svgRef.current;
@@ -360,10 +519,18 @@ export default function Floorplan2D({
               setMeasurePts([]);
               setMeasureHover(null);
             }}
-            options={[
-              { label: editable ? '选择 / 拖拽' : '选择查看', value: 'select' },
-              { label: '毫米测距', value: 'measure' },
-            ]}
+            options={
+              editable
+                ? [
+                    { label: '选择 / 拖拽', value: 'select' },
+                    { label: '拆改隔墙', value: 'demolish' },
+                    { label: '毫米测距', value: 'measure' },
+                  ]
+                : [
+                    { label: '选择查看', value: 'select' },
+                    { label: '毫米测距', value: 'measure' },
+                  ]
+            }
           />
           {editable && tool === 'select' && (
             <label className="spatial-2d-snap-toggle">
@@ -386,13 +553,15 @@ export default function Floorplan2D({
         <div className="spatial-2d-hint">
           {tool === 'measure'
             ? measureDistM > 0
-              ? `实测距离：${Math.round(measureDistM * 1000).toLocaleString()} mm (${measureDistM.toFixed(2)} m) · Shift 锁定正交`
+              ? `实测距离：${Math.round(measureDistM * 1000).toLocaleString()} mm (${measureDistM.toFixed(2)} m)，Shift 锁定正交`
               : '在平面图上点击两点测量毫米净距（按住 Shift 锁定水平/垂直）'
-            : selectedItem && editable
-              ? `已选「${selectedItem.name}」· 拖动物件调整位置，点击按钮或按 R 旋转 90°`
-              : editable
-                ? '点击房间切换，拖动家具自动贴墙吸附并同步至 3D'
-                : '点击任意房间查看施工进度与家具清单'}
+            : tool === 'demolish'
+              ? `点击室内非承重隔墙即可打通或恢复（外圈粗黑墙为承重保护，已拆改 ${demolishedSet.size} 面）`
+              : selectedItem && editable
+                ? `已选「${selectedItem.name}」，拖动物件调整位置，点击按钮或按 R 旋转 90°`
+                : editable
+                  ? '点击房间切换，拖动家具自动贴墙吸附并同步至 3D'
+                  : '点击任意房间查看施工进度与家具清单'}
         </div>
         {editable && selectedItem && tool === 'select' && onRotateFurniture && (
           <Button
@@ -561,29 +730,38 @@ export default function Floorplan2D({
               })}
 
               {/* Room architectural label & millimeter dimensions */}
-              <text
-                x={rx + rw / 2}
-                y={ry + 20}
-                textAnchor="middle"
-                fill={isStaff ? '#F8FAFC' : COLORS.graphiteInk}
-                fontSize="13"
-                fontWeight="700"
-                style={{ pointerEvents: 'none' }}
-              >
-                {room.name}
-              </text>
-              <text
-                x={rx + rw / 2}
-                y={ry + 35}
-                textAnchor="middle"
-                fill={isStaff ? '#CBD5E1' : COLORS.inkMuted}
-                fontSize="11"
-                fontWeight="500"
-                style={{ pointerEvents: 'none' }}
-              >
-                {Math.round(room.width * 1000)}×{Math.round(room.depth * 1000)}mm ·{' '}
-                {room.area_sqm}㎡ · {room.progress_pct}%
-              </text>
+              <g style={{ pointerEvents: 'none' }}>
+                <rect
+                  x={rx + rw / 2 - Math.min(rw - 12, rw < 175 ? 64 : 88)}
+                  y={ry + rh / 2 - 20}
+                  width={Math.min(rw - 12, rw < 175 ? 64 : 88) * 2}
+                  height={36}
+                  rx={5}
+                  fill={isStaff ? 'rgba(20, 20, 22, 0.72)' : 'rgba(255, 255, 255, 0.86)'}
+                />
+                <text
+                  x={rx + rw / 2}
+                  y={ry + rh / 2 - 4}
+                  textAnchor="middle"
+                  fill={isStaff ? '#F8FAFC' : COLORS.graphiteInk}
+                  fontSize={rw < 175 ? '12' : '13'}
+                  fontWeight="700"
+                >
+                  {room.name}
+                </text>
+                <text
+                  x={rx + rw / 2}
+                  y={ry + rh / 2 + 10}
+                  textAnchor="middle"
+                  fill={isStaff ? '#CBD5E1' : COLORS.inkMuted}
+                  fontSize={rw < 175 ? '9.5' : '10.5'}
+                  fontWeight="500"
+                >
+                  {rw < 175
+                    ? `${Math.round(room.width * 1000)}×${Math.round(room.depth * 1000)}mm`
+                    : `${Math.round(room.width * 1000)}×${Math.round(room.depth * 1000)}mm · ${room.area_sqm}㎡`}
+                </text>
+              </g>
 
               {room.pins.map((pin, idx) => {
                 const pinMeta = PIN_META[pin.category] || PIN_META.checkpoint;
@@ -605,6 +783,136 @@ export default function Floorplan2D({
                   </g>
                 );
               })}
+            </g>
+          );
+        })}
+
+        {/* Exterior Load-Bearing Walls (protected structural perimeter) */}
+        {exteriorWalls.map((wall) => {
+          const sx1 = (wall.x1 - bounds.minX) * scale;
+          const sy1 = (wall.z1 - bounds.minZ) * scale;
+          const sx2 = (wall.x2 - bounds.minX) * scale;
+          const sy2 = (wall.z2 - bounds.minZ) * scale;
+          return (
+            <g
+              key={wall.id}
+              style={{
+                cursor: tool === 'demolish' ? 'not-allowed' : 'default',
+              }}
+              onPointerDown={(ev) => {
+                if (tool !== 'demolish') return;
+                ev.stopPropagation();
+                onLoadBearingAttempt?.();
+              }}
+            >
+              <line
+                x1={sx1}
+                y1={sy1}
+                x2={sx2}
+                y2={sy2}
+                stroke={isStaff ? '#E4E4E7' : COLORS.graphiteInk}
+                strokeWidth={tool === 'demolish' ? 6.5 : 4.5}
+                strokeLinecap="square"
+              />
+              {tool === 'demolish' && (
+                <line
+                  x1={sx1}
+                  y1={sy1}
+                  x2={sx2}
+                  y2={sy2}
+                  stroke="transparent"
+                  strokeWidth={16}
+                />
+              )}
+              <title>外墙承重结构（受保护，严禁拆除）</title>
+            </g>
+          );
+        })}
+
+        {/* Shared Non-Load-Bearing Interior Partitions (Demolish / Open-Plan Toggle) */}
+        {interiorWalls.map((wall) => {
+          const sx1 = (wall.x1 - bounds.minX) * scale;
+          const sy1 = (wall.z1 - bounds.minZ) * scale;
+          const sx2 = (wall.x2 - bounds.minX) * scale;
+          const sy2 = (wall.z2 - bounds.minZ) * scale;
+          const mx = (sx1 + sx2) / 2;
+          const my = (sy1 + sy2) / 2;
+          const isDemolished = demolishedSet.has(wall.pairKey);
+          const isHovered = hoveredWallKey === wall.pairKey;
+          const isInteractive = editable && tool === 'demolish';
+
+          if (!isDemolished && !isInteractive) return null;
+
+          return (
+            <g
+              key={wall.pairKey}
+              style={{ cursor: isInteractive ? 'pointer' : 'default' }}
+              onPointerEnter={() => isInteractive && setHoveredWallKey(wall.pairKey)}
+              onPointerLeave={() =>
+                hoveredWallKey === wall.pairKey && setHoveredWallKey(null)
+              }
+              onPointerDown={(ev) => {
+                if (!isInteractive) return;
+                ev.stopPropagation();
+                onToggleDemolishWall?.(wall.pairKey, wall.label);
+              }}
+            >
+              {/* Wide hit target for comfortable clicking */}
+              {isInteractive && (
+                <line
+                  x1={sx1}
+                  y1={sy1}
+                  x2={sx2}
+                  y2={sy2}
+                  stroke="transparent"
+                  strokeWidth={18}
+                />
+              )}
+              <line
+                x1={sx1}
+                y1={sy1}
+                x2={sx2}
+                y2={sy2}
+                stroke={
+                  isDemolished
+                    ? COLORS.vermilion
+                    : isHovered
+                      ? COLORS.vermilion
+                      : isStaff
+                        ? '#A1A1AA'
+                        : '#52525B'
+                }
+                strokeWidth={isDemolished ? 3.2 : isHovered ? 5.5 : 4}
+                strokeDasharray={isDemolished ? '7 5' : undefined}
+                strokeLinecap="round"
+              />
+              {(isDemolished || isHovered) && (
+                <g transform={`translate(${mx}, ${my})`} style={{ pointerEvents: 'none' }}>
+                  <rect
+                    x={-30}
+                    y={-10}
+                    width={60}
+                    height={20}
+                    rx={4}
+                    fill={isDemolished ? COLORS.vermilion : COLORS.graphiteInk}
+                  />
+                  <text
+                    x={0}
+                    y={3.5}
+                    textAnchor="middle"
+                    fill="#FFFFFF"
+                    fontSize="10"
+                    fontWeight="600"
+                  >
+                    {isDemolished ? '开放打通' : '可拆隔墙'}
+                  </text>
+                </g>
+              )}
+              <title>
+                {isDemolished
+                  ? `已拆改打通：${wall.label}（拆改模式下点击恢复隔墙）`
+                  : `非承重隔墙：${wall.label}（点击打通为开放式空间）`}
+              </title>
             </g>
           );
         })}

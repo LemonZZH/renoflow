@@ -878,7 +878,10 @@ def build_default_spatial_plan(
         ))
 
     total_area_sqm = round(sum(r.area_sqm for r in rooms), 1)
-    validation = validate_spatial_plan({"rooms": [r.model_dump(mode="json") for r in rooms]})
+    validation = validate_spatial_plan({
+        "rooms": [r.model_dump(mode="json") for r in rooms],
+        "demolished_walls": [],
+    })
     return s.SpatialPlanOut(
         project_id=project.id,
         version=1,
@@ -887,9 +890,31 @@ def build_default_spatial_plan(
         total_area_sqm=total_area_sqm,
         style=style,
         rooms=rooms,
+        demolished_walls=[],
         summary=compute_spatial_summary(rooms),
         validation=validation,
     )
+
+
+def _normalize_demolished_walls(raw: Any, room_ids: set[str]) -> list[str]:
+    """Canonicalize demolished interior wall pair keys (`pair:<idA>|<idB>`) against existing rooms."""
+    if not isinstance(raw, list):
+        return []
+    seen: set[str] = set()
+    for entry in raw:
+        if not isinstance(entry, str):
+            continue
+        cleaned = entry.strip()
+        if cleaned.startswith("pair:"):
+            cleaned = cleaned[5:]
+        parts = [p.strip() for p in cleaned.split("|") if p.strip()]
+        if len(parts) != 2 or parts[0] == parts[1]:
+            continue
+        if parts[0] not in room_ids or parts[1] not in room_ids:
+            continue
+        a, b = sorted(parts)
+        seen.add(f"pair:{a}|{b}")
+    return sorted(seen)
 
 
 def get_project_spatial_plan(
@@ -902,8 +927,13 @@ def get_project_spatial_plan(
     stored = project.spatial_plan_json
     if isinstance(stored, dict) and stored.get("rooms"):
         rooms = [s.SpatialRoom.model_validate(r) for r in stored["rooms"]]
+        room_ids = {r.id for r in rooms}
+        demolished_walls = _normalize_demolished_walls(stored.get("demolished_walls"), room_ids)
         total_area = float(stored.get("total_area_sqm") or round(sum(r.area_sqm for r in rooms), 1))
-        validation = validate_spatial_plan({"rooms": [r.model_dump(mode="json") for r in rooms]})
+        validation = validate_spatial_plan({
+            "rooms": [r.model_dump(mode="json") for r in rooms],
+            "demolished_walls": demolished_walls,
+        })
         return s.SpatialPlanOut(
             project_id=project.id,
             version=int(stored.get("version") or 1),
@@ -912,6 +942,7 @@ def get_project_spatial_plan(
             total_area_sqm=round(total_area, 1),
             style=str(stored.get("style") or "现代原木简约"),
             rooms=rooms,
+            demolished_walls=demolished_walls,
             summary=compute_spatial_summary(rooms),
             validation=validation,
         )
@@ -941,6 +972,8 @@ def save_project_spatial_plan(
         else:
             normalized_rooms.append(room)
 
+    room_ids = {r.id for r in normalized_rooms}
+    demolished_walls = _normalize_demolished_walls(body.demolished_walls, room_ids)
     total_area = (
         round(body.total_area_sqm, 1)
         if body.total_area_sqm is not None
@@ -956,9 +989,13 @@ def save_project_spatial_plan(
         "total_area_sqm": total_area,
         "style": style,
         "rooms": rooms_payload,
+        "demolished_walls": demolished_walls,
     }
     project.spatial_plan_json = payload
-    validation = validate_spatial_plan({"rooms": rooms_payload})
+    validation = validate_spatial_plan({
+        "rooms": rooms_payload,
+        "demolished_walls": demolished_walls,
+    })
     return s.SpatialPlanOut(
         project_id=project.id,
         version=next_version,
@@ -967,6 +1004,7 @@ def save_project_spatial_plan(
         total_area_sqm=total_area,
         style=style,
         rooms=normalized_rooms,
+        demolished_walls=demolished_walls,
         summary=summary,
         validation=validation,
     )

@@ -32,6 +32,7 @@ import {
   type SpatialPlanMetrics,
   type ViewLayerMode,
   type WallMode,
+  wallPairKey,
   type WallSide,
 } from './types';
 
@@ -719,6 +720,7 @@ export function buildArchitecturalWalls(
   interactiveMeshes: THREE.Object3D[],
   disposables: Disposable[],
   wallMode: WallMode = 'cutaway',
+  demolishedWalls: ReadonlySet<string> = new Set(),
 ): number {
   const wallT = 0.085;
   const fullWalls = wallMode === 'full';
@@ -979,6 +981,34 @@ export function buildArchitecturalWalls(
           false,
         );
       }
+      continue;
+    }
+
+    // Demolished interior non-load-bearing partition -> seamless open-plan floor threshold strip
+    if (
+      info.neighbor &&
+      info.neighbor.room_type !== 'balcony' &&
+      demolishedWalls.has(wallPairKey(room.id, info.neighbor.id))
+    ) {
+      const stripMat = new THREE.MeshStandardMaterial({
+        color: isStaff ? 0x52525b : 0xa1a1aa,
+        roughness: 0.45,
+        metalness: 0.35,
+        transparent: !active,
+        opacity: active ? 0.85 : 0.2,
+      });
+      disposables.push(stripMat);
+      placeSegment(
+        -span / 2 + 0.08,
+        span / 2 - 0.08,
+        FLOOR_TOP_Y,
+        0.012,
+        stripMat,
+        0.045,
+        0,
+        false,
+        false,
+      );
       continue;
     }
 
@@ -1879,6 +1909,7 @@ export function buildSpatialSceneContent(options: {
   disposables.push(plinthTrimGeo, plinthTrimMat);
 
   const bounds: SpatialPlanBounds = { minX, maxX, minZ, maxZ };
+  const demolishedWallSet = new Set(plan.demolished_walls || []);
   const furniturePromises: Promise<{
     loadedCount: number;
     fallbackCount: number;
@@ -2005,6 +2036,7 @@ export function buildSpatialSceneContent(options: {
       interactiveMeshes,
       disposables,
       wallMode,
+      demolishedWallSet,
     );
 
     // Warm room ceiling light for Night Mode

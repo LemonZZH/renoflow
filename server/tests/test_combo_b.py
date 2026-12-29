@@ -54,7 +54,7 @@ def _default_rooms_payload() -> list[dict]:
 
 def test_spatial_validator_default_showcase_passes_cleanly():
     report = validate_spatial_plan({"rooms": _default_rooms_payload()})
-    assert report["rules_checked"] == 5
+    assert report["rules_checked"] == 6
     assert report["error_count"] == 0
     assert report["score"] >= 85
     assert report["status"] in {"pass", "warning"}
@@ -222,7 +222,7 @@ def test_spatial_plan_validate_and_handover_dossier_end_to_end(client):
     assert plan_resp.status_code == 200, plan_resp.text
     plan = plan_resp.json()
     assert "validation" in plan
-    assert plan["validation"]["rules_checked"] == 5
+    assert plan["validation"]["rules_checked"] == 6
     assert plan["validation"]["error_count"] == 0
     assert plan["validation"]["score"] >= 85
 
@@ -278,7 +278,7 @@ def test_spatial_plan_validate_and_handover_dossier_end_to_end(client):
     assert len(bom["sku_summary"]) > 0
 
     # Spatial validation embedded
-    assert dossier["spatial_validation"]["rules_checked"] == 5
+    assert dossier["spatial_validation"]["rules_checked"] == 6
     assert dossier["spatial_validation"]["score"] >= 85
 
     # Concealed archive + maintenance tips + summary
@@ -313,3 +313,57 @@ def test_spatial_plan_validate_and_handover_dossier_end_to_end(client):
 
     stranger_dossier = client.get(f"{P}/projects/{pid}/handover-dossier", headers=stranger_h)
     assert stranger_dossier.status_code == 404
+
+
+def test_spatial_validator_wall_demolition_safety_and_persistence(client):
+    """Rule 6: demolished kitchen/bathroom interior walls trigger domain safety warnings and persist cleanly."""
+    rooms = _default_rooms_payload()
+    # Unit test: kitchen <-> living-dining open-plan demolition emits open-kitchen gas warning
+    rep_kitchen = validate_spatial_plan({
+        "rooms": rooms,
+        "demolished_walls": ["pair:living-dining|kitchen"],
+    })
+    assert rep_kitchen["rules_checked"] == 6
+    demo_issues = [i for i in rep_kitchen["issues"] if i["rule_code"] == "WALL_DEMOLITION_SAFETY"]
+    assert len(demo_issues) == 1
+    assert demo_issues[0]["room_id"] == "kitchen"
+    assert demo_issues[0]["severity"] == "warning"
+
+    # Unit test: bathroom-master <-> bedroom-master demolition emits waterproofing warning; non-adjacent pair ignored
+    rep_bath = validate_spatial_plan({
+        "rooms": rooms,
+        "demolished_walls": ["pair:bathroom-master|bedroom-master", "pair:balcony|kitchen"],
+    })
+    bath_issues = [i for i in rep_bath["issues"] if i["rule_code"] == "WALL_DEMOLITION_SAFETY"]
+    assert len(bath_issues) == 1
+    assert bath_issues[0]["room_id"] == "bathroom-master"
+
+    # API round-trip: PUT persists canonicalized demolished_walls, GET & POST /validate reflect them
+    staff_h, _, _ = _seed_org_and_users("org-wall-demo")
+    seed = client.post(f"{P}/projects/seed-showcase", headers=staff_h)
+    assert seed.status_code == 201
+    pid = seed.json()["project_id"]
+
+    plan = client.get(f"{P}/projects/{pid}/spatial-plan", headers=staff_h).json()
+    assert plan["demolished_walls"] == []
+
+    put_resp = client.put(
+        f"{P}/projects/{pid}/spatial-plan",
+        headers=staff_h,
+        json={
+            "rooms": plan["rooms"],
+            "style": plan["style"],
+            "demolished_walls": ["pair:living-dining|kitchen", "pair:unknown|kitchen", "kitchen|living-dining"],
+        },
+    )
+    assert put_resp.status_code == 200, put_resp.text
+    saved = put_resp.json()
+    assert saved["demolished_walls"] == ["pair:kitchen|living-dining"]
+    assert any(i["rule_code"] == "WALL_DEMOLITION_SAFETY" for i in saved["validation"]["issues"])
+
+    reloaded = client.get(f"{P}/projects/{pid}/spatial-plan", headers=staff_h).json()
+    assert reloaded["demolished_walls"] == ["pair:kitchen|living-dining"]
+
+    val_resp = client.post(f"{P}/projects/{pid}/spatial-plan/validate", headers=staff_h)
+    assert val_resp.status_code == 200
+    assert any(i["rule_code"] == "WALL_DEMOLITION_SAFETY" for i in val_resp.json()["issues"])

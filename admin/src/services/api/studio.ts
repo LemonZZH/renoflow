@@ -362,6 +362,7 @@ export type SpatialPlan = {
   total_area_sqm: number;
   style: string;
   rooms: SpatialRoom[];
+  demolished_walls?: string[];
   summary?: SpatialPlanSummary;
   validation?: SpatialValidationReport;
 };
@@ -370,6 +371,7 @@ export type SpatialPlanUpdatePayload = {
   total_area_sqm?: number;
   unit?: string;
   rooms: SpatialRoom[];
+  demolished_walls?: string[];
 };
 
 

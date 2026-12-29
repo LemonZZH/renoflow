@@ -1,57 +1,40 @@
 import {
   CameraOutlined,
-  CheckCircleOutlined,
-  CloudUploadOutlined,
-  CompassOutlined,
-  CopyOutlined,
-  EditOutlined,
   PictureOutlined,
   ReloadOutlined,
-  RobotOutlined,
-  SendOutlined,
-  ThunderboltOutlined,
 } from '@ant-design/icons';
 import { ProCard } from '@ant-design/pro-components';
 import {
-  Alert,
   App,
   Button,
   Empty,
   Input,
   Modal,
-  Segmented,
-  Select,
   Space,
   Spin,
   Tag,
   Typography,
-  Upload,
 } from 'antd';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { COLORS } from '@/theme/tokens';
 import {
   type Detail,
-  date,
   generateRoomRender,
   getProjectRenders,
   getSpatialPlan,
-  label,
   patchRoomRender,
   type RenderProjectionMode,
   type RoomRender,
-  renderImageUrl,
   type SpatialPlan,
   uploadRoomRender,
 } from '@/services/api';
+import { COLORS } from '@/theme/tokens';
 import {
   buildFallbackSpatialPlan,
-  CATALOG_CATEGORY_LABELS,
-  computeRoomBudgetEstimate,
-  formatBudgetYuan,
   normalizeSpatialPlan,
 } from '../spatial/types';
-import AuthImage from './AuthImage';
 import PanoramaViewerModal from './PanoramaViewerModal';
+import RenderCard from './RenderCard';
+import RenderGeneratorConsole from './RenderGeneratorConsole';
 
 export interface RenderStudioPanelProps {
   projectId: string;
@@ -64,50 +47,12 @@ export interface RenderStudioPanelProps {
   onJumpToSpatial?: () => void;
 }
 
-const STATUS_TAG_COLORS: Record<string, string> = {
-  draft: 'default',
-  published: 'processing',
-  approved: 'success',
-  revision_requested: 'warning',
-};
-
-const SOURCE_TAG_COLORS: Record<string, string> = {
-  ai_generated: 'purple',
-  prompt_ready: 'cyan',
-  uploaded_render: 'blue',
-};
-
 const REFERENCE_STATUS_PRIORITY: Record<string, number> = {
   approved: 0,
   published: 1,
   draft: 2,
   revision_requested: 3,
 };
-
-function getStyleReferenceLabel(
-  spec: Record<string, unknown> | undefined,
-): string | null {
-  const ref = spec?.style_reference;
-  if (!ref) return null;
-  if (typeof ref === 'string') return ref.trim() || null;
-  if (typeof ref === 'object' && ref !== null) {
-    const obj = ref as Record<string, unknown>;
-    const name =
-      (typeof obj.room_name === 'string' && obj.room_name.trim()) ||
-      (typeof obj.reference_room_name === 'string' &&
-        obj.reference_room_name.trim()) ||
-      (typeof obj.room === 'string' && obj.room.trim()) ||
-      (typeof obj.style === 'string' && obj.style.trim());
-    if (name) return name;
-    if (
-      typeof obj.render_id === 'string' ||
-      typeof obj.reference_render_id === 'string'
-    ) {
-      return '同项目参照房间';
-    }
-  }
-  return null;
-}
 
 export default function RenderStudioPanel({
   projectId,
@@ -365,54 +310,6 @@ export default function RenderStudioPanel({
     }
   };
 
-  const renderRoomPills = () => (
-    <div
-      className="spatial-room-pills studio-room-pills"
-      role="tablist"
-      aria-label="按空间筛选效果图"
-    >
-      {!isStaff && (
-        <button
-          type="button"
-          role="tab"
-          aria-selected={selectedRoomId === 'all'}
-          className={`spatial-room-pill ${selectedRoomId === 'all' ? 'is-active' : ''}`}
-          onClick={() => setSelectedRoomId('all')}
-        >
-          <span>全部空间</span>
-          <b>{renders.length}</b>
-        </button>
-      )}
-      {plan.rooms.map((room) => {
-        const active = room.id === selectedRoomId;
-        const count = roomRenderCounts.get(room.id) || 0;
-        return (
-          <button
-            key={room.id}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            className={`spatial-room-pill ${active ? 'is-active' : ''}`}
-            onClick={() => setSelectedRoomId(room.id)}
-          >
-            <span>{room.name}</span>
-            {count > 0 && <b>{count}</b>}
-          </button>
-        );
-      })}
-    </div>
-  );
-
-  const hasRenderImage = (r: RoomRender) =>
-    Boolean(
-      r.has_image ||
-        r.image_url ||
-        r.source === 'ai_generated' ||
-        r.source === 'uploaded_render',
-    );
-  const hasSnapshotImage = (r: RoomRender) =>
-    Boolean(r.has_snapshot || r.snapshot_url);
-
   return (
     <div
       className={`studio-panel-shell ${isStaff ? 'is-staff' : 'is-customer'}`}
@@ -422,10 +319,7 @@ export default function RenderStudioPanel({
         <div>
           <Space size={8} wrap>
             <PictureOutlined
-              style={{
-                fontSize: 18,
-                color: COLORS.vermilion,
-              }}
+              style={{ fontSize: 18, color: COLORS.vermilion }}
             />
             <h3>
               {isStaff
@@ -463,202 +357,62 @@ export default function RenderStudioPanel({
         </Space>
       </div>
 
-      {renderRoomPills()}
-
-      {/* Staff Room Spec + Generator Console */}
-      {isStaff && selectedRoom && (
-        <div className="studio-render-console">
-          <ProCard
-            variant="outlined"
-            className="studio-room-spec-card"
-            title={
-              <Space>
-                <span>「{selectedRoom.name}」锁定设计清单</span>
-                <Tag color="blue">{selectedRoom.area_sqm} ㎡</Tag>
-                <Tag color="cyan">
-                  参考预算{' '}
-                  {formatBudgetYuan(computeRoomBudgetEstimate(selectedRoom))}
-                </Tag>
-              </Space>
-            }
+      <div
+        className="spatial-room-pills studio-room-pills"
+        role="tablist"
+        aria-label="按空间筛选效果图"
+      >
+        {!isStaff && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={selectedRoomId === 'all'}
+            className={`spatial-room-pill ${selectedRoomId === 'all' ? 'is-active' : ''}`}
+            onClick={() => setSelectedRoomId('all')}
           >
-            <div className="studio-spec-block">
-              <span className="studio-spec-label">硬装材质组合</span>
-              <p>
-                {selectedRoom.hard_finish
-                  ? [
-                      selectedRoom.hard_finish.floor_material,
-                      selectedRoom.hard_finish.wall_finish,
-                      selectedRoom.hard_finish.ceiling_type,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')
-                  : selectedRoom.material_note || '未指定硬装方案'}
-              </p>
-            </div>
-
-            <div className="studio-spec-block">
-              <span className="studio-spec-label">
-                已选家具 / 家电 / 固定柜 SKU（
-                {(selectedRoom.catalog_items || []).length} 项）
-              </span>
-              <div className="studio-sku-tag-list">
-                {(selectedRoom.catalog_items || []).length ? (
-                  (selectedRoom.catalog_items || []).map((it) => (
-                    <Tag
-                      key={it.id}
-                      color={
-                        it.category === 'appliance'
-                          ? 'cyan'
-                          : it.category === 'fixed_cabinetry'
-                            ? 'purple'
-                            : 'geekblue'
-                      }
-                    >
-                      {it.name} ×{it.quantity || 1}
-                    </Tag>
-                  ))
-                ) : (
-                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                    可在「3D 空间沙盘 → 硬软装」中从产品库选配家具与家电。
-                  </Typography.Text>
-                )}
-              </div>
-            </div>
-
-            <div className="studio-spec-block">
-              <span className="studio-spec-label">
-                隐蔽工程预留（
-                {(selectedRoom.concealed_systems || []).length} 项）
-              </span>
-              <div className="studio-sku-tag-list">
-                {(selectedRoom.concealed_systems || []).map((cs) => (
-                  <Tag key={cs.id}>{cs.label}</Tag>
-                ))}
-              </div>
-            </div>
-          </ProCard>
-
-          <ProCard
-            variant="outlined"
-            className="studio-generator-card"
-            title={
-              <Space>
-                <ThunderboltOutlined style={{ color: COLORS.graphiteInk }} />
-                <span>生成 / 上传房间效果图</span>
-              </Space>
-            }
-          >
-            {initialSnapshotDataUrl && (
-              <div className="studio-attached-snapshot">
-                <img
-                  src={initialSnapshotDataUrl}
-                  alt="已锁定的 3D 构图底图"
-                />
-                <div className="studio-attached-snapshot-meta">
-                  <Tag color="blue">已附带 3D 锁定视角构图底图</Tag>
-                  <Button
-                    size="small"
-                    type="link"
-                    danger
-                    onClick={() => onClearSnapshot?.()}
-                  >
-                    清除底图
-                  </Button>
-                </div>
-              </div>
-            )}
-
-            <div className="studio-form-row">
-              <label htmlFor="render-style-reference">
-                风格一致性参照房间（选填）
-              </label>
-              <Select
-                id="render-style-reference"
-                virtual={false}
-                allowClear
-                value={referenceRenderId}
-                onChange={(v) => setReferenceRenderId(v)}
-                disabled={referenceRenderCandidates.length === 0}
-                placeholder={
-                  referenceRenderCandidates.length > 0
-                    ? '选择其他房间已生成/已确认效果图，延续同套木色、墙色与灯光色温'
-                    : '暂无其他房间效果图，先为客厅/主空间生成方案后即可跨房间参照'
-                }
-                options={referenceRenderCandidates.map((r) => ({
-                  value: r.id,
-                  label: `${r.room_name}（${r.style || plan.style}，${label(r.status)}，${date(r.created_at)}）`,
-                }))}
-              />
-            </div>
-
-            <div className="studio-form-row" style={{ marginTop: 10 }}>
-              <label htmlFor="render-projection-mode">视角与投影模式</label>
-              <Segmented
-                id="render-projection-mode"
-                value={projectionMode}
-                onChange={(v) => setProjectionMode(v as RenderProjectionMode)}
-                options={[
-                  {
-                    label: '360° 全景图（2:1 球面环视）',
-                    value: 'equirectangular_360',
-                  },
-                  { label: '普通透视图（16:9 广角）', value: 'perspective' },
-                ]}
-              />
-            </div>
-
-            <div className="studio-form-row" style={{ marginTop: 10 }}>
-              <label htmlFor="render-extra-notes">
-                补充光影 / 机位 / 氛围提示（选填）
-              </label>
-              <Input.TextArea
-                id="render-extra-notes"
-                rows={2}
-                placeholder="例如：午后 3 点自然斜射阳光，3500K 暖色洗墙灯带，低机位广角建筑室内摄影…"
-                value={extraNotes}
-                onChange={(e) => setExtraNotes(e.target.value)}
-              />
-            </div>
-
-            <Space wrap size={10} style={{ marginTop: 12 }}>
-              <Button
-                type="primary"
-                icon={<RobotOutlined aria-hidden="true" />}
-                loading={generating}
-                onClick={() => void handleGenerate()}
-              >
-                AI 编译并生成效果图
-              </Button>
-              <Upload
-                accept=".png,.jpg,.jpeg,.webp"
-                showUploadList={false}
-                beforeUpload={(file) => {
-                  void handleUploadRender(file);
-                  return false;
-                }}
-              >
-                <Button
-                  icon={<CloudUploadOutlined aria-hidden="true" />}
-                  loading={uploading}
-                >
-                  上传设计师精修效果图
-                </Button>
-              </Upload>
-            </Space>
-            <Typography.Paragraph
-              type="secondary"
-              style={{ fontSize: 12, margin: '10px 0 0' }}
+            <span>全部空间</span>
+            <b>{renders.length}</b>
+          </button>
+        )}
+        {plan.rooms.map((room) => {
+          const active = room.id === selectedRoomId;
+          const count = roomRenderCounts.get(room.id) || 0;
+          return (
+            <button
+              key={room.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              className={`spatial-room-pill ${active ? 'is-active' : ''}`}
+              onClick={() => setSelectedRoomId(room.id)}
             >
-              当服务端配置 OpenAI 兼容生图模型（<code>AI_IMAGE_*</code>
-              ）时将直接输出写实效果图；未配置时自动编译精准中英文建筑摄影
-              Prompt 与 3D 底图，支持一键复制至专业生图工具并回传精修成图。
-            </Typography.Paragraph>
-          </ProCard>
-        </div>
+              <span>{room.name}</span>
+              {count > 0 && <b>{count}</b>}
+            </button>
+          );
+        })}
+      </div>
+
+      {isStaff && selectedRoom && (
+        <RenderGeneratorConsole
+          plan={plan}
+          selectedRoom={selectedRoom}
+          initialSnapshotDataUrl={initialSnapshotDataUrl}
+          referenceRenderId={referenceRenderId}
+          referenceRenderCandidates={referenceRenderCandidates}
+          projectionMode={projectionMode}
+          extraNotes={extraNotes}
+          generating={generating}
+          uploading={uploading}
+          setReferenceRenderId={setReferenceRenderId}
+          setProjectionMode={setProjectionMode}
+          setExtraNotes={setExtraNotes}
+          handleGenerate={handleGenerate}
+          handleUploadRender={handleUploadRender}
+          onClearSnapshot={onClearSnapshot}
+        />
       )}
 
-      {/* Renders Gallery */}
       <Spin spinning={loading}>
         {filteredRenders.length === 0 ? (
           <ProCard variant="outlined" className="studio-empty-card">
@@ -673,275 +427,23 @@ export default function RenderStudioPanel({
           </ProCard>
         ) : (
           <div className="studio-renders-grid">
-            {filteredRenders.map((render) => {
-              const roomMatch = plan.rooms.find((r) => r.id === render.room_id);
-              const showRenderImg = hasRenderImage(render);
-              const showSnapshotImg = hasSnapshotImage(render);
-              const isPromptOnly = render.source === 'prompt_ready';
-              const isBusy = busyRenderId === render.id;
-              const isImageToImage =
-                render.spec_json?.generation_mode === 'image_to_image';
-              const isPanorama =
-                render.projection_mode === 'equirectangular_360';
-              const styleRefLabel = getStyleReferenceLabel(render.spec_json);
-
-              return (
-                <article
-                  key={render.id}
-                  className={`studio-render-card status-${render.status}`}
-                >
-                  <div className="studio-render-card-head">
-                    <div>
-                      <h4>{render.room_name}</h4>
-                      <small>
-                        {render.style || plan.style}，{date(render.created_at)}
-                        {render.model ? `，${render.model}` : ''}
-                      </small>
-                    </div>
-                    <Space size={4} wrap>
-                      {isPanorama && (
-                        <Tag variant="outlined" color="geekblue">
-                          360° 全景
-                        </Tag>
-                      )}
-                      <Tag color={SOURCE_TAG_COLORS[render.source] || 'default'}>
-                        {label(render.source)}
-                      </Tag>
-                      {isImageToImage ? (
-                        <Tag color="geekblue">图生图 3D 构图锁定</Tag>
-                      ) : render.source === 'ai_generated' ? (
-                        <Tag color="blue">文生图</Tag>
-                      ) : null}
-                      {styleRefLabel && (
-                        <Tag color="gold">参照：{styleRefLabel}</Tag>
-                      )}
-                      <Tag color={STATUS_TAG_COLORS[render.status] || 'default'}>
-                        {label(render.status)}
-                      </Tag>
-                    </Space>
-                  </div>
-
-                  {/* Image Preview Area */}
-                  {showRenderImg ? (
-                    <AuthImage
-                      src={render.image_url || renderImageUrl(render.id)}
-                      token={token}
-                      alt={`${render.room_name}效果图`}
-                      height={260}
-                    />
-                  ) : showSnapshotImg ? (
-                    <div className="studio-snapshot-preview-box">
-                      <AuthImage
-                        src={
-                          render.snapshot_url ||
-                          renderImageUrl(render.id, 'snapshot')
-                        }
-                        token={token}
-                        alt={`${render.room_name} 3D 构图底图`}
-                        height={220}
-                      />
-                      <span className="studio-snapshot-caption">
-                        3D 空间锁定构图底图（等待生图模型出图或设计师上传精修稿）
-                      </span>
-                    </div>
-                  ) : (
-                    <div className="studio-prompt-visual-banner">
-                      <RobotOutlined style={{ fontSize: 24 }} />
-                      <div>
-                        <strong>建筑摄影级渲染参数已就绪</strong>
-                        <span>
-                          基于「{render.room_name}」硬软装 SKU 与户型比例编译
-                        </span>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Honest prompt_ready notice & prompt copy box (Staff always sees prompts; Customer sees matched tags) */}
-                  {isStaff && isPromptOnly && (
-                    <Alert
-                      type="info"
-                      showIcon
-                      style={{ marginTop: 10 }}
-                      title="当前未配置 AI_IMAGE_* 生图模型，已编译完整建筑摄影级提示词"
-                      description={
-                        typeof render.spec_json?.generation_notice === 'string'
-                          ? render.spec_json.generation_notice
-                          : '可一键复制下方英文/中文 Prompt 到外部生图引擎，或点击上方「上传设计师精修效果图」回传高分成片。'
-                      }
-                    />
-                  )}
-
-                  {isStaff && (render.prompt_zh || render.prompt_en) && (
-                    <div className="studio-prompt-box">
-                      {render.prompt_zh && (
-                        <div className="studio-prompt-block">
-                          <div className="studio-prompt-head">
-                            <span>中文渲染提示词</span>
-                            <Button
-                              size="small"
-                              type="link"
-                              icon={<CopyOutlined aria-hidden="true" />}
-                              onClick={() =>
-                                void copyText(render.prompt_zh, '中文 Prompt')
-                              }
-                            >
-                              复制中文
-                            </Button>
-                          </div>
-                          <p>{render.prompt_zh}</p>
-                        </div>
-                      )}
-                      {render.prompt_en && (
-                        <div className="studio-prompt-block">
-                          <div className="studio-prompt-head">
-                            <span>Architectural Photography Prompt (EN)</span>
-                            <Button
-                              size="small"
-                              type="link"
-                              icon={<CopyOutlined aria-hidden="true" />}
-                              onClick={() =>
-                                void copyText(render.prompt_en, '英文 Prompt')
-                              }
-                            >
-                              复制英文 Prompt
-                            </Button>
-                          </div>
-                          <code>{render.prompt_en}</code>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Matched Room Hard Finish & Catalog SKU Tags */}
-                  {roomMatch && (
-                    <div className="studio-render-matched-tags">
-                      {roomMatch.hard_finish?.floor_material && (
-                        <Tag color={isStaff ? 'default' : 'orange'}>
-                          地面：{roomMatch.hard_finish.floor_material}
-                        </Tag>
-                      )}
-                      {(roomMatch.catalog_items || []).slice(0, 6).map((it) => (
-                        <Tag key={it.id}>
-                          {CATALOG_CATEGORY_LABELS[
-                            it.category as keyof typeof CATALOG_CATEGORY_LABELS
-                          ]
-                            ? `${it.name}`
-                            : it.name}
-                          {it.quantity > 1 ? ` ×${it.quantity}` : ''}
-                        </Tag>
-                      ))}
-                    </div>
-                  )}
-
-                  {render.customer_feedback && (
-                    <Alert
-                      style={{ marginTop: 10 }}
-                      type={
-                        render.status === 'approved' ? 'success' : 'warning'
-                      }
-                      showIcon
-                      title={
-                        render.status === 'approved'
-                          ? '业主已满意确认'
-                          : '业主修改建议'
-                      }
-                      description={render.customer_feedback}
-                    />
-                  )}
-
-                  {/* Footer Actions */}
-                  <div className="studio-render-card-actions">
-                    {isStaff ? (
-                      <Space wrap>
-                        {showRenderImg && (
-                          <Button
-                            size="small"
-                            data-testid={
-                              isPanorama
-                                ? 'open-panorama-360-btn'
-                                : 'open-immersive-btn'
-                            }
-                            icon={<CompassOutlined aria-hidden="true" />}
-                            onClick={() => setPanoramaRender(render)}
-                          >
-                            {isPanorama ? '360° 全景查看' : '广角沉浸查看'}
-                          </Button>
-                        )}
-                        {render.status !== 'published' &&
-                          render.status !== 'approved' && (
-                            <Button
-                              type="primary"
-                              size="small"
-                              loading={isBusy}
-                              icon={<SendOutlined aria-hidden="true" />}
-                              onClick={() => void handlePublish(render)}
-                            >
-                              发布给业主确认
-                            </Button>
-                          )}
-                        {render.status === 'published' && (
-                          <Tag color="blue">已发布，等待业主确认</Tag>
-                        )}
-                        {render.status === 'approved' && (
-                          <Tag color="green">业主已签认，可按此方案深化落地</Tag>
-                        )}
-                      </Space>
-                    ) : (
-                      <Space wrap>
-                        {showRenderImg && (
-                          <Button
-                            size="small"
-                            data-testid={
-                              isPanorama
-                                ? 'open-panorama-360-btn'
-                                : 'open-immersive-btn'
-                            }
-                            icon={<CompassOutlined aria-hidden="true" />}
-                            onClick={() => setPanoramaRender(render)}
-                          >
-                            {isPanorama ? '360° 全景漫游' : '广角沉浸查看'}
-                          </Button>
-                        )}
-                        {render.status !== 'approved' ? (
-                          <>
-                            <Button
-                              type="primary"
-                              size="small"
-                              loading={isBusy}
-                              icon={<CheckCircleOutlined aria-hidden="true" />}
-                              onClick={() => void handleCustomerApprove(render)}
-                            >
-                              满意确认方案
-                            </Button>
-                            <Button
-                              size="small"
-                              loading={isBusy}
-                              icon={<EditOutlined aria-hidden="true" />}
-                              onClick={() => {
-                                setFeedbackModal({
-                                  renderId: render.id,
-                                  roomName: render.room_name,
-                                });
-                                setFeedbackText(render.customer_feedback || '');
-                              }}
-                            >
-                              提出修改建议
-                            </Button>
-                          </>
-                        ) : (
-                          <Tag
-                            color="success"
-                            icon={<CheckCircleOutlined aria-hidden="true" />}
-                          >
-                            您已确认此空间方案
-                          </Tag>
-                        )}
-                      </Space>
-                    )}
-                  </div>
-                </article>
-              );
-            })}
+            {filteredRenders.map((render) => (
+              <RenderCard
+                key={render.id}
+                render={render}
+                plan={plan}
+                roomMatch={plan.rooms.find((r) => r.id === render.room_id)}
+                token={token}
+                isStaff={isStaff}
+                isBusy={busyRenderId === render.id}
+                copyText={copyText}
+                setPanoramaRender={setPanoramaRender}
+                handlePublish={handlePublish}
+                handleCustomerApprove={handleCustomerApprove}
+                setFeedbackModal={setFeedbackModal}
+                setFeedbackText={setFeedbackText}
+              />
+            ))}
           </div>
         )}
       </Spin>

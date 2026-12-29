@@ -1,14 +1,9 @@
 import {
   ClearOutlined,
-  DeleteOutlined,
-  DownOutlined,
   HistoryOutlined,
-  ReloadOutlined,
   RobotOutlined,
   SendOutlined,
   SettingOutlined,
-  UpOutlined,
-  UserOutlined,
 } from '@ant-design/icons';
 import { PageContainer } from '@ant-design/pro-components';
 import { useModel } from '@umijs/max';
@@ -16,9 +11,7 @@ import {
   Alert,
   App,
   Button,
-  Drawer,
   Input,
-  Popconfirm,
   Segmented,
   Select,
   Space,
@@ -27,29 +20,27 @@ import {
   Tooltip,
 } from 'antd';
 import { useEffect, useRef, useState } from 'react';
-import { Blank, LoadError, Loading, useJob } from '@/components/common';
+import { LoadError, useJob } from '@/components/common';
 import DocManagerDrawer, {
   DocManagerActions,
 } from '@/components/knowledge/DocManagerDrawer';
-import { renderFormattedAnswer } from '@/components/knowledge/markdownRender';
-import TraceStepsPanel, {
-  EvidenceHitsDrawer,
-  upsertStep,
-} from '@/components/knowledge/TraceStepsPanel';
+import KnowledgeHistoryDrawer from '@/components/knowledge/KnowledgeHistoryDrawer';
+import KnowledgeMessageItem, {
+  KNOWLEDGE_MODE_LABELS,
+  type KnowledgeChatMessage,
+} from '@/components/knowledge/KnowledgeMessageItem';
+import { upsertStep } from '@/components/knowledge/TraceStepsPanel';
 import VoiceInputButton, {
   appendTranscribedText,
 } from '@/components/studio/VoiceInputButton';
 import UserProfileDrawer from '@/components/UserProfileDrawer';
 import {
   date,
-  deleteKnowledgeSession,
   getKnowledgeSession,
   type KnowledgeChatTurn,
   type KnowledgeDoc,
-  type KnowledgeExecutionStep,
   type KnowledgeQueryResponse,
   type KnowledgeSessionSummary,
-  label,
   listKnowledgeDocs,
   listKnowledgeSessions,
   type PersistedKnowledgeMessage,
@@ -59,18 +50,6 @@ import {
 type StarterPrompt = {
   tag: string;
   question: string;
-};
-
-type ChatMessage = {
-  id: string;
-  role: 'user' | 'assistant';
-  content: string;
-  createdAt: string;
-  pending?: boolean;
-  error?: string;
-  sourceQuery?: string;
-  steps?: KnowledgeExecutionStep[];
-  response?: KnowledgeQueryResponse;
 };
 
 const STARTER_PROMPTS: StarterPrompt[] = [
@@ -91,12 +70,6 @@ const STARTER_PROMPTS: StarterPrompt[] = [
     question: '工作室管理员、项目经理和主案设计师分别是谁？',
   },
 ];
-
-const MODE_LABELS: Record<'hybrid' | 'bm25' | 'vector', string> = {
-  hybrid: '混合 RRF',
-  bm25: 'BM25 词法',
-  vector: '向量语义',
-};
 
 function formatClock(d: Date): string {
   return d.toLocaleTimeString('zh-CN', {
@@ -130,7 +103,7 @@ export default function Knowledge() {
   const [topK, setTopK] = useState<number>(4);
   const [showSettings, setShowSettings] = useState<boolean>(false);
   const [sending, setSending] = useState<boolean>(false);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messages, setMessages] = useState<KnowledgeChatMessage[]>([]);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [sessions, setSessions] = useState<KnowledgeSessionSummary[]>([]);
   const [loadingSessions, setLoadingSessions] = useState<boolean>(false);
@@ -321,7 +294,7 @@ export default function Knowledge() {
   async function openHistorySession(sessionId: string) {
     try {
       const detail = await getKnowledgeSession(token, sessionId);
-      const restored: ChatMessage[] = detail.messages.map(
+      const restored: KnowledgeChatMessage[] = detail.messages.map(
         (m: PersistedKnowledgeMessage) => {
           const clock = date(m.created_at);
           if (m.role === 'user') {
@@ -423,7 +396,7 @@ export default function Knowledge() {
                 <div>
                   <strong>知识库对话助手</strong>
                   <small>
-                    {MODE_LABELS[mode]}，Top {topK}
+                    {KNOWLEDGE_MODE_LABELS[mode]}，Top {topK}
                     {useTools ? '，已启用工具调用' : ''}
                     {useRerank ? '，Rerank' : ''}
                     {projectScope ? '，限定项目范围' : ''}
@@ -569,193 +542,20 @@ export default function Knowledge() {
                   </div>
                 </div>
               ) : (
-                messages.map((msg) => {
-                  const res = msg.response;
-                  const steps = msg.steps || res?.steps || [];
-                  const traceHidden = !!collapsedTrace[msg.id];
-                  const isOpen = !!expandedEvidence[msg.id];
-
-                  if (msg.role === 'user') {
-                    return (
-                      <div key={msg.id} className="rag-msg-row rag-msg-user">
-                        <div className="rag-msg-bubble-user">
-                          <div className="rag-msg-user-text">{msg.content}</div>
-                          <span className="rag-msg-time">{msg.createdAt}</span>
-                        </div>
-                        <span className="rag-avatar-user" aria-hidden="true">
-                          <UserOutlined />
-                        </span>
-                      </div>
-                    );
-                  }
-
-                  return (
-                    <div key={msg.id} className="rag-msg-row rag-msg-assistant">
-                      <span className="rag-avatar-ai" aria-hidden="true">
-                        <RobotOutlined />
-                      </span>
-                      <div className="rag-msg-bubble-ai">
-                        <TraceStepsPanel
-                          messageId={msg.id}
-                          steps={steps}
-                          pending={msg.pending}
-                          response={res}
-                          collapsed={traceHidden}
-                          expandedTools={expandedTools}
-                          onToggleCollapse={() => toggleTrace(msg.id)}
-                          onToggleToolDetail={toggleToolDetail}
-                        />
-
-                        {msg.pending && steps.length === 0 ? (
-                          <div className="rag-typing">
-                            <span
-                              className="rag-typing-dots"
-                              aria-hidden="true"
-                            >
-                              <i />
-                              <i />
-                              <i />
-                            </span>
-                            <span>正在连接知识库 Agent 并规划检索步骤…</span>
-                          </div>
-                        ) : msg.error ? (
-                          <div className="rag-msg-error">
-                            <Alert
-                              type="error"
-                              showIcon
-                              title="检索回答失败"
-                              description={msg.error}
-                              action={
-                                msg.sourceQuery && (
-                                  <Button
-                                    size="small"
-                                    icon={<ReloadOutlined aria-hidden="true" />}
-                                    onClick={() =>
-                                      sendQuestion(msg.sourceQuery)
-                                    }
-                                  >
-                                    重试
-                                  </Button>
-                                )
-                              }
-                            />
-                          </div>
-                        ) : msg.pending && msg.content ? (
-                          <div className="rag-msg-body rag-msg-streaming">
-                            {renderFormattedAnswer(
-                              msg.content,
-                              res?.mentioned_users || [],
-                              setInspectUserId,
-                            )}
-                            <span
-                              className="rag-stream-cursor"
-                              aria-hidden="true"
-                            />
-                          </div>
-                        ) : !msg.pending ? (
-                          <>
-                            <div className="rag-msg-body">
-                              {renderFormattedAnswer(
-                                msg.content,
-                                res?.mentioned_users || [],
-                                setInspectUserId,
-                              )}
-                            </div>
-
-                            {res &&
-                              res.mentioned_users &&
-                              res.mentioned_users.length > 0 && (
-                                <div className="rag-msg-users">
-                                  <span className="rag-cite-label">
-                                    相关成员
-                                  </span>
-                                  {res.mentioned_users.map((u) => (
-                                    <button
-                                      key={u.id}
-                                      type="button"
-                                      className="rag-user-chip"
-                                      onClick={() => setInspectUserId(u.id)}
-                                    >
-                                      <UserOutlined aria-hidden="true" />
-                                      <strong>{u.name}</strong>
-                                      {u.real_name && (
-                                        <span className="rag-user-chip-real">
-                                          {u.real_name}
-                                        </span>
-                                      )}
-                                      <span className="rag-user-chip-role">
-                                        {u.role_label}
-                                      </span>
-                                    </button>
-                                  ))}
-                                </div>
-                              )}
-
-                            {res && res.citations.length > 0 && (
-                              <div className="rag-msg-citations">
-                                <span className="rag-cite-label">原文出处</span>
-                                {res.citations.map((c) => (
-                                  <button
-                                    key={c.citation}
-                                    type="button"
-                                    className="rag-cite-pill"
-                                    onClick={() => toggleEvidence(msg.id)}
-                                  >
-                                    {c.citation}
-                                    {c.section ? ` · ${c.section}` : ''}
-                                  </button>
-                                ))}
-                              </div>
-                            )}
-
-                            {res && (
-                              <div className="rag-msg-footer">
-                                <button
-                                  type="button"
-                                  className="rag-evidence-toggle"
-                                  onClick={() => toggleEvidence(msg.id)}
-                                >
-                                  {isOpen ? (
-                                    <UpOutlined aria-hidden="true" />
-                                  ) : (
-                                    <DownOutlined aria-hidden="true" />
-                                  )}
-                                  <span>
-                                    {isOpen ? '收起' : '查看'}命中切片（
-                                    {res.hits.length} 条）
-                                  </span>
-                                </button>
-                                <div className="rag-msg-meta-pills">
-                                  <span>
-                                    {MODE_LABELS[res.mode] || res.mode}
-                                  </span>
-                                  {res.reranked && <span>Rerank</span>}
-                                  <span>{res.latency_ms} ms</span>
-                                  {res.usage?.total_tokens ? (
-                                    <span>
-                                      {res.usage.total_tokens} tokens
-                                    </span>
-                                  ) : null}
-                                  <span>{label(res.answer_mode)}</span>
-                                  {res.trace_id && (
-                                    <span className="rag-trace-id-pill">
-                                      {res.trace_id}
-                                    </span>
-                                  )}
-                                  <span>{msg.createdAt}</span>
-                                </div>
-                              </div>
-                            )}
-
-                            {res && isOpen && (
-                              <EvidenceHitsDrawer response={res} />
-                            )}
-                          </>
-                        ) : null}
-                      </div>
-                    </div>
-                  );
-                })
+                messages.map((msg) => (
+                  <KnowledgeMessageItem
+                    key={msg.id}
+                    msg={msg}
+                    traceHidden={!!collapsedTrace[msg.id]}
+                    isOpen={!!expandedEvidence[msg.id]}
+                    expandedTools={expandedTools}
+                    sendQuestion={sendQuestion}
+                    setInspectUserId={setInspectUserId}
+                    toggleTrace={toggleTrace}
+                    toggleToolDetail={toggleToolDetail}
+                    toggleEvidence={toggleEvidence}
+                  />
+                ))
               )}
               <div ref={scrollEndRef} />
             </div>
@@ -826,80 +626,20 @@ export default function Knowledge() {
         />
       </div>
 
-      <Drawer
-        title="历史对话与 Token 记录"
+      <KnowledgeHistoryDrawer
         open={historyOpen}
-        onClose={() => setHistoryOpen(false)}
-        width={420}
-        extra={
-          isAdmin && (
-            <Segmented
-              size="small"
-              value={historyScope}
-              onChange={(v) => setHistoryScope(v as 'mine' | 'all')}
-              options={[
-                { label: '我的对话', value: 'mine' },
-                { label: '全员对话', value: 'all' },
-              ]}
-            />
-          )
-        }
-      >
-        {loadingSessions && !sessions.length ? (
-          <Loading />
-        ) : sessions.length ? (
-          <div className="rag-history-list">
-            {sessions.map((sess) => (
-              <div
-                key={sess.id}
-                className={
-                  'rag-history-row' +
-                  (activeSessionId === sess.id ? ' is-active' : '')
-                }
-              >
-                <button
-                  type="button"
-                  className="rag-history-main"
-                  onClick={() => void openHistorySession(sess.id)}
-                >
-                  <strong>{sess.title}</strong>
-                  <div className="rag-history-meta">
-                    <span>{Math.ceil(sess.message_count / 2)} 轮对话</span>
-                    <span>{sess.total_tokens.toLocaleString()} tok</span>
-                    {sess.total_tool_calls > 0 && (
-                      <span>{sess.total_tool_calls} 次工具</span>
-                    )}
-                    {historyScope === 'all' && sess.owner_name && (
-                      <span>{sess.owner_name}</span>
-                    )}
-                    <span>{date(sess.updated_at)}</span>
-                  </div>
-                </button>
-                <Popconfirm
-                  title="删除这条历史对话？"
-                  okText="删除"
-                  cancelText="取消"
-                  onConfirm={async () => {
-                    await deleteKnowledgeSession(token, sess.id);
-                    if (activeSessionId === sess.id) clearConversation();
-                    loadSessions();
-                  }}
-                >
-                  <Button
-                    type="text"
-                    danger
-                    size="small"
-                    aria-label="删除对话"
-                    icon={<DeleteOutlined aria-hidden="true" />}
-                  />
-                </Popconfirm>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <Blank text="暂无历史对话，发送消息后将自动保存。" />
-        )}
-      </Drawer>
+        token={token}
+        isAdmin={isAdmin}
+        historyScope={historyScope}
+        loadingSessions={loadingSessions}
+        sessions={sessions}
+        activeSessionId={activeSessionId}
+        setHistoryOpen={setHistoryOpen}
+        setHistoryScope={setHistoryScope}
+        openHistorySession={openHistorySession}
+        clearConversation={clearConversation}
+        loadSessions={loadSessions}
+      />
 
       <UserProfileDrawer
         token={token}

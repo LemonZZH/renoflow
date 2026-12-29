@@ -252,6 +252,67 @@ def validate_spatial_plan(plan: dict[str, Any]) -> dict[str, Any]:
                     "燃气立管与表具严禁暗埋封死；由燃气公司专业人员改管、保压检漏并留存验收单。",
                     [str(cs.get("id") or "")] if cs.get("id") else [])
 
+    # 6. WALL_DEMOLITION_SAFETY — check demolished interior partitions touching wet/gas zones
+    room_by_id = {
+        str(r.get("id") or ""): r
+        for r in (plan.get("rooms") or [])
+        if isinstance(r, dict) and r.get("id")
+    }
+    seen_pairs: set[tuple[str, str]] = set()
+    for raw_key in (plan.get("demolished_walls") or []):
+        if not isinstance(raw_key, str):
+            continue
+        cleaned = raw_key.strip()
+        if cleaned.startswith("pair:"):
+            cleaned = cleaned[5:]
+        parts = [p.strip() for p in cleaned.split("|") if p.strip()]
+        if len(parts) != 2 or parts[0] == parts[1]:
+            continue
+        a_id, b_id = sorted(parts)
+        if (a_id, b_id) in seen_pairs or a_id not in room_by_id or b_id not in room_by_id:
+            continue
+        seen_pairs.add((a_id, b_id))
+        ra, rb = room_by_id[a_id], room_by_id[b_id]
+        # Verify geometric adjacency (touching along X or Z with ≥ 0.30m shared span)
+        ax, az, aw, ad = _num(ra.get("x")), _num(ra.get("z")), _num(ra.get("width")), _num(ra.get("depth"))
+        bx, bz, bw, bd = _num(rb.get("x")), _num(rb.get("z")), _num(rb.get("width")), _num(rb.get("depth"))
+        if None in (ax, az, aw, ad, bx, bz, bw, bd):
+            continue
+        assert ax is not None and az is not None and aw is not None and ad is not None
+        assert bx is not None and bz is not None and bw is not None and bd is not None
+        x_overlap = min(ax + aw / 2, bx + bw / 2) - max(ax - aw / 2, bx - bw / 2)
+        z_overlap = min(az + ad / 2, bz + bd / 2) - max(az - ad / 2, bz - bd / 2)
+        touch_x = abs(abs(ax - bx) - (aw + bw) / 2) <= 0.25 and z_overlap >= 0.30
+        touch_z = abs(abs(az - bz) - (ad + bd) / 2) <= 0.25 and x_overlap >= 0.30
+        if not (touch_x or touch_z):
+            continue
+
+        pair_rooms = (ra, rb)
+        for target_room, other_room in ((pair_rooms[0], pair_rooms[1]), (pair_rooms[1], pair_rooms[0])):
+            rtype = str(target_room.get("room_type") or "")
+            tname = str(target_room.get("name") or target_room.get("id") or "")
+            oname = str(other_room.get("name") or other_room.get("id") or "")
+            if rtype == "bathroom":
+                add(
+                    target_room,
+                    "WALL_DEMOLITION_SAFETY",
+                    "warning",
+                    f"{tname}与{oname}隔墙拆改须复核防水翻边",
+                    f"已标记拆除「{tname}」与「{oname}」之间的隔墙，卫浴湿区水汽及地面积水存在向相邻干区渗透风险。",
+                    "拆除前确认非承重墙，必须保留或重做高度 ≥30cm 止水坎与防水翻边，并通过 48h 闭水试验验收。",
+                    [f"pair:{a_id}|{b_id}"],
+                )
+            elif rtype == "kitchen":
+                add(
+                    target_room,
+                    "WALL_DEMOLITION_SAFETY",
+                    "warning",
+                    f"{tname}改为开放式布局须核验燃气通气规范",
+                    f"已标记拆除「{tname}」与「{oname}」隔墙形成开放式厨房，部分城市燃气公司对无实体隔断厨房不予通气。",
+                    "拆改前向当地燃气公司确认通气审批要求，可加装联动透明移门或改用电陶/电磁灶并配置联动报警切断阀。",
+                    [f"pair:{a_id}|{b_id}"],
+                )
+
     errors = sum(1 for i in issues if i["severity"] == "error")
     warnings = sum(1 for i in issues if i["severity"] == "warning")
     return {
@@ -260,7 +321,7 @@ def validate_spatial_plan(plan: dict[str, Any]) -> dict[str, Any]:
         "total_issues": len(issues),
         "error_count": errors,
         "warning_count": warnings,
-        "rules_checked": 5,
+        "rules_checked": 6,
         "issues": issues,
     }
 

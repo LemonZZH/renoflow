@@ -95,6 +95,13 @@ export const FLOOR_MATERIAL_PRESETS: FloorMaterialPreset[] = [
 ];
 export type WallSide = 'north' | 'south' | 'west' | 'east';
 
+/** Canonical sorted key identifying the shared interior partition wall between two adjacent rooms. */
+export function wallPairKey(roomIdA: string, roomIdB: string): string {
+  return roomIdA <= roomIdB
+    ? `pair:${roomIdA}|${roomIdB}`
+    : `pair:${roomIdB}|${roomIdA}`;
+}
+
 export type ModelId =
   | 'sofa'
   | 'armchair'
@@ -1028,6 +1035,9 @@ export function normalizeSpatialPlan(
     const fbById = new Map(fallback.rooms.map((r) => [r.id, r]));
     return {
       ...remote,
+      demolished_walls: Array.isArray(remote.demolished_walls)
+        ? remote.demolished_walls
+        : [],
       rooms: remote.rooms.map((r) => {
         const fbRoom = fbById.get(r.id);
         return {
@@ -1683,6 +1693,7 @@ export function buildFallbackSpatialPlan(
     total_area_sqm: totalArea,
     style: styleText,
     rooms,
+    demolished_walls: [],
     summary: {
       overall_progress_pct: avgProgress,
       room_count: rooms.length,

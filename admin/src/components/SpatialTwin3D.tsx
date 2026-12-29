@@ -95,8 +95,12 @@ export default function SpatialTwin3D({
   const [plan, setPlan] = useState<SpatialPlan>(() =>
     buildFallbackSpatialPlan(projectId, detail),
   );
-  const [undoStack, setUndoStack] = useState<SpatialRoom[][]>([]);
-  const [redoStack, setRedoStack] = useState<SpatialRoom[][]>([]);
+  const [undoStack, setUndoStack] = useState<
+    { rooms: SpatialRoom[]; demolished_walls: string[] }[]
+  >([]);
+  const [redoStack, setRedoStack] = useState<
+    { rooms: SpatialRoom[]; demolished_walls: string[] }[]
+  >([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -151,20 +155,61 @@ export default function SpatialTwin3D({
 
   const commitRooms = useCallback((updater: (rooms: SpatialRoom[]) => SpatialRoom[]) => {
     setPlan((prev) => {
-      setUndoStack((u) => [...u.slice(-29), prev.rooms]);
+      setUndoStack((u) => [
+        ...u.slice(-29),
+        { rooms: prev.rooms, demolished_walls: prev.demolished_walls || [] },
+      ]);
       setRedoStack([]);
       return { ...prev, rooms: updater(prev.rooms) };
     });
     setDirty(true);
   }, []);
 
+  const handleToggleDemolishWall = useCallback(
+    (pairKey: string, label: string) => {
+      let nextRemoved = false;
+      setPlan((prev) => {
+        const cur = prev.demolished_walls || [];
+        setUndoStack((u) => [
+          ...u.slice(-29),
+          { rooms: prev.rooms, demolished_walls: cur },
+        ]);
+        setRedoStack([]);
+        const exists = cur.includes(pairKey);
+        nextRemoved = !exists;
+        const nextWalls = exists
+          ? cur.filter((k) => k !== pairKey)
+          : [...cur, pairKey];
+        return { ...prev, demolished_walls: nextWalls };
+      });
+      setDirty(true);
+      if (nextRemoved) {
+        message.success(`已拆除「${label}」非承重隔墙，3D 空间已开放打通`);
+      } else {
+        message.info(`已恢复「${label}」室内隔墙`);
+      }
+    },
+    [message],
+  );
+
+  const handleLoadBearingAttempt = useCallback(() => {
+    message.warning('外墙为承重结构，受建筑规范保护严禁拆改');
+  }, [message]);
+
   const handleUndo = useCallback(() => {
     setUndoStack((prevUndo) => {
       if (!prevUndo.length) return prevUndo;
       const last = prevUndo[prevUndo.length - 1];
       setPlan((cur) => {
-        setRedoStack((r) => [...r.slice(-29), cur.rooms]);
-        return { ...cur, rooms: last };
+        setRedoStack((r) => [
+          ...r.slice(-29),
+          { rooms: cur.rooms, demolished_walls: cur.demolished_walls || [] },
+        ]);
+        return {
+          ...cur,
+          rooms: last.rooms,
+          demolished_walls: last.demolished_walls,
+        };
       });
       setDirty(true);
       return prevUndo.slice(0, -1);
@@ -176,8 +221,15 @@ export default function SpatialTwin3D({
       if (!prevRedo.length) return prevRedo;
       const next = prevRedo[prevRedo.length - 1];
       setPlan((cur) => {
-        setUndoStack((u) => [...u.slice(-29), cur.rooms]);
-        return { ...cur, rooms: next };
+        setUndoStack((u) => [
+          ...u.slice(-29),
+          { rooms: cur.rooms, demolished_walls: cur.demolished_walls || [] },
+        ]);
+        return {
+          ...cur,
+          rooms: next.rooms,
+          demolished_walls: next.demolished_walls,
+        };
       });
       setDirty(true);
       return prevRedo.slice(0, -1);
@@ -367,6 +419,7 @@ export default function SpatialTwin3D({
           total_area_sqm: target.total_area_sqm,
           unit: target.unit || 'm',
           rooms: target.rooms,
+          demolished_walls: target.demolished_walls || [],
         });
         setValidation(report);
         if (!silent) {
@@ -566,6 +619,7 @@ export default function SpatialTwin3D({
         total_area_sqm: plan.total_area_sqm,
         unit: plan.unit || 'm',
         rooms: plan.rooms,
+        demolished_walls: plan.demolished_walls || [],
       });
       setPlan(saved);
       setDirty(false);
@@ -1004,6 +1058,8 @@ export default function SpatialTwin3D({
               onSelectFurniture={setSelectedItem}
               onMoveFurniture={handleMoveFurniture}
               onRotateFurniture={handleRotateFurniture}
+              onToggleDemolishWall={handleToggleDemolishWall}
+              onLoadBearingAttempt={handleLoadBearingAttempt}
             />
           )}
 
@@ -1133,8 +1189,8 @@ export default function SpatialTwin3D({
               {webglFailed
                 ? '2D 交互平面（兼容模式）'
                 : viewMode === '3d'
-                  ? `PBR 3D · ${wallMode === 'full' ? '全高墙' : '剖切墙'} · ${nightMode ? '夜景' : formatSunHour(sunHour)} · ${plan.rooms.length} 空间 · ${totalPins} 点位`
-                  : `2D 建筑平面 · ${plan.rooms.length} 空间 · ${totalPins} 点位`}
+                  ? `PBR 3D · ${wallMode === 'full' ? '全高墙' : '剖切墙'} · ${nightMode ? '夜景' : formatSunHour(sunHour)} · ${plan.rooms.length} 空间 · ${totalPins} 点位${(plan.demolished_walls?.length || 0) > 0 ? ` · 拆改 ${plan.demolished_walls?.length} 面墙` : ''}`
+                  : `2D 建筑平面 · ${plan.rooms.length} 空间 · ${totalPins} 点位${(plan.demolished_walls?.length || 0) > 0 ? ` · 拆改 ${plan.demolished_walls?.length} 面墙` : ''}`}
             </span>
           </div>
         </div>

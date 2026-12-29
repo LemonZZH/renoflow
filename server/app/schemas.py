@@ -392,6 +392,7 @@ class SpatialPlanOut(BaseModel):
     total_area_sqm: float
     style: str
     rooms: list[SpatialRoom]
+    demolished_walls: list[str] = Field(default_factory=list)
     summary: dict[str, Any] = Field(default_factory=dict)
     validation: dict[str, Any] = Field(default_factory=dict)
 
@@ -402,6 +403,7 @@ class SpatialPlanUpdate(Input):
     total_area_sqm: float | None = Field(default=None, gt=0, le=2000)
     style: str | None = Field(default=None, max_length=80)
     rooms: list[SpatialRoom] = Field(min_length=1, max_length=24)
+    demolished_walls: list[str] = Field(default_factory=list, max_length=64)
 
 
 ServiceTier = Literal["standard", "vip_patrol"]

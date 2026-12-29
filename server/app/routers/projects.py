@@ -361,6 +361,7 @@ def update_spatial_plan(
     audit(db, user, "update_spatial_plan", project, {
         "version": plan.version,
         "rooms": len(plan.rooms),
+        "demolished_walls": len(plan.demolished_walls),
         "overall_progress_pct": plan.summary.get("overall_progress_pct"),
     })
     db.commit()
@@ -376,9 +377,15 @@ def validate_project_spatial_plan(
 ):
     project = owned(db, m.Project, project_id, user)
     if body is not None:
-        return validate_spatial_plan({"rooms": [r.model_dump(mode="json") for r in body.rooms]})
+        return validate_spatial_plan({
+            "rooms": [r.model_dump(mode="json") for r in body.rooms],
+            "demolished_walls": body.demolished_walls,
+        })
     plan = get_project_spatial_plan(db, project, include_draft_changes=user.role != "customer")
-    return validate_spatial_plan({"rooms": [r.model_dump(mode="json") for r in plan.rooms]})
+    return validate_spatial_plan({
+        "rooms": [r.model_dump(mode="json") for r in plan.rooms],
+        "demolished_walls": plan.demolished_walls,
+    })
 
 
 @router.get("/projects/{project_id}/handover-dossier")
