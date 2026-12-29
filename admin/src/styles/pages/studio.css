@@ -2363,3 +2363,328 @@
   opacity: 0;
   cursor: ew-resize;
 }
+
+/* Multi-Scheme A/B Comparison Bar & Floorplan Import Modal & Room Dim Editor */
+.spatial-schemes-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.spatial-schemes-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.spatial-schemes-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-secondary);
+}
+
+.spatial-schemes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.spatial-scheme-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface-subtle);
+}
+
+.spatial-scheme-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.spatial-scheme-card-top strong {
+  font-size: 13px;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.spatial-scheme-card-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.spatial-scheme-card-meta strong {
+  color: var(--ink);
+}
+
+.spatial-scheme-card-meta small.is-up {
+  color: #C83E2B;
+}
+
+.spatial-scheme-card-meta small.is-down {
+  color: #1F6F4A;
+}
+
+.spatial-scheme-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.spatial-dim-mm-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.spatial-dim-mm-grid small {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 3px;
+}
+
+.spatial-add-room-inline {
+  margin-top: 8px;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px dashed var(--line);
+  background: var(--surface);
+}
+
+.spatial-import-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.spatial-import-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.spatial-import-controls label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  margin-bottom: 4px;
+}
+
+.spatial-import-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.spatial-import-preview img {
+  max-height: 180px;
+  max-width: 100%;
+  border-radius: 8px;
+  object-fit: contain;
+}
+
+.spatial-import-preview span {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.spatial-import-result {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.spatial-import-room-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 8px;
+}
+
+.spatial-import-room-chip {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.spatial-import-room-chip strong {
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.spatial-import-room-chip span {
+  font-size: 11.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Construction Gantt Timeline (DESIGN.md Swiss Graphite) */
+.gantt-card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.gantt-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gantt-scale-header {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  gap: 14px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.gantt-day-ticks {
+  display: flex;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+
+.gantt-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.gantt-row {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  gap: 14px;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.gantt-row:last-child {
+  border-bottom: none;
+}
+
+.gantt-label-col {
+  min-width: 0;
+}
+
+.gantt-stage-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.gantt-critical-tag {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #C83E2B;
+  border: 1px solid #F5C2C0;
+  background: #FEF2F2;
+  padding: 0 5px;
+  border-radius: 4px;
+  line-height: 1.5;
+  flex-shrink: 0;
+}
+
+.gantt-label-col small {
+  display: block;
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.gantt-track-rail {
+  position: relative;
+  height: 26px;
+  border-radius: 6px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+}
+
+.gantt-bar {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #E4E4E7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gantt-bar.is-done {
+  background: #1F6F4A;
+}
+
+.gantt-bar.is-in_progress {
+  background: #3F3F46;
+}
+
+.gantt-bar-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  background: #141416;
+  opacity: 0.45;
+}
+
+.gantt-bar.is-done .gantt-bar-fill {
+  display: none;
+}
+
+.gantt-bar-text {
+  position: relative;
+  z-index: 1;
+  font-size: 11px;
+  font-weight: 600;
+  color: #141416;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.gantt-bar.is-done .gantt-bar-text,
+.gantt-bar.is-in_progress .gantt-bar-text {
+  color: #FFFFFF;
+}
+
+@media (max-width: 768px) {
+  .gantt-scale-header,
+  .gantt-row {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+}

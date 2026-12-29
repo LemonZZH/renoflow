@@ -2,6 +2,7 @@ import {
   AimOutlined,
   BorderOutlined,
   CameraOutlined,
+  CloudUploadOutlined,
   CompassOutlined,
   CodeSandboxOutlined,
   CopyOutlined,
@@ -26,13 +27,16 @@ import type * as THREE from 'three';
 import {
   type Detail,
   getSpatialPlan,
+  type SpatialDesignScheme,
   type SpatialPlan,
   type SpatialRoom,
   type SpatialValidationReport,
   updateSpatialPlan,
   validateSpatialPlan,
 } from '@/services/api';
+import DesignSchemesBar from './spatial/DesignSchemesBar';
 import Floorplan2D from './spatial/Floorplan2D';
+import FloorplanImportModal from './spatial/FloorplanImportModal';
 import RoomInspector from './spatial/RoomInspector';
 import SpatialCopilotBar from './spatial/SpatialCopilotBar';
 import { exportSpatialBoqCsv } from './spatial/boqExport';
@@ -48,6 +52,7 @@ import {
   type CameraPreset,
   CONCEALED_SYSTEM_META,
   computePlanMetrics,
+  computeRoomBudgetEstimate,
   type FloatingPinRef,
   getValidationBadge,
   LAYER_OPTIONS,
@@ -137,6 +142,7 @@ export default function SpatialTwin3D({
   );
   const [validating, setValidating] = useState(false);
   const [validationOpen, setValidationOpen] = useState(false);
+  const [importModalOpen, setImportModalOpen] = useState(false);
 
   const mountRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<StudioEngineHandle | null>(null);
@@ -256,6 +262,99 @@ export default function SpatialTwin3D({
   const handleExportBoq = () => {
     exportSpatialBoqCsv(plan, projectName);
     message.success('已导出标准化 BOQ 报价与工程量清单 (.csv，含 5% 地材损耗)。');
+  };
+
+  const totalEstimatedBudget = useMemo(
+    () =>
+      plan.rooms.reduce(
+        (sum, r) =>
+          sum + (r.budget_estimate_yuan || computeRoomBudgetEstimate(r)),
+        0,
+      ),
+    [plan.rooms],
+  );
+
+  const handleSaveScheme = (name: string) => {
+    const scheme: SpatialDesignScheme = {
+      id: `scheme-${Date.now().toString(36)}`,
+      name,
+      style: plan.style,
+      total_area_sqm: plan.total_area_sqm,
+      estimated_budget_yuan: totalEstimatedBudget,
+      validation_score: validation?.score ?? 100,
+      demolished_walls: [...(plan.demolished_walls || [])],
+      rooms: plan.rooms.map((r) => ({ ...r })),
+      created_at: new Date().toISOString(),
+    };
+    setPlan((prev) => ({
+      ...prev,
+      schemes: [...(prev.schemes || []).slice(-7), scheme],
+    }));
+    setDirty(true);
+    message.success(`已保存方案快照「${name}」（点击右侧保存将同步至服务端）。`);
+  };
+
+  const handleLoadScheme = (scheme: SpatialDesignScheme) => {
+    handleApplyAiMutation({
+      rooms: scheme.rooms,
+      demolished_walls: scheme.demolished_walls,
+    });
+    setSelectedRoomId(scheme.rooms[0]?.id || '');
+    message.success(`已切换至「${scheme.name}」（可按 Ctrl/⌘+Z 返回上一布局）。`);
+  };
+
+  const handleDeleteScheme = (schemeId: string) => {
+    setPlan((prev) => ({
+      ...prev,
+      schemes: (prev.schemes || []).filter((sc) => sc.id !== schemeId),
+    }));
+    setDirty(true);
+  };
+
+  const handleAddRoom = (name: string, roomType: SpatialRoom['room_type']) => {
+    const newId = `room-${Date.now().toString(36)}`;
+    const width = roomType === 'bathroom' ? 2.4 : 3.2;
+    const depth = roomType === 'balcony' ? 1.6 : 3.0;
+    const x = Number((planMetrics.maxX + width / 2).toFixed(2));
+    const z = Number(planMetrics.cz.toFixed(2));
+    const area = Number((width * depth).toFixed(1));
+    const newRoom: SpatialRoom = {
+      id: newId,
+      name,
+      room_type: roomType,
+      x,
+      z,
+      width,
+      depth,
+      height: 2.8,
+      area_sqm: area,
+      budget_estimate_yuan: Math.round(area * 1380),
+      phase: 'demolition',
+      progress_pct: 10,
+      material_note: '新建自定义空间，可在硬软装页签配置地材与家具 SKU',
+      color_hint: '#E8DFD3',
+      hard_finish: {
+        floor_material: '原木橡木地板',
+        wall_finish: '暖白哑光乳胶漆',
+        ceiling_type: '极简边吊',
+        style_palette: plan.style,
+        unit_price_per_sqm: 1380,
+      },
+      catalog_items: [],
+      concealed_systems: [],
+      pins: [],
+    };
+    commitRooms((rooms) => [...rooms, newRoom]);
+    setSelectedRoomId(newId);
+    message.success(`已新增空间「${name}」（${Math.round(width * 1000)}×${Math.round(depth * 1000)}mm）。`);
+  };
+
+  const handleDeleteRoom = (roomId: string) => {
+    if (plan.rooms.length <= 1) return;
+    const remaining = plan.rooms.filter((r) => r.id !== roomId);
+    commitRooms(() => remaining);
+    setSelectedRoomId(remaining[0]?.id || '');
+    message.info('已移除该空间（可按 Ctrl/⌘+Z 撤销）。');
   };
 
   const handleUndo = useCallback(() => {
@@ -678,10 +777,13 @@ export default function SpatialTwin3D({
     try {
       const saved = await updateSpatialPlan(token, projectId, {
         style: plan.style,
-        total_area_sqm: plan.total_area_sqm,
+        total_area_sqm: Number(
+          plan.rooms.reduce((s, r) => s + (r.area_sqm || 0), 0).toFixed(1),
+        ),
         unit: plan.unit || 'm',
         rooms: plan.rooms,
         demolished_walls: plan.demolished_walls || [],
+        schemes: plan.schemes || [],
       });
       setPlan(saved);
       setDirty(false);
@@ -912,6 +1014,18 @@ export default function SpatialTwin3D({
               </Tooltip>
             </>
           )}
+          {editable && isStaff && (
+            <Tooltip title="上传 2D 户型图或手绘草图自动生成可编辑 2D/3D 空间">
+              <Button
+                size="small"
+                data-testid="open-floorplan-import-btn"
+                icon={<CloudUploadOutlined aria-hidden="true" />}
+                onClick={() => setImportModalOpen(true)}
+              >
+                导入户型图
+              </Button>
+            </Tooltip>
+          )}
           <Tooltip title="导出当前 2D/3D 图纸 PNG">
             <Button
               size="small"
@@ -1073,6 +1187,15 @@ export default function SpatialTwin3D({
           onApplyMutation={handleApplyAiMutation}
         />
       )}
+
+      <DesignSchemesBar
+        schemes={plan.schemes || []}
+        currentBudgetYuan={totalEstimatedBudget}
+        editable={editable && isStaff}
+        onSaveScheme={handleSaveScheme}
+        onLoadScheme={handleLoadScheme}
+        onDeleteScheme={handleDeleteScheme}
+      />
 
       {validationOpen && validation && (
         <section
@@ -1298,12 +1421,37 @@ export default function SpatialTwin3D({
           dirty={dirty}
           saving={saving}
           viewLayer={viewLayer}
+          roomCount={plan.rooms.length}
           onChangeViewLayer={setViewLayer}
           validationIssues={selectedRoomIssues}
           onUpdateRoom={updateSelectedRoom}
+          onAddRoom={handleAddRoom}
+          onDeleteRoom={handleDeleteRoom}
           onSave={() => void handleSave()}
         />
       </div>
+
+      <FloorplanImportModal
+        open={importModalOpen}
+        projectId={projectId}
+        token={token}
+        defaultAreaSqm={plan.total_area_sqm || 108}
+        defaultStyle={plan.style || '现代原木简约'}
+        onClose={() => setImportModalOpen(false)}
+        onApplyImported={(imported) => {
+          handleApplyAiMutation({
+            rooms: imported.rooms,
+            demolished_walls: [],
+            validation: imported.validation,
+          });
+          setPlan((prev) => ({
+            ...prev,
+            style: imported.style,
+            total_area_sqm: imported.total_area_sqm,
+          }));
+          setSelectedRoomId(imported.rooms[0]?.id || '');
+        }}
+      />
     </div>
   );
 }

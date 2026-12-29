@@ -1038,6 +1038,7 @@ export function normalizeSpatialPlan(
       demolished_walls: Array.isArray(remote.demolished_walls)
         ? remote.demolished_walls
         : [],
+      schemes: Array.isArray(remote.schemes) ? remote.schemes : [],
       rooms: remote.rooms.map((r) => {
         const fbRoom = fbById.get(r.id);
         return {
@@ -1694,6 +1695,7 @@ export function buildFallbackSpatialPlan(
     style: styleText,
     rooms,
     demolished_walls: [],
+    schemes: [],
     summary: {
       overall_progress_pct: avgProgress,
       room_count: rooms.length,

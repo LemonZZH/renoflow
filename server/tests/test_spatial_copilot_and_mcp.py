@@ -146,3 +146,113 @@ def test_mcp_spatial_bom_and_compliance_tools_with_rbac(client):
     )
     assert denied_res.status_code == 200
     assert denied_res.json()["result"]["isError"] is True
+
+
+def test_floorplan_image_import_and_design_schemes_persistence(client):
+    from io import BytesIO
+    from PIL import Image
+
+    staff_h, owner_h, _ = _seed_workspace("org-floorplan-import")
+    seed = client.post(f"{P}/projects/seed-showcase", headers=staff_h)
+    assert seed.status_code == 201
+    pid = seed.json()["project_id"]
+
+    # Create a valid real PNG floorplan sketch in memory (wide 1200x800 aspect ratio)
+    buf = BytesIO()
+    Image.new("RGB", (1200, 800), color=(246, 246, 247)).save(buf, format="PNG")
+    png_bytes = buf.getvalue()
+
+    # Customer cannot import floorplans
+    denied = client.post(
+        f"{P}/projects/{pid}/spatial-plan/import-floorplan",
+        headers=owner_h,
+        files={"file": ("plan.png", png_bytes, "image/png")},
+        data={"target_area_sqm": "62", "style": "现代原木"},
+    )
+    assert denied.status_code == 403
+
+    # Invalid non-image payload returns 400 cleanly
+    bad = client.post(
+        f"{P}/projects/{pid}/spatial-plan/import-floorplan",
+        headers=staff_h,
+        files={"file": ("not_image.png", b"hello-not-a-png", "image/png")},
+    )
+    assert bad.status_code == 400
+
+    # Staff preview import with target_area_sqm=60 selects compact 1BR template scaled accurately
+    preview = client.post(
+        f"{P}/projects/{pid}/spatial-plan/import-floorplan",
+        headers=staff_h,
+        files={"file": ("apt_60.png", png_bytes, "image/png")},
+        data={"target_area_sqm": "60", "style": "现代极简", "apply": "false"},
+    )
+    assert preview.status_code == 200, preview.text
+    p_data = preview.json()
+    assert p_data["extraction_mode"] in {"vision_vlm", "aspect_template_fallback"}
+    assert p_data["image_width"] == 1200
+    assert p_data["image_height"] == 800
+    assert p_data["applied"] is False
+    assert 52.0 <= p_data["total_area_sqm"] <= 68.0
+    assert len(p_data["rooms"]) == 4
+    assert p_data["validation"]["rules_checked"] == 6
+
+    # Staff apply=true persists imported floorplan
+    applied = client.post(
+        f"{P}/projects/{pid}/spatial-plan/import-floorplan",
+        headers=staff_h,
+        files={"file": ("suite_132.png", png_bytes, "image/png")},
+        data={"target_area_sqm": "132", "style": "大横厅极简", "apply": "true"},
+    )
+    assert applied.status_code == 200, applied.text
+    a_data = applied.json()
+    assert a_data["applied"] is True
+    assert len(a_data["rooms"]) == 6
+
+    # Persist Design Schemes A/B and confirm subsequent PUT without schemes preserves them
+    cur_plan = client.get(f"{P}/projects/{pid}/spatial-plan", headers=staff_h).json()
+    scheme_a = {
+        "id": "scheme-a",
+        "name": "方案 A · 保留隔墙标准版",
+        "note": "封闭厨房，保留完整动静分区",
+        "style": cur_plan["style"],
+        "total_area_sqm": cur_plan["total_area_sqm"],
+        "estimated_budget_yuan": 185000,
+        "validation_score": cur_plan["validation"]["score"],
+        "demolished_walls": [],
+        "rooms": cur_plan["rooms"],
+        "created_at": "2026-12-29T15:20:00Z",
+    }
+    scheme_b = {
+        **scheme_a,
+        "id": "scheme-b",
+        "name": "方案 B · 开放式客餐厨版",
+        "note": "打通客厅与厨房隔墙",
+        "estimated_budget_yuan": 188500,
+        "demolished_walls": ["pair:kitchen|living-dining"],
+    }
+    saved = client.put(
+        f"{P}/projects/{pid}/spatial-plan",
+        headers=staff_h,
+        json={
+            "style": cur_plan["style"],
+            "rooms": cur_plan["rooms"],
+            "demolished_walls": ["pair:kitchen|living-dining"],
+            "schemes": [scheme_a, scheme_b],
+        },
+    )
+    assert saved.status_code == 200, saved.text
+    assert len(saved.json()["schemes"]) == 2
+
+    # Subsequent PUT omitting `schemes` preserves previously saved A/B schemes
+    saved2 = client.put(
+        f"{P}/projects/{pid}/spatial-plan",
+        headers=staff_h,
+        json={
+            "style": cur_plan["style"],
+            "rooms": cur_plan["rooms"],
+            "demolished_walls": [],
+        },
+    )
+    assert saved2.status_code == 200
+    assert len(saved2.json()["schemes"]) == 2
+    assert {sc["id"] for sc in saved2.json()["schemes"]} == {"scheme-a", "scheme-b"}

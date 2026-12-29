@@ -891,6 +891,7 @@ def build_default_spatial_plan(
         style=style,
         rooms=rooms,
         demolished_walls=[],
+        schemes=[],
         summary=compute_spatial_summary(rooms),
         validation=validation,
     )
@@ -917,6 +918,18 @@ def _normalize_demolished_walls(raw: Any, room_ids: set[str]) -> list[str]:
     return sorted(seen)
 
 
+def _parse_schemes(raw: Any) -> list[s.SpatialDesignScheme]:
+    if not isinstance(raw, list):
+        return []
+    out: list[s.SpatialDesignScheme] = []
+    for item in raw[:8]:
+        try:
+            out.append(s.SpatialDesignScheme.model_validate(item))
+        except Exception:
+            continue
+    return out
+
+
 def get_project_spatial_plan(
     db: Session,
     project: m.Project,
@@ -929,6 +942,7 @@ def get_project_spatial_plan(
         rooms = [s.SpatialRoom.model_validate(r) for r in stored["rooms"]]
         room_ids = {r.id for r in rooms}
         demolished_walls = _normalize_demolished_walls(stored.get("demolished_walls"), room_ids)
+        schemes = _parse_schemes(stored.get("schemes"))
         total_area = float(stored.get("total_area_sqm") or round(sum(r.area_sqm for r in rooms), 1))
         validation = validate_spatial_plan({
             "rooms": [r.model_dump(mode="json") for r in rooms],
@@ -943,6 +957,7 @@ def get_project_spatial_plan(
             style=str(stored.get("style") or "现代原木简约"),
             rooms=rooms,
             demolished_walls=demolished_walls,
+            schemes=schemes,
             summary=compute_spatial_summary(rooms),
             validation=validation,
         )
@@ -974,6 +989,11 @@ def save_project_spatial_plan(
 
     room_ids = {r.id for r in normalized_rooms}
     demolished_walls = _normalize_demolished_walls(body.demolished_walls, room_ids)
+    schemes = (
+        list(body.schemes)[:8]
+        if body.schemes is not None
+        else _parse_schemes(prev.get("schemes"))
+    )
     total_area = (
         round(body.total_area_sqm, 1)
         if body.total_area_sqm is not None
@@ -990,6 +1010,7 @@ def save_project_spatial_plan(
         "style": style,
         "rooms": rooms_payload,
         "demolished_walls": demolished_walls,
+        "schemes": [sc.model_dump(mode="json") for sc in schemes],
     }
     project.spatial_plan_json = payload
     validation = validate_spatial_plan({
@@ -1005,6 +1026,7 @@ def save_project_spatial_plan(
         style=style,
         rooms=normalized_rooms,
         demolished_walls=demolished_walls,
+        schemes=schemes,
         summary=summary,
         validation=validation,
     )

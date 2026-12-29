@@ -28,6 +28,7 @@ import {
   post,
   type Task,
 } from '@/services/api';
+import ConstructionGantt from './studio/ConstructionGantt';
 import AnalysisReview from './AnalysisReview';
 import { Blank, downloadAsset, SectionTitle, Status, useJob } from './common';
 export function ProjectOverview({
@@ -383,6 +384,7 @@ export function TaskPanel({ d, reload }: { d: Detail; reload: () => void }) {
   const { run, busy } = useJob();
   return (
     <>
+      <ConstructionGantt tasks={d.tasks} />
       <div className="desktop-task-table">
         <ProTable<Task>
           rowKey="id"

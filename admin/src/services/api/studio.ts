@@ -354,6 +354,18 @@ export type HandoverDossier = {
   changes?: HandoverChangeItem[];
   warranty_terms?: string[];
 };
+export type SpatialDesignScheme = {
+  id: string;
+  name: string;
+  note?: string;
+  style?: string;
+  total_area_sqm: number;
+  estimated_budget_yuan: number;
+  validation_score: number;
+  demolished_walls: string[];
+  rooms: SpatialRoom[];
+  created_at?: string;
+};
 export type SpatialPlan = {
   project_id: string;
   version: number;
@@ -363,6 +375,7 @@ export type SpatialPlan = {
   style: string;
   rooms: SpatialRoom[];
   demolished_walls?: string[];
+  schemes?: SpatialDesignScheme[];
   summary?: SpatialPlanSummary;
   validation?: SpatialValidationReport;
 };
@@ -372,6 +385,21 @@ export type SpatialPlanUpdatePayload = {
   unit?: string;
   rooms: SpatialRoom[];
   demolished_walls?: string[];
+  schemes?: SpatialDesignScheme[];
+};
+export type FloorplanImportResult = {
+  extraction_mode: 'vision_vlm' | 'aspect_template_fallback';
+  template_name: string;
+  image_width: number;
+  image_height: number;
+  aspect_ratio: number;
+  total_area_sqm: number;
+  style: string;
+  notice: string;
+  rooms: SpatialRoom[];
+  demolished_walls: string[];
+  validation?: SpatialValidationReport;
+  applied: boolean;
 };
 export type SpatialAiCommandAction = {
   op: string;
@@ -435,6 +463,18 @@ export const runSpatialAiCommand = (
     '/projects/' + encodeURIComponent(projectId) + '/spatial-plan/ai-command',
     token,
     payload,
+  );
+export const importFloorplanImage = (
+  token: string,
+  projectId: string,
+  formData: FormData,
+) =>
+  post<FloorplanImportResult>(
+    '/projects/' +
+      encodeURIComponent(projectId) +
+      '/spatial-plan/import-floorplan',
+    token,
+    formData,
   );
 export const getHandoverDossier = (projectId: string, token: string) =>
   api<HandoverDossier>(

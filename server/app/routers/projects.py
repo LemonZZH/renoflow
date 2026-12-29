@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Body, Depends, HTTPException, Request
+from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, Request, UploadFile
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -21,6 +21,7 @@ from ..deps import (
     run_analysis,
 )
 from ..services.agent import generate_client_update
+from ..services.floorplan_importer import import_floorplan_image
 from ..services.handover import build_handover_dossier
 from ..services.showcase import seed_flagship_showcase
 from ..services.spatial import get_project_spatial_plan, save_project_spatial_plan
@@ -418,6 +419,53 @@ def run_spatial_ai_command(
         })
         db.commit()
     return s.SpatialAiCommandOut(**result)
+
+
+@router.post("/projects/{project_id}/spatial-plan/import-floorplan", response_model=s.FloorplanImportOut)
+async def import_project_floorplan_image(
+    project_id: str,
+    file: UploadFile = File(...),
+    target_area_sqm: float | None = Form(default=None),
+    style: str = Form(default="现代原木简约"),
+    apply: bool = Form(default=False),
+    user: CurrentUser = Depends(require_staff),
+    db: Session = Depends(get_db),
+):
+    project = owned(db, m.Project, project_id, user)
+    raw_bytes = await file.read()
+    try:
+        parsed = import_floorplan_image(
+            raw_bytes,
+            file.filename or "floorplan.png",
+            target_area_sqm=target_area_sqm,
+            style=style,
+            provider=get_provider(),
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+    applied = False
+    if apply:
+        save_project_spatial_plan(
+            project,
+            s.SpatialPlanUpdate(
+                style=parsed["style"],
+                unit="m",
+                total_area_sqm=parsed["total_area_sqm"],
+                rooms=parsed["rooms"],
+                demolished_walls=[],
+            ),
+        )
+        audit(db, user, "import_floorplan_image", project, {
+            "extraction_mode": parsed["extraction_mode"],
+            "template_name": parsed["template_name"],
+            "rooms": len(parsed["rooms"]),
+            "total_area_sqm": parsed["total_area_sqm"],
+        })
+        db.commit()
+        applied = True
+
+    return s.FloorplanImportOut(**parsed, applied=applied)
 
 
 @router.get("/projects/{project_id}/handover-dossier")

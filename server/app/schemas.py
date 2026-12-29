@@ -384,6 +384,19 @@ class SpatialRoom(Input):
     concealed_systems: list[dict[str, Any]] = Field(default_factory=list, max_length=20)
 
 
+class SpatialDesignScheme(BaseModel):
+    id: str = Field(min_length=1, max_length=64)
+    name: str = Field(min_length=1, max_length=80)
+    note: str = Field(default="", max_length=240)
+    style: str = Field(default="现代原木简约", max_length=80)
+    total_area_sqm: float = Field(gt=0, le=2000)
+    estimated_budget_yuan: int = Field(default=0, ge=0)
+    validation_score: int = Field(default=100, ge=0, le=100)
+    demolished_walls: list[str] = Field(default_factory=list, max_length=64)
+    rooms: list[SpatialRoom] = Field(min_length=1, max_length=24)
+    created_at: str = Field(default="", max_length=64)
+
+
 class SpatialPlanOut(BaseModel):
     project_id: str
     version: int = 1
@@ -393,6 +406,7 @@ class SpatialPlanOut(BaseModel):
     style: str
     rooms: list[SpatialRoom]
     demolished_walls: list[str] = Field(default_factory=list)
+    schemes: list[SpatialDesignScheme] = Field(default_factory=list)
     summary: dict[str, Any] = Field(default_factory=dict)
     validation: dict[str, Any] = Field(default_factory=dict)
 
@@ -404,6 +418,22 @@ class SpatialPlanUpdate(Input):
     style: str | None = Field(default=None, max_length=80)
     rooms: list[SpatialRoom] = Field(min_length=1, max_length=24)
     demolished_walls: list[str] = Field(default_factory=list, max_length=64)
+    schemes: list[SpatialDesignScheme] | None = Field(default=None, max_length=8)
+
+
+class FloorplanImportOut(BaseModel):
+    extraction_mode: Literal["vision_vlm", "aspect_template_fallback"]
+    template_name: str
+    image_width: int
+    image_height: int
+    aspect_ratio: float
+    total_area_sqm: float
+    style: str
+    notice: str
+    rooms: list[SpatialRoom]
+    demolished_walls: list[str] = Field(default_factory=list)
+    validation: dict[str, Any] = Field(default_factory=dict)
+    applied: bool = False
 
 
 class SpatialAiCommandIn(Input):

@@ -15,6 +15,7 @@ import {
   Badge,
   Button,
   Input,
+  InputNumber,
   Progress,
   Segmented,
   Select,
@@ -65,8 +66,11 @@ export interface RoomInspectorProps {
   saving: boolean;
   viewLayer?: ViewLayerMode;
   validationIssues?: SpatialValidationIssue[];
+  roomCount?: number;
   onChangeViewLayer?: (mode: ViewLayerMode) => void;
   onUpdateRoom: (patchFields: Partial<SpatialRoom>) => void;
+  onAddRoom?: (name: string, roomType: SpatialRoom['room_type']) => void;
+  onDeleteRoom?: (roomId: string) => void;
   onSave: () => void;
 }
 
@@ -89,13 +93,20 @@ export default function RoomInspector({
   saving,
   viewLayer = 'surface',
   validationIssues = [],
+  roomCount = 1,
   onChangeViewLayer,
   onUpdateRoom,
+  onAddRoom,
+  onDeleteRoom,
   onSave,
 }: RoomInspectorProps) {
   const canEdit = editable && isStaff;
   const [activeTab, setActiveTab] = useState<InspectorTab>('progress');
   const [catalogOpen, setCatalogOpen] = useState(false);
+  const [addingRoom, setAddingRoom] = useState(false);
+  const [newRoomName, setNewRoomName] = useState('');
+  const [newRoomType, setNewRoomType] =
+    useState<SpatialRoom['room_type']>('study');
 
   const [addingPin, setAddingPin] = useState(false);
   const [pinLabel, setPinLabel] = useState('');
@@ -334,6 +345,135 @@ export default function RoomInspector({
         <>
           {canEdit ? (
             <div className="spatial-inspector-editor">
+              <div className="spatial-editor-field">
+                <div className="spatial-editor-field-row">
+                  <label htmlFor={`dim-w-${selectedRoom.id}`}>
+                    空间几何尺寸（mm）
+                  </label>
+                  <Space size={4}>
+                    {onAddRoom && (
+                      <Button
+                        size="small"
+                        type="link"
+                        style={{ padding: 0, height: 'auto' }}
+                        icon={<PlusOutlined aria-hidden="true" />}
+                        onClick={() => setAddingRoom((v) => !v)}
+                      >
+                        新增空间
+                      </Button>
+                    )}
+                    {onDeleteRoom && roomCount > 1 && (
+                      <Button
+                        size="small"
+                        type="link"
+                        danger
+                        style={{ padding: 0, height: 'auto' }}
+                        onClick={() => onDeleteRoom(selectedRoom.id)}
+                      >
+                        删除
+                      </Button>
+                    )}
+                  </Space>
+                </div>
+                <div className="spatial-dim-mm-grid">
+                  <div>
+                    <small>开间宽 (mm)</small>
+                    <InputNumber
+                      id={`dim-w-${selectedRoom.id}`}
+                      size="small"
+                      min={1400}
+                      max={12000}
+                      step={100}
+                      value={Math.round(selectedRoom.width * 1000)}
+                      onChange={(mm) => {
+                        const w = Number(((Number(mm) || 3000) / 1000).toFixed(2));
+                        const area = Number((w * selectedRoom.depth).toFixed(1));
+                        const nextRoom = {
+                          ...selectedRoom,
+                          width: w,
+                          area_sqm: area,
+                        };
+                        onUpdateRoom({
+                          width: w,
+                          area_sqm: area,
+                          budget_estimate_yuan:
+                            computeRoomBudgetEstimate(nextRoom),
+                        });
+                      }}
+                      style={{ width: '100%' }}
+                    />
+                  </div>
+                  <div>
+                    <small>进深长 (mm)</small>
+                    <InputNumber
+                      id={`dim-d-${selectedRoom.id}`}
+                      size="small"
+                      min={1400}
+                      max={12000}
+                      step={100}
+                      value={Math.round(selectedRoom.depth * 1000)}
+                      onChange={(mm) => {
+                        const d = Number(((Number(mm) || 3000) / 1000).toFixed(2));
+                        const area = Number((selectedRoom.width * d).toFixed(1));
+                        const nextRoom = {
+                          ...selectedRoom,
+                          depth: d,
+                          area_sqm: area,
+                        };
+                        onUpdateRoom({
+                          depth: d,
+                          area_sqm: area,
+                          budget_estimate_yuan:
+                            computeRoomBudgetEstimate(nextRoom),
+                        });
+                      }}
+                      style={{ width: '100%' }}
+                    />
+                  </div>
+                </div>
+                {addingRoom && onAddRoom && (
+                  <div className="spatial-add-room-inline">
+                    <Input
+                      size="small"
+                      aria-label="新增空间名称"
+                      placeholder="空间名称（如：衣帽间 / 玄关）"
+                      value={newRoomName}
+                      onChange={(e) => setNewRoomName(e.target.value)}
+                    />
+                    <Space size={6} style={{ marginTop: 6 }}>
+                      <Select
+                        size="small"
+                        virtual={false}
+                        value={newRoomType}
+                        onChange={(v) => setNewRoomType(v)}
+                        style={{ width: 112 }}
+                        options={Object.entries(ROOM_TYPE_LABELS).map(
+                          ([value, label]) => ({ value, label }),
+                        )}
+                      />
+                      <Button
+                        size="small"
+                        type="primary"
+                        onClick={() => {
+                          const label =
+                            newRoomName.trim() ||
+                            ROOM_TYPE_LABELS[newRoomType] ||
+                            '自定义空间';
+                          onAddRoom(label, newRoomType);
+                          setNewRoomName('');
+                          setAddingRoom(false);
+                        }}
+                      >
+                        添加
+                      </Button>
+                      <Button size="small" onClick={() => setAddingRoom(false)}>
+                        取消
+                      </Button>
+                    </Space>
+                  </div>
+                )}
+              </div>
+
               <div className="spatial-editor-field">
                 <label htmlFor={`phase-${selectedRoom.id}`}>施工阶段</label>
                 <Select
