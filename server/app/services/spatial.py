@@ -17,12 +17,14 @@ from .spatial_budget import (
     compute_spatial_summary,
 )
 from .spatial_defaults import (
+    _BASE_DOORS,
     _BASE_ROOMS,
     _HARD_FINISH_UNIT_YUAN,
     _PHASE_KEYWORDS,
     _ROOM_KEYWORDS,
     _ROOM_UNIT_BUDGET_YUAN,
 )
+from .spatial_templates import get_spatial_template, instantiate_template_plan
 from .spatial_validator import validate_spatial_plan
 
 def _match_room_id(text: str, default: str = "living-dining") -> str:
@@ -282,8 +284,10 @@ def build_default_spatial_plan(
         ))
 
     total_area_sqm = round(sum(r.area_sqm for r in rooms), 1)
+    default_doors = [s.SpatialDoor.model_validate(d) for d in _BASE_DOORS]
     validation = validate_spatial_plan({
         "rooms": [r.model_dump(mode="json") for r in rooms],
+        "doors": [d.model_dump(mode="json") for d in default_doors],
         "demolished_walls": [],
     })
     return s.SpatialPlanOut(
@@ -291,9 +295,12 @@ def build_default_spatial_plan(
         version=1,
         source="auto_generated",
         unit="m",
+        template_id="flat-108-3br",
+        floors_count=1,
         total_area_sqm=total_area_sqm,
         style=style,
         rooms=rooms,
+        doors=default_doors,
         demolished_walls=[],
         schemes=[],
         summary=compute_spatial_summary(rooms),
@@ -334,6 +341,23 @@ def _parse_schemes(raw: Any) -> list[s.SpatialDesignScheme]:
     return out
 
 
+def _parse_doors(raw: Any, rooms: list[s.SpatialRoom]) -> list[s.SpatialDoor]:
+    if isinstance(raw, list) and len(raw) > 0:
+        out: list[s.SpatialDoor] = []
+        for item in raw[:80]:
+            try:
+                out.append(s.SpatialDoor.model_validate(item))
+            except Exception:
+                continue
+        if out:
+            return out
+    # Auto-attach canonical 108㎡ doors for legacy stored plans sharing the 6 default rooms
+    room_ids = {r.id for r in rooms}
+    if {"living-dining", "kitchen", "bathroom-master", "bedroom-master", "study-guest"}.issubset(room_ids):
+        return [s.SpatialDoor.model_validate(d) for d in _BASE_DOORS]
+    return []
+
+
 def get_project_spatial_plan(
     db: Session,
     project: m.Project,
@@ -347,9 +371,13 @@ def get_project_spatial_plan(
         room_ids = {r.id for r in rooms}
         demolished_walls = _normalize_demolished_walls(stored.get("demolished_walls"), room_ids)
         schemes = _parse_schemes(stored.get("schemes"))
+        doors = _parse_doors(stored.get("doors"), rooms)
+        floors_count = int(stored.get("floors_count") or max((r.floor_level for r in rooms), default=1))
+        template_id = str(stored.get("template_id") or "flat-108-3br")
         total_area = float(stored.get("total_area_sqm") or round(sum(r.area_sqm for r in rooms), 1))
         validation = validate_spatial_plan({
             "rooms": [r.model_dump(mode="json") for r in rooms],
+            "doors": [d.model_dump(mode="json") for d in doors],
             "demolished_walls": demolished_walls,
         })
         return s.SpatialPlanOut(
@@ -357,9 +385,12 @@ def get_project_spatial_plan(
             version=int(stored.get("version") or 1),
             source="custom",
             unit=str(stored.get("unit") or "m"),
+            template_id=template_id,
+            floors_count=floors_count,
             total_area_sqm=round(total_area, 1),
             style=str(stored.get("style") or "现代原木简约"),
             rooms=rooms,
+            doors=doors,
             demolished_walls=demolished_walls,
             schemes=schemes,
             summary=compute_spatial_summary(rooms),
@@ -398,6 +429,17 @@ def save_project_spatial_plan(
         if body.schemes is not None
         else _parse_schemes(prev.get("schemes"))
     )
+    doors = (
+        list(body.doors)[:80]
+        if body.doors is not None
+        else _parse_doors(prev.get("doors"), normalized_rooms)
+    )
+    floors_count = (
+        body.floors_count
+        if body.floors_count is not None
+        else max((r.floor_level for r in normalized_rooms), default=1)
+    )
+    template_id = (body.template_id or "").strip() or str(prev.get("template_id") or "flat-108-3br")
     total_area = (
         round(body.total_area_sqm, 1)
         if body.total_area_sqm is not None
@@ -407,18 +449,23 @@ def save_project_spatial_plan(
     summary = compute_spatial_summary(normalized_rooms)
 
     rooms_payload = [r.model_dump(mode="json") for r in normalized_rooms]
+    doors_payload = [d.model_dump(mode="json") for d in doors]
     payload = {
         "version": next_version,
         "unit": body.unit,
+        "template_id": template_id,
+        "floors_count": floors_count,
         "total_area_sqm": total_area,
         "style": style,
         "rooms": rooms_payload,
+        "doors": doors_payload,
         "demolished_walls": demolished_walls,
         "schemes": [sc.model_dump(mode="json") for sc in schemes],
     }
     project.spatial_plan_json = payload
     validation = validate_spatial_plan({
         "rooms": rooms_payload,
+        "doors": doors_payload,
         "demolished_walls": demolished_walls,
     })
     return s.SpatialPlanOut(
@@ -426,11 +473,36 @@ def save_project_spatial_plan(
         version=next_version,
         source="custom",
         unit=body.unit,
+        template_id=template_id,
+        floors_count=floors_count,
         total_area_sqm=total_area,
         style=style,
         rooms=normalized_rooms,
+        doors=doors,
         demolished_walls=demolished_walls,
         schemes=schemes,
         summary=summary,
         validation=validation,
     )
+
+
+def apply_project_spatial_template(
+    project: m.Project,
+    template_id: str,
+    *,
+    style: str | None = None,
+) -> s.SpatialPlanOut:
+    """Switch a project's spatial twin to any verified residential floorplan template."""
+    if get_spatial_template(template_id) is None:
+        raise ValueError(f"户型模板不存在：{template_id}")
+    inst = instantiate_template_plan(template_id, style_override=style)
+    body = s.SpatialPlanUpdate(
+        template_id=inst["template_id"],
+        floors_count=inst["floors_count"],
+        total_area_sqm=inst["total_area_sqm"],
+        style=inst["style"],
+        rooms=[s.SpatialRoom.model_validate(r) for r in inst["rooms"]],
+        doors=[s.SpatialDoor.model_validate(d) for d in inst["doors"]],
+        demolished_walls=[],
+    )
+    return save_project_spatial_plan(project, body)

@@ -24,7 +24,12 @@ from ..services.agent import generate_client_update
 from ..services.floorplan_importer import import_floorplan_image
 from ..services.handover import build_handover_dossier
 from ..services.showcase import seed_flagship_showcase
-from ..services.spatial import get_project_spatial_plan, save_project_spatial_plan
+from ..services.spatial import (
+    apply_project_spatial_template,
+    get_project_spatial_plan,
+    save_project_spatial_plan,
+)
+from ..services.spatial_templates import list_spatial_templates
 from ..services.spatial_copilot import execute_spatial_ai_command
 from ..services.spatial_validator import validate_spatial_plan
 
@@ -370,6 +375,37 @@ def update_spatial_plan(
     return plan
 
 
+@router.get("/spatial/templates")
+def get_spatial_templates(
+    _user: CurrentUser = Depends(get_current_user),
+):
+    templates = list_spatial_templates()
+    return {"templates": templates, "total": len(templates)}
+
+
+@router.post("/projects/{project_id}/spatial-plan/apply-template", response_model=s.SpatialPlanOut)
+def apply_spatial_template_endpoint(
+    project_id: str,
+    body: s.SpatialTemplateApplyIn,
+    user: CurrentUser = Depends(require_staff),
+    db: Session = Depends(get_db),
+):
+    project = owned(db, m.Project, project_id, user)
+    try:
+        plan = apply_project_spatial_template(project, body.template_id, style=body.style)
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    audit(db, user, "apply_spatial_template", project, {
+        "template_id": plan.template_id,
+        "floors_count": plan.floors_count,
+        "rooms": len(plan.rooms),
+        "doors": len(plan.doors),
+        "total_area_sqm": plan.total_area_sqm,
+    })
+    db.commit()
+    return plan
+
+
 @router.post("/projects/{project_id}/spatial-plan/validate")
 def validate_project_spatial_plan(
     project_id: str,
@@ -381,11 +417,13 @@ def validate_project_spatial_plan(
     if body is not None:
         return validate_spatial_plan({
             "rooms": [r.model_dump(mode="json") for r in body.rooms],
+            "doors": [d.model_dump(mode="json") for d in (body.doors or [])],
             "demolished_walls": body.demolished_walls,
         })
     plan = get_project_spatial_plan(db, project, include_draft_changes=user.role != "customer")
     return validate_spatial_plan({
         "rooms": [r.model_dump(mode="json") for r in plan.rooms],
+        "doors": [d.model_dump(mode="json") for d in plan.doors],
         "demolished_walls": plan.demolished_walls,
     })
 

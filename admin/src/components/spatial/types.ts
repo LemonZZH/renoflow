@@ -31,7 +31,7 @@ export function getValidationBadge(report: SpatialValidationReport): {
 export type LayerFilter = 'all' | 'mep' | 'waterproof' | 'carpentry' | 'done';
 export type ViewLayerMode = 'surface' | 'concealed' | 'all';
 export type WallMode = 'cutaway' | 'full';
-export type SpatialInteractionMode = 'orbit' | 'walk';
+export type SpatialInteractionMode = 'orbit' | 'arrange' | 'walk';
 export type CameraPreset = 'iso' | 'top' | 'reset';
 export type FloorStyle =
   | 'oak'
@@ -221,6 +221,7 @@ export interface Disposable {
 
 export const FLOOR_SLAB_HEIGHT = 0.14;
 export const FLOOR_TOP_Y = FLOOR_SLAB_HEIGHT;
+export const FLOOR_STORY_HEIGHT = 3.15;
 
 export const PHASE_META: Record<
   SpatialPhase,
@@ -1035,6 +1036,11 @@ export function normalizeSpatialPlan(
     const fbById = new Map(fallback.rooms.map((r) => [r.id, r]));
     return {
       ...remote,
+      template_id: remote.template_id || 'flat-108-3br',
+      floors_count:
+        remote.floors_count ||
+        Math.max(1, ...remote.rooms.map((r) => r.floor_level || 1)),
+      doors: Array.isArray(remote.doors) ? remote.doors : [],
       demolished_walls: Array.isArray(remote.demolished_walls)
         ? remote.demolished_walls
         : [],
@@ -1043,6 +1049,8 @@ export function normalizeSpatialPlan(
         const fbRoom = fbById.get(r.id);
         return {
           ...r,
+          floor_level: r.floor_level || 1,
+          has_stairs: Boolean(r.has_stairs),
           pins: Array.isArray(r.pins) ? r.pins : [],
           progress_pct: Number.isFinite(r.progress_pct) ? r.progress_pct : 0,
           material_note: r.material_note || '',

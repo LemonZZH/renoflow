@@ -342,6 +342,22 @@ SpatialPinCategory = Literal["checkpoint", "risk", "change", "material"]
 SpatialPinSeverity = Literal["info", "warning", "critical"]
 SpatialRoomType = Literal["living", "kitchen", "bathroom", "bedroom", "balcony", "study"]
 SpatialPhase = Literal["demolition", "mep", "waterproof", "carpentry", "finishing", "done"]
+SpatialDoorKind = Literal["entry", "hinged", "sliding", "archway"]
+
+
+class SpatialDoor(BaseModel):
+    id: str = Field(min_length=1, max_length=64)
+    kind: SpatialDoorKind = "hinged"
+    label: str = Field(default="", max_length=80)
+    from_room_id: str = Field(min_length=1, max_length=64)
+    to_room_id: str = Field(min_length=1, max_length=64)
+    wall_axis: Literal["x", "z"] = "x"
+    x: float
+    z: float
+    width_m: float = Field(default=0.9, gt=0.4, le=6.0)
+    floor_level: int = Field(default=1, ge=1, le=5)
+    swing_dir: int = Field(default=1)
+    hinge_side: int = Field(default=-1)
 
 
 class SpatialPinIn(Input):
@@ -376,6 +392,8 @@ class SpatialRoom(Input):
     depth: float = Field(gt=0, le=50)
     height: float = Field(default=2.8, gt=0, le=10)
     area_sqm: float = Field(gt=0, le=500)
+    floor_level: int = Field(default=1, ge=1, le=5)
+    has_stairs: bool = Field(default=False)
     phase: SpatialPhase = "mep"
     progress_pct: int = Field(default=0, ge=0, le=100)
     budget_estimate_yuan: int = Field(default=0, ge=0, le=50_000_000)
@@ -396,7 +414,9 @@ class SpatialDesignScheme(BaseModel):
     estimated_budget_yuan: int = Field(default=0, ge=0)
     validation_score: int = Field(default=100, ge=0, le=100)
     demolished_walls: list[str] = Field(default_factory=list, max_length=64)
-    rooms: list[SpatialRoom] = Field(min_length=1, max_length=24)
+    rooms: list[SpatialRoom] = Field(min_length=1, max_length=36)
+    doors: list[SpatialDoor] = Field(default_factory=list, max_length=80)
+    floors_count: int = Field(default=1, ge=1, le=5)
     created_at: str = Field(default="", max_length=64)
 
 
@@ -405,9 +425,12 @@ class SpatialPlanOut(BaseModel):
     version: int = 1
     source: Literal["custom", "auto_generated"]
     unit: str = "m"
+    template_id: str = "flat-108-3br"
+    floors_count: int = 1
     total_area_sqm: float
     style: str
     rooms: list[SpatialRoom]
+    doors: list[SpatialDoor] = Field(default_factory=list)
     demolished_walls: list[str] = Field(default_factory=list)
     schemes: list[SpatialDesignScheme] = Field(default_factory=list)
     summary: dict[str, Any] = Field(default_factory=dict)
@@ -417,11 +440,19 @@ class SpatialPlanOut(BaseModel):
 class SpatialPlanUpdate(Input):
     version: int | None = Field(default=None, ge=1)
     unit: str = Field(default="m", max_length=16)
+    template_id: str | None = Field(default=None, max_length=64)
+    floors_count: int | None = Field(default=None, ge=1, le=5)
     total_area_sqm: float | None = Field(default=None, gt=0, le=2000)
     style: str | None = Field(default=None, max_length=80)
-    rooms: list[SpatialRoom] = Field(min_length=1, max_length=24)
+    rooms: list[SpatialRoom] = Field(min_length=1, max_length=36)
+    doors: list[SpatialDoor] | None = Field(default=None, max_length=80)
     demolished_walls: list[str] = Field(default_factory=list, max_length=64)
     schemes: list[SpatialDesignScheme] | None = Field(default=None, max_length=8)
+
+
+class SpatialTemplateApplyIn(Input):
+    template_id: str = Field(min_length=1, max_length=64)
+    style: str | None = Field(default=None, max_length=80)
 
 
 class FloorplanImportOut(BaseModel):

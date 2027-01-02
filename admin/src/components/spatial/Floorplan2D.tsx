@@ -26,6 +26,7 @@ export interface Floorplan2DProps {
   theme: SpatialTwinTheme;
   layerFilter: LayerFilter;
   selectedRoomId: string;
+  activeFloor?: number;
   editable?: boolean;
   selectedItem?: { roomId: string; itemId: string; name: string } | null;
   onSelectRoom: (roomId: string) => void;
@@ -212,6 +213,7 @@ export default function Floorplan2D({
   theme,
   layerFilter,
   selectedRoomId,
+  activeFloor = 1,
   editable = false,
   selectedItem = null,
   onSelectRoom,
@@ -263,15 +265,29 @@ export default function Floorplan2D({
     moved: boolean;
   } | null>(null);
 
+  const floorRooms = useMemo(() => {
+    const filtered = plan.rooms.filter((r) => (r.floor_level || 1) === activeFloor);
+    return filtered.length ? filtered : plan.rooms;
+  }, [plan.rooms, activeFloor]);
+
+  const floorDoors = useMemo(() => {
+    const roomIdSet = new Set(floorRooms.map((r) => r.id));
+    return (plan.doors || []).filter(
+      (d) =>
+        (d.floor_level || 1) === activeFloor &&
+        (roomIdSet.has(d.from_room_id) || roomIdSet.has(d.to_room_id)),
+    );
+  }, [plan.doors, activeFloor, floorRooms]);
+
   const bounds = useMemo(() => {
-    if (!plan.rooms.length) {
+    if (!floorRooms.length) {
       return { minX: -5, maxX: 5, minZ: -5, maxZ: 5 };
     }
     let minX = Number.POSITIVE_INFINITY;
     let maxX = Number.NEGATIVE_INFINITY;
     let minZ = Number.POSITIVE_INFINITY;
     let maxZ = Number.NEGATIVE_INFINITY;
-    for (const r of plan.rooms) {
+    for (const r of floorRooms) {
       minX = Math.min(minX, r.x - r.width / 2);
       maxX = Math.max(maxX, r.x + r.width / 2);
       minZ = Math.min(minZ, r.z - r.depth / 2);
@@ -283,7 +299,7 @@ export default function Floorplan2D({
       minZ: minZ - 0.9,
       maxZ: maxZ + 0.9,
     };
-  }, [plan.rooms]);
+  }, [floorRooms]);
 
   const scale = 60; // 60px per meter
   const viewW = Math.max(420, (bounds.maxX - bounds.minX) * scale);
@@ -298,7 +314,7 @@ export default function Floorplan2D({
   const { interiorWalls, exteriorWalls } = useMemo(() => {
     const interiors: InteriorPartitionSegment[] = [];
     const seenPairs = new Set<string>();
-    const rooms = plan.rooms;
+    const rooms = floorRooms;
 
     for (let i = 0; i < rooms.length; i++) {
       const a = rooms[i];
@@ -422,7 +438,7 @@ export default function Floorplan2D({
       }
     }
     return { interiorWalls: interiors, exteriorWalls: exteriors };
-  }, [plan.rooms]);
+  }, [floorRooms]);
 
   const clientToWorld = (clientX: number, clientY: number) => {
     const svg = svgRef.current;
@@ -664,7 +680,7 @@ export default function Floorplan2D({
         </defs>
         <rect width={viewW} height={viewH} fill={`url(#grid-${theme})`} />
 
-        {plan.rooms.map((room) => {
+        {floorRooms.map((room) => {
           const isResizing = resizePreview && resizePreview.roomId === room.id;
           const effX = isResizing ? resizePreview.x : room.x;
           const effZ = isResizing ? resizePreview.z : room.z;
@@ -786,6 +802,61 @@ export default function Floorplan2D({
                   </g>
                 );
               })}
+
+              {/* Architectural 2D Staircase Symbol (Duplex / Villa) */}
+              {room.has_stairs && (() => {
+                const stW = 0.98 * scale;
+                const stL = Math.min(2.65, Math.max(1.9, effD * 0.56)) * scale;
+                const sx = rx + 0.38 * scale;
+                const sy = ry + rh - stL - 0.45 * scale;
+                const steps = 10;
+                return (
+                  <g style={{ pointerEvents: 'none' }}>
+                    <rect
+                      x={sx}
+                      y={sy}
+                      width={stW}
+                      height={stL}
+                      rx={3}
+                      fill="#FAF6F0"
+                      stroke="#8B6E4E"
+                      strokeWidth={1.3}
+                    />
+                    {Array.from({ length: steps - 1 }).map((_, idx) => {
+                      const ty = sy + ((idx + 1) * stL) / steps;
+                      return (
+                        <line
+                          key={idx}
+                          x1={sx}
+                          y1={ty}
+                          x2={sx + stW}
+                          y2={ty}
+                          stroke="#B89B7A"
+                          strokeWidth={0.9}
+                        />
+                      );
+                    })}
+                    <line
+                      x1={sx + stW / 2}
+                      y1={sy + stL - 8}
+                      x2={sx + stW / 2}
+                      y2={sy + 10}
+                      stroke="#0071E3"
+                      strokeWidth={1.5}
+                    />
+                    <text
+                      x={sx + stW / 2}
+                      y={sy + stL / 2 + 4}
+                      textAnchor="middle"
+                      fill="#0071E3"
+                      fontSize="9.5"
+                      fontWeight="700"
+                    >
+                      楼梯 ↑
+                    </text>
+                  </g>
+                );
+              })()}
 
               {/* Room architectural label & millimeter dimensions */}
               <g style={{ pointerEvents: 'none' }}>
@@ -1008,6 +1079,102 @@ export default function Floorplan2D({
                   ? `已拆改打通：${wall.label}（拆改模式下点击恢复隔墙）`
                   : `非承重隔墙：${wall.label}（点击打通为开放式空间）`}
               </title>
+            </g>
+          );
+        })}
+
+        {/* Architectural 2D Doors (Entry Door + Hinged Swing Arcs + Sliding Glass Tracks) */}
+        {floorDoors.map((door) => {
+          const sx = (door.x - bounds.minX) * scale;
+          const sy = (door.z - bounds.minZ) * scale;
+          const dw = (door.width_m || 0.9) * scale;
+          const isHoriz = door.wall_axis === 'x';
+          const swingDir = door.swing_dir ?? 1;
+          const hingeMin = (door.hinge_side ?? -1) <= 0;
+          const isEntry = door.kind === 'entry';
+          const isSliding = door.kind === 'sliding';
+          const doorColor = isEntry ? '#0071E3' : isSliding ? '#0284C7' : '#9A6B3F';
+
+          if (isSliding) {
+            return (
+              <g key={door.id} style={{ pointerEvents: 'none' }}>
+                {isHoriz ? (
+                  <>
+                    <line x1={sx - dw / 2} y1={sy} x2={sx + dw / 2} y2={sy} stroke="#FAFAFB" strokeWidth={7} />
+                    <line x1={sx - dw / 2} y1={sy - 2.2} x2={sx + dw * 0.08} y2={sy - 2.2} stroke={doorColor} strokeWidth={2.4} />
+                    <line x1={sx - dw * 0.08} y1={sy + 2.2} x2={sx + dw / 2} y2={sy + 2.2} stroke={doorColor} strokeWidth={2.4} />
+                  </>
+                ) : (
+                  <>
+                    <line x1={sx} y1={sy - dw / 2} x2={sx} y2={sy + dw / 2} stroke="#FAFAFB" strokeWidth={7} />
+                    <line x1={sx - 2.2} y1={sy - dw / 2} x2={sx - 2.2} y2={sy + dw * 0.08} stroke={doorColor} strokeWidth={2.4} />
+                    <line x1={sx + 2.2} y1={sy - dw * 0.08} x2={sx + 2.2} y2={sy + dw / 2} stroke={doorColor} strokeWidth={2.4} />
+                  </>
+                )}
+                <title>{door.label || '推拉门'}</title>
+              </g>
+            );
+          }
+
+          const leafR = Math.min(dw, 58);
+          let hx = sx;
+          let hy = sy;
+          let tipX = sx;
+          let tipY = sy;
+          let arcEndX = sx;
+          let arcEndY = sy;
+          let sweepFlag = 1;
+
+          if (isHoriz) {
+            hx = hingeMin ? sx - dw / 2 : sx + dw / 2;
+            hy = sy;
+            tipX = hx;
+            tipY = sy + swingDir * leafR;
+            arcEndX = hingeMin ? sx - dw / 2 + leafR : sx + dw / 2 - leafR;
+            arcEndY = sy;
+            sweepFlag = (hingeMin ? swingDir > 0 : swingDir < 0) ? 0 : 1;
+          } else {
+            hx = sx;
+            hy = hingeMin ? sy - dw / 2 : sy + dw / 2;
+            tipX = sx + swingDir * leafR;
+            tipY = hy;
+            arcEndX = sx;
+            arcEndY = hingeMin ? sy - dw / 2 + leafR : sy + dw / 2 - leafR;
+            sweepFlag = (hingeMin ? swingDir > 0 : swingDir < 0) ? 1 : 0;
+          }
+
+          return (
+            <g key={door.id} style={{ pointerEvents: 'none' }}>
+              {isHoriz ? (
+                <line x1={sx - dw / 2} y1={sy} x2={sx + dw / 2} y2={sy} stroke="#FAFAFB" strokeWidth={7} />
+              ) : (
+                <line x1={sx} y1={sy - dw / 2} x2={sx} y2={sy + dw / 2} stroke="#FAFAFB" strokeWidth={7} />
+              )}
+              <path
+                d={`M ${tipX} ${tipY} A ${leafR} ${leafR} 0 0 ${sweepFlag} ${arcEndX} ${arcEndY}`}
+                fill={isEntry ? 'rgba(0, 113, 227, 0.08)' : 'rgba(154, 107, 63, 0.07)'}
+                stroke={doorColor}
+                strokeWidth={1.1}
+                strokeDasharray="3 2.5"
+              />
+              <line
+                x1={hx}
+                y1={hy}
+                x2={tipX}
+                y2={tipY}
+                stroke={doorColor}
+                strokeWidth={isEntry ? 3.2 : 2.4}
+                strokeLinecap="round"
+              />
+              {isEntry && (
+                <g transform={`translate(${sx + (isHoriz ? 0 : swingDir * -26)}, ${sy + (isHoriz ? swingDir * -16 : 0)})`}>
+                  <rect x={-18} y={-9} width={36} height={18} rx={9} fill="#0071E3" />
+                  <text x={0} y={3.5} textAnchor="middle" fill="#FFFFFF" fontSize="9.5" fontWeight="700">
+                    入户
+                  </text>
+                </g>
+              )}
+              <title>{door.label || '平开门'}</title>
             </g>
           );
         })}

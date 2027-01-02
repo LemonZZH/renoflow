@@ -54,7 +54,7 @@ def _default_rooms_payload() -> list[dict]:
 
 def test_spatial_validator_default_showcase_passes_cleanly():
     report = validate_spatial_plan({"rooms": _default_rooms_payload()})
-    assert report["rules_checked"] == 6
+    assert report["rules_checked"] == 7
     assert report["error_count"] == 0
     assert report["score"] >= 85
     assert report["status"] in {"pass", "warning"}
@@ -222,7 +222,7 @@ def test_spatial_plan_validate_and_handover_dossier_end_to_end(client):
     assert plan_resp.status_code == 200, plan_resp.text
     plan = plan_resp.json()
     assert "validation" in plan
-    assert plan["validation"]["rules_checked"] == 6
+    assert plan["validation"]["rules_checked"] == 7
     assert plan["validation"]["error_count"] == 0
     assert plan["validation"]["score"] >= 85
 
@@ -278,7 +278,7 @@ def test_spatial_plan_validate_and_handover_dossier_end_to_end(client):
     assert len(bom["sku_summary"]) > 0
 
     # Spatial validation embedded
-    assert dossier["spatial_validation"]["rules_checked"] == 6
+    assert dossier["spatial_validation"]["rules_checked"] == 7
     assert dossier["spatial_validation"]["score"] >= 85
 
     # Concealed archive + maintenance tips + summary
@@ -323,7 +323,7 @@ def test_spatial_validator_wall_demolition_safety_and_persistence(client):
         "rooms": rooms,
         "demolished_walls": ["pair:living-dining|kitchen"],
     })
-    assert rep_kitchen["rules_checked"] == 6
+    assert rep_kitchen["rules_checked"] == 7
     demo_issues = [i for i in rep_kitchen["issues"] if i["rule_code"] == "WALL_DEMOLITION_SAFETY"]
     assert len(demo_issues) == 1
     assert demo_issues[0]["room_id"] == "kitchen"

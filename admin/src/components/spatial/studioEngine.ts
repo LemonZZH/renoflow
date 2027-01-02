@@ -8,22 +8,29 @@ import type { SpatialRoom } from '@/services/api';
 import { createStudioBackdropTexture } from './textures';
 import {
   type CameraPreset,
+  FLOOR_STORY_HEIGHT,
   FLOOR_TOP_Y,
   type FloatingPinRef,
+  type SpatialInteractionMode,
   type SpatialPlanMetrics,
 } from './types';
 
-export function computeRoomFocusCamera(room: SpatialRoom): {
+export function computeRoomFocusCamera(
+  room: SpatialRoom,
+  activeFloor: number | 'all' = 'all',
+): {
   position: THREE.Vector3;
   lookAt: THREE.Vector3;
 } {
   const focusSpan = Math.max(room.width, room.depth);
-  const dist = Math.max(6.4, Math.min(11.5, focusSpan * 1.48));
+  const dist = Math.max(6.2, Math.min(11.5, focusSpan * 1.48));
+  const yBase =
+    activeFloor === 'all' ? ((room.floor_level || 1) - 1) * FLOOR_STORY_HEIGHT : 0;
   return {
-    lookAt: new THREE.Vector3(room.x, 0.55, room.z),
+    lookAt: new THREE.Vector3(room.x, yBase + 0.55, room.z),
     position: new THREE.Vector3(
       room.x + dist * 0.72,
-      dist * 0.72,
+      yBase + dist * 0.72,
       room.z + dist * 0.82,
     ),
   };
@@ -32,21 +39,30 @@ export function computeRoomFocusCamera(room: SpatialRoom): {
 export function computePresetCamera(
   preset: CameraPreset,
   metrics: SpatialPlanMetrics,
+  floorsCount = 1,
+  activeFloor: number | 'all' = 'all',
 ): { position: THREE.Vector3; lookAt: THREE.Vector3 } {
   const { cx, cz, radius } = metrics;
+  const stackedFloors = activeFloor === 'all' ? Math.max(1, floorsCount) : 1;
+  const midY = ((stackedFloors - 1) * FLOOR_STORY_HEIGHT) / 2;
+  const mult = stackedFloors > 1 ? 1 + (stackedFloors - 1) * 0.24 : 1;
   if (preset === 'top') {
     return {
-      position: new THREE.Vector3(cx, Math.max(12.2, radius * 1.32), cz + 0.01),
-      lookAt: new THREE.Vector3(cx, 0, cz),
+      position: new THREE.Vector3(
+        cx,
+        midY + Math.max(12.2, radius * 1.32 * mult),
+        cz + 0.01,
+      ),
+      lookAt: new THREE.Vector3(cx, midY, cz),
     };
   }
   return {
     position: new THREE.Vector3(
-      cx + radius * 0.75,
-      radius * 0.72,
-      cz + radius * 0.81,
+      cx + radius * 0.76 * mult,
+      midY + radius * 0.72 * mult,
+      cz + radius * 0.82 * mult,
     ),
-    lookAt: new THREE.Vector3(cx, 0.35, cz),
+    lookAt: new THREE.Vector3(cx, midY + 0.4, cz),
   };
 }
 
@@ -60,6 +76,8 @@ export interface StudioEngineOptions {
   initialMetrics: SpatialPlanMetrics;
   planRoomsRef: MutableRefObject<SpatialRoom[]>;
   editableRef: MutableRefObject<boolean>;
+  interactionModeRef: MutableRefObject<SpatialInteractionMode>;
+  activeFloorRef: MutableRefObject<number | 'all'>;
   interactiveMeshesRef: MutableRefObject<THREE.Object3D[]>;
   pinMeshesRef: MutableRefObject<FloatingPinRef[]>;
   targetCameraPosRef: MutableRefObject<THREE.Vector3 | null>;
@@ -93,6 +111,8 @@ export function createStudioEngine(
     initialMetrics,
     planRoomsRef,
     editableRef,
+    interactionModeRef,
+    activeFloorRef,
     interactiveMeshesRef,
     pinMeshesRef,
     targetCameraPosRef,
@@ -352,26 +372,41 @@ export function createStudioEngine(
     if (walkActive) return;
     pointerDownPos = { x: ev.clientX, y: ev.clientY };
 
-    if (editableRef.current && ev.button === 0) {
+    // Only allow furniture dragging when explicitly in 'arrange' mode!
+    // In 'orbit' (browse) mode, left-drag ALWAYS orbits safely without moving furniture.
+    if (editableRef.current && interactionModeRef.current === 'arrange' && ev.button === 0) {
       const hits = getIntersections(ev);
       const hitItem = hits.find((h) => h.object.userData?.catalogItemId);
       const itemId = hitItem?.object.userData?.catalogItemId as string | undefined;
       const roomId = hitItem?.object.userData?.roomId as string | undefined;
-      if (itemId && roomId && itemId === selectedItemId) {
+      if (itemId && roomId) {
         const grp = findFurnitureGroup(itemId) as THREE.Group | null;
         const room = planRoomsRef.current.find((r) => r.id === roomId);
-        const hitPt = new THREE.Vector3();
-        if (grp && room && raycaster.ray.intersectPlane(floorPlane, hitPt)) {
-          draggingFurn = {
-            group: grp,
-            room,
-            itemId,
-            offsetX: hitPt.x - room.x - grp.position.x,
-            offsetZ: hitPt.z - room.z - grp.position.z,
-            moved: false,
-          };
-          controls.enabled = false;
-          renderer.domElement.style.cursor = 'grabbing';
+        if (grp && room) {
+          const itemName = String(hitItem?.object.userData?.itemName || '家具');
+          if (itemId !== selectedItemId) {
+            syncSelectionHighlight(itemId);
+            onSelectFurniture?.({ roomId, itemId, name: itemName });
+            onSelectRoom(roomId);
+          }
+          const yBase =
+            activeFloorRef.current === 'all'
+              ? ((room.floor_level || 1) - 1) * FLOOR_STORY_HEIGHT
+              : 0;
+          floorPlane.constant = -(yBase + FLOOR_TOP_Y);
+          const hitPt = new THREE.Vector3();
+          if (raycaster.ray.intersectPlane(floorPlane, hitPt)) {
+            draggingFurn = {
+              group: grp,
+              room,
+              itemId,
+              offsetX: hitPt.x - room.x - grp.position.x,
+              offsetZ: hitPt.z - room.z - grp.position.z,
+              moved: false,
+            };
+            controls.enabled = false;
+            renderer.domElement.style.cursor = 'grabbing';
+          }
         }
       }
     }
@@ -404,9 +439,11 @@ export function createStudioEngine(
     }
 
     const hits = getIntersections(ev);
-    const hasEditableFurn =
-      editableRef.current && Boolean(hits[0]?.object?.userData?.catalogItemId);
-    renderer.domElement.style.cursor = hasEditableFurn
+    const hasArrangeFurn =
+      editableRef.current &&
+      interactionModeRef.current === 'arrange' &&
+      Boolean(hits[0]?.object?.userData?.catalogItemId);
+    renderer.domElement.style.cursor = hasArrangeFurn
       ? 'move'
       : hits.length
         ? 'pointer'
@@ -439,7 +476,7 @@ export function createStudioEngine(
     if (moved > 6) return;
     const hits = getIntersections(ev);
     const hitFurn = hits.find((h) => h.object.userData?.catalogItemId);
-    if (editableRef.current && hitFurn) {
+    if (editableRef.current && interactionModeRef.current === 'arrange' && hitFurn) {
       const itemId = hitFurn.object.userData.catalogItemId as string;
       const roomId = hitFurn.object.userData.roomId as string;
       const name = String(hitFurn.object.userData.itemName || '家具');

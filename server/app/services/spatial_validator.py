@@ -18,6 +18,8 @@ COVERAGE_LIMIT = 0.68
 MIN_WALKWAY_M = 0.60
 FRIDGE_FRONT_M = 0.65
 WARDROBE_FRONT_M = 0.60
+DOOR_CLEARANCE_DEPTH_M = 0.72
+DOOR_OVERLAP_AREA_M2 = 0.05
 
 _TABLETOP_MODELS = {"tv", "plant_small"}
 _TABLETOP_SKUS = {"tv-65inch", "plant-desk"}
@@ -313,6 +315,47 @@ def validate_spatial_plan(plan: dict[str, Any]) -> dict[str, Any]:
                     [f"pair:{a_id}|{b_id}"],
                 )
 
+    # 7. DOOR_CLEARANCE — verify no floor furniture obstructs any door opening or swing zone
+    floor_items_by_room: dict[str, list[dict[str, Any]]] = {
+        rid: _floor_items(_items(r))
+        for rid, r in room_by_id.items()
+    }
+    for raw_door in (plan.get("doors") or []):
+        if not isinstance(raw_door, dict):
+            continue
+        dx = _num(raw_door.get("x"))
+        dz = _num(raw_door.get("z"))
+        dw = _num(raw_door.get("width_m")) or 0.9
+        axis = str(raw_door.get("wall_axis") or "x")
+        if dx is None or dz is None:
+            continue
+        door_label = str(raw_door.get("label") or "房门")
+        door_kind = str(raw_door.get("kind") or "hinged")
+        clear_depth = 0.55 if door_kind == "sliding" else DOOR_CLEARANCE_DEPTH_M
+        half_w = max(0.32, dw / 2 - 0.06)
+        if axis == "x":
+            d_box = (dx - half_w, dx + half_w, dz - clear_depth, dz + clear_depth)
+        else:
+            d_box = (dx - clear_depth, dx + clear_depth, dz - half_w, dz + half_w)
+
+        for target_rid in (str(raw_door.get("from_room_id") or ""), str(raw_door.get("to_room_id") or "")):
+            if not target_rid or target_rid == "exterior" or target_rid not in room_by_id:
+                continue
+            target_room = room_by_id[target_rid]
+            for it in floor_items_by_room.get(target_rid, []):
+                ox = min(it["x1"], d_box[1]) - max(it["x0"], d_box[0])
+                oz = min(it["z1"], d_box[3]) - max(it["z0"], d_box[2])
+                if ox > 0 and oz > 0 and ox * oz > DOOR_OVERLAP_AREA_M2:
+                    add(
+                        target_room,
+                        "DOOR_CLEARANCE",
+                        "error",
+                        f"{it['name']} 遮挡「{door_label}」门洞",
+                        f"「{it['name']}」侵入「{door_label}」门前开启/通行净区（重叠约 {ox * oz:.2f}㎡），会导致房门打不开或通行受阻。",
+                        "将家具移离门洞与门扇开启区（门前至少保留 75cm 净空），或切换至靠实墙摆放。",
+                        [it["id"]],
+                    )
+
     errors = sum(1 for i in issues if i["severity"] == "error")
     warnings = sum(1 for i in issues if i["severity"] == "warning")
     return {
@@ -321,7 +364,7 @@ def validate_spatial_plan(plan: dict[str, Any]) -> dict[str, Any]:
         "total_issues": len(issues),
         "error_count": errors,
         "warning_count": warnings,
-        "rules_checked": 6,
+        "rules_checked": 7,
         "issues": issues,
     }
 

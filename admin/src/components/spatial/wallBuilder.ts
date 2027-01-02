@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import type { SpatialRoom, SpatialRoomType } from '@/services/api';
+import type { SpatialDoor, SpatialRoom, SpatialRoomType } from '@/services/api';
 import { getWallPlasterBumpMap } from './textures';
 import {
   type Disposable,
   type EdgeAnalysis,
+  FLOOR_STORY_HEIGHT,
   FLOOR_TOP_Y,
   type SpatialPlanBounds,
   type ViewLayerMode,
@@ -12,7 +13,8 @@ import {
   type WallSide,
 } from './types';
 
-// Architectural Cutaway Walls, Doorways, Recessed Windows & Glass Balustrades
+// Architectural Cutaway Walls, Explicit Real 3D Doors, Recessed Windows,
+// Glass Balustrades & Sculptural Floating Staircases
 // ============================================================================
 
 function analyzeRoomEdge(
@@ -24,6 +26,7 @@ function analyzeRoomEdge(
   const halfW = room.width / 2;
   const halfD = room.depth / 2;
   const eps = 0.18;
+  const roomFloor = room.floor_level || 1;
 
   let isOuter = false;
   if (side === 'north') isOuter = Math.abs(room.z - halfD - bounds.minZ) < eps;
@@ -37,6 +40,7 @@ function analyzeRoomEdge(
 
   for (const other of allRooms) {
     if (other.id === room.id) continue;
+    if ((other.floor_level || 1) !== roomFloor) continue;
     const oHalfW = other.width / 2;
     const oHalfD = other.depth / 2;
 
@@ -77,7 +81,60 @@ function analyzeRoomEdge(
   };
 }
 
-function shouldHaveDoorway(
+interface WallOpening {
+  door: SpatialDoor;
+  start: number;
+  end: number;
+  center: number;
+  isOwner: boolean;
+}
+
+function findDoorsOnRoomSide(
+  room: SpatialRoom,
+  side: WallSide,
+  doors: SpatialDoor[],
+): WallOpening[] {
+  const halfW = room.width / 2;
+  const halfD = room.depth / 2;
+  const horizontal = side === 'north' || side === 'south';
+  const expectedAxis = horizontal ? 'x' : 'z';
+  const wallWorldCoord =
+    side === 'north'
+      ? room.z - halfD
+      : side === 'south'
+        ? room.z + halfD
+        : side === 'west'
+          ? room.x - halfW
+          : room.x + halfW;
+  const roomFloor = room.floor_level || 1;
+  const spanHalf = horizontal ? halfW : halfD;
+  const eps = 0.22;
+
+  const openings: WallOpening[] = [];
+  for (const door of doors) {
+    if ((door.floor_level || 1) !== roomFloor) continue;
+    if (door.wall_axis !== expectedAxis) continue;
+    if (door.from_room_id !== room.id && door.to_room_id !== room.id) continue;
+    const doorFixed = horizontal ? door.z : door.x;
+    if (Math.abs(doorFixed - wallWorldCoord) > eps) continue;
+    const doorAlong = horizontal ? door.x - room.x : door.z - room.z;
+    const halfDoor = Math.min(spanHalf - 0.12, (door.width_m || 0.9) / 2);
+    const start = Math.max(-spanHalf + 0.08, doorAlong - halfDoor);
+    const end = Math.min(spanHalf - 0.08, doorAlong + halfDoor);
+    if (end - start < 0.45) continue;
+    openings.push({
+      door,
+      start,
+      end,
+      center: (start + end) / 2,
+      isOwner: door.from_room_id === room.id,
+    });
+  }
+  openings.sort((a, b) => a.start - b.start);
+  return openings;
+}
+
+function shouldHaveFallbackDoorway(
   roomType: SpatialRoomType,
   neighborType: SpatialRoomType,
 ): boolean {
@@ -97,6 +154,98 @@ function shouldHaveDoorway(
   return true;
 }
 
+/** Build a sculptural oak + steel + glass floating staircase inside a duplex/villa room. */
+export function buildRoomStaircase(
+  roomGroup: THREE.Group,
+  room: SpatialRoom,
+  active: boolean,
+  viewLayer: ViewLayerMode,
+  disposables: Disposable[],
+): void {
+  if (!room.has_stairs) return;
+  const isXray = viewLayer === 'concealed';
+  const stairGroup = new THREE.Group();
+  // Position neatly along the clear north-west / west-center strip of the living/hall room
+  const stairW = 0.98;
+  const runLen = Math.min(2.65, Math.max(1.9, room.depth * 0.56));
+  const steps = 13;
+  const totalRise = FLOOR_STORY_HEIGHT - 0.08;
+  const stepRise = totalRise / steps;
+  const stepDepth = runLen / steps;
+
+  const oakMat = new THREE.MeshStandardMaterial({
+    color: 0xc9a378,
+    roughness: 0.52,
+    metalness: 0.04,
+    transparent: !active || isXray,
+    opacity: active ? (isXray ? 0.3 : 1) : 0.16,
+  });
+  const steelMat = new THREE.MeshStandardMaterial({
+    color: 0x3a3a3e,
+    roughness: 0.38,
+    metalness: 0.62,
+    transparent: !active || isXray,
+    opacity: active ? (isXray ? 0.3 : 1) : 0.16,
+  });
+  const glassRailMat = new THREE.MeshStandardMaterial({
+    color: 0xdff2ec,
+    roughness: 0.08,
+    metalness: 0.12,
+    transparent: true,
+    opacity: active ? (isXray ? 0.14 : 0.36) : 0.08,
+    depthWrite: false,
+  });
+  disposables.push(oakMat, steelMat, glassRailMat);
+
+  // Floating oak treads ascending from +Z toward -Z
+  const treadGeo = new THREE.BoxGeometry(stairW, 0.048, stepDepth + 0.04);
+  disposables.push(treadGeo);
+  for (let i = 0; i < steps; i++) {
+    const tread = new THREE.Mesh(treadGeo, oakMat);
+    const y = FLOOR_TOP_Y + (i + 1) * stepRise;
+    const z = runLen / 2 - (i + 0.5) * stepDepth;
+    tread.position.set(0, y, z);
+    tread.castShadow = active && !isXray;
+    tread.receiveShadow = true;
+    stairGroup.add(tread);
+  }
+
+  // Twin sloped matte-steel stringers beneath treads
+  const slopeLen = Math.hypot(runLen, totalRise);
+  const slopeAngle = Math.atan2(totalRise, runLen);
+  const stringerGeo = new THREE.BoxGeometry(0.055, 0.16, slopeLen);
+  disposables.push(stringerGeo);
+  for (const sx of [-stairW * 0.34, stairW * 0.34]) {
+    const beam = new THREE.Mesh(stringerGeo, steelMat);
+    beam.position.set(sx, FLOOR_TOP_Y + totalRise / 2 - 0.06, 0);
+    beam.rotation.x = slopeAngle;
+    beam.castShadow = active && !isXray;
+    stairGroup.add(beam);
+  }
+
+  // Inner frosted glass handrail + slim oak top rail
+  const railGeo = new THREE.BoxGeometry(0.025, 0.86, slopeLen);
+  const topRailGeo = new THREE.BoxGeometry(0.055, 0.045, slopeLen);
+  disposables.push(railGeo, topRailGeo);
+  const glassRail = new THREE.Mesh(railGeo, glassRailMat);
+  glassRail.position.set(stairW / 2 + 0.02, FLOOR_TOP_Y + totalRise / 2 + 0.48, 0);
+  glassRail.rotation.x = slopeAngle;
+  stairGroup.add(glassRail);
+
+  const handRail = new THREE.Mesh(topRailGeo, oakMat);
+  handRail.position.set(stairW / 2 + 0.02, FLOOR_TOP_Y + totalRise / 2 + 0.92, 0);
+  handRail.rotation.x = slopeAngle;
+  stairGroup.add(handRail);
+
+  // Place cleanly in the clear West-South zone of the hall away from doors & sofa
+  stairGroup.position.set(
+    -room.width / 2 + stairW / 2 + 0.38,
+    0,
+    room.depth / 2 - runLen / 2 - 0.45,
+  );
+  roomGroup.add(stairGroup);
+}
+
 export function buildArchitecturalWalls(
   roomGroup: THREE.Group,
   room: SpatialRoom,
@@ -110,6 +259,7 @@ export function buildArchitecturalWalls(
   disposables: Disposable[],
   wallMode: WallMode = 'cutaway',
   demolishedWalls: ReadonlySet<string> = new Set(),
+  doors: SpatialDoor[] = [],
 ): number {
   const wallT = 0.085;
   const fullWalls = wallMode === 'full';
@@ -166,6 +316,31 @@ export function buildArchitecturalWalls(
     transparent: !active || isXray,
     opacity: active ? (isXray ? 0.45 : 1) : 0.16,
   });
+  const oakDoorMat = new THREE.MeshStandardMaterial({
+    color: 0xcba67c,
+    roughness: 0.54,
+    metalness: 0.04,
+    transparent: !active || isXray,
+    opacity: active ? (isXray ? 0.35 : 1) : 0.16,
+  });
+  const entryDoorMat = new THREE.MeshStandardMaterial({
+    color: 0x3b3532,
+    roughness: 0.42,
+    metalness: 0.28,
+    transparent: !active || isXray,
+    opacity: active ? (isXray ? 0.35 : 1) : 0.16,
+  });
+  const brassMat = new THREE.MeshStandardMaterial({
+    color: 0xd4a853,
+    roughness: 0.25,
+    metalness: 0.85,
+  });
+  const welcomeMat = new THREE.MeshStandardMaterial({
+    color: 0x0071e3,
+    roughness: 0.65,
+    transparent: true,
+    opacity: active ? 0.24 : 0.08,
+  });
   const glassMat = new THREE.MeshStandardMaterial({
     color: 0xdff2ec,
     roughness: 0.06,
@@ -174,7 +349,17 @@ export function buildArchitecturalWalls(
     opacity: active ? (isXray ? 0.16 : 0.32) : 0.08,
     depthWrite: false,
   });
-  disposables.push(wallMat, baseboardMat, capMat, frameMat, glassMat);
+  disposables.push(
+    wallMat,
+    baseboardMat,
+    capMat,
+    frameMat,
+    oakDoorMat,
+    entryDoorMat,
+    brassMat,
+    welcomeMat,
+    glassMat,
+  );
 
   const addBox = (
     w: number,
@@ -258,6 +443,108 @@ export function buildArchitecturalWalls(
       }
     };
 
+    const renderDoorLeafAssembly = (opening: WallOpening, wallH: number) => {
+      const { door, start, end, isOwner } = opening;
+      const doorW = end - start;
+      const doorH = Math.min(wallH, fullWalls ? 2.1 : Math.max(1.52, wallH));
+
+      // Door jambs (crisp wood/metal frame on both sides of the opening)
+      const jambMat = door.kind === 'entry' ? entryDoorMat : door.kind === 'sliding' ? frameMat : oakDoorMat;
+      placeSegment(start - 0.032, start, FLOOR_TOP_Y, doorH, jambMat, wallT + 0.02, 0, false);
+      placeSegment(end, end + 0.032, FLOOR_TOP_Y, doorH, jambMat, wallT + 0.02, 0, false);
+      if (fullWalls && wallH > doorH + 0.05) {
+        placeSegment(start - 0.03, end + 0.03, FLOOR_TOP_Y + doorH, 0.045, jambMat, wallT + 0.02, 0, false);
+        placeSegment(start, end, FLOOR_TOP_Y + doorH + 0.045, wallH - doorH - 0.045, wallMat);
+      }
+
+      if (!isOwner) return;
+
+      // Sliding glass door: aluminum track + twin partially-open translucent panels
+      if (door.kind === 'sliding') {
+        placeSegment(start, end, FLOOR_TOP_Y, 0.025, frameMat, wallT * 0.9, 0, false, false);
+        placeSegment(start, end, FLOOR_TOP_Y + doorH - 0.045, 0.045, frameMat, wallT * 0.95, 0, false);
+        const panelW = doorW * 0.42;
+        // Left glass leaf pushed left, right glass leaf pushed right, leaving clear central passage
+        placeSegment(start + 0.02, start + panelW, FLOOR_TOP_Y + 0.03, doorH - 0.08, glassMat, 0.026, -0.015, false, false);
+        placeSegment(start + panelW - 0.03, start + panelW, FLOOR_TOP_Y + 0.03, doorH - 0.08, frameMat, 0.04, -0.015, false);
+        placeSegment(end - panelW, end - 0.02, FLOOR_TOP_Y + 0.03, doorH - 0.08, glassMat, 0.026, 0.015, false, false);
+        placeSegment(end - panelW, end - panelW + 0.03, FLOOR_TOP_Y + 0.03, doorH - 0.08, frameMat, 0.04, 0.015, false);
+        return;
+      }
+
+      if (door.kind === 'archway') {
+        return;
+      }
+
+      // Hinged / Entry door: pivoted ajar door leaf + lever handle + threshold mat (entry)
+      const leafH = Math.max(1.38, Math.min(doorH - 0.04, 2.02));
+      const leafMat = door.kind === 'entry' ? entryDoorMat : oakDoorMat;
+      const hingeAtMin = (door.hinge_side ?? -1) <= 0;
+      const hingeAlong = hingeAtMin ? start + 0.02 : end - 0.02;
+      const swingDir = door.swing_dir ?? 1;
+      const openAngle = door.kind === 'entry' ? 0.52 : 0.72; // ~30° entry / ~41° interior
+
+      const pivot = new THREE.Group();
+      if (horizontal) {
+        pivot.position.set(hingeAlong, FLOOR_TOP_Y, fixedCoord);
+      } else {
+        pivot.position.set(fixedCoord, FLOOR_TOP_Y, hingeAlong);
+      }
+
+      const leafThick = door.kind === 'entry' ? 0.055 : 0.042;
+      const leafLen = Math.max(0.42, doorW - 0.05);
+      const leafGeo = horizontal
+        ? new THREE.BoxGeometry(leafLen, leafH, leafThick)
+        : new THREE.BoxGeometry(leafThick, leafH, leafLen);
+      const leafMesh = new THREE.Mesh(leafGeo, leafMat);
+      const offsetSign = hingeAtMin ? 1 : -1;
+      if (horizontal) {
+        leafMesh.position.set((offsetSign * leafLen) / 2, leafH / 2, 0);
+        // Rotate around Y so the free end swings toward swingDir (+Z or -Z)
+        pivot.rotation.y = (hingeAtMin ? -1 : 1) * swingDir * openAngle;
+      } else {
+        leafMesh.position.set(0, leafH / 2, (offsetSign * leafLen) / 2);
+        // Rotate around Y so the free end swings toward swingDir (+X or -X)
+        pivot.rotation.y = (hingeAtMin ? 1 : -1) * swingDir * openAngle;
+      }
+      leafMesh.castShadow = active && !isXray;
+      leafMesh.receiveShadow = true;
+      pivot.add(leafMesh);
+      disposables.push(leafGeo);
+
+      // Lever handle on both faces of door leaf
+      const handleGeo = new THREE.BoxGeometry(
+        horizontal ? 0.12 : 0.09,
+        0.028,
+        horizontal ? 0.09 : 0.12,
+      );
+      const handleMesh = new THREE.Mesh(handleGeo, brassMat);
+      if (horizontal) {
+        handleMesh.position.set(offsetSign * (leafLen - 0.11), Math.min(0.95, leafH * 0.52), 0);
+      } else {
+        handleMesh.position.set(0, Math.min(0.95, leafH * 0.52), offsetSign * (leafLen - 0.11));
+      }
+      pivot.add(handleMesh);
+      disposables.push(handleGeo);
+      roomGroup.add(pivot);
+
+      // Crisp entry welcome threshold pad so the front entrance is unmistakable
+      if (door.kind === 'entry') {
+        const matW = horizontal ? doorW * 0.88 : 0.56;
+        const matD = horizontal ? 0.56 : doorW * 0.88;
+        const matGeo = new THREE.BoxGeometry(matW, 0.012, matD);
+        const matMesh = new THREE.Mesh(matGeo, welcomeMat);
+        const padDist = 0.36 * swingDir;
+        if (horizontal) {
+          matMesh.position.set((start + end) / 2, FLOOR_TOP_Y + 0.008, fixedCoord + padDist);
+        } else {
+          matMesh.position.set(fixedCoord + padDist, FLOOR_TOP_Y + 0.008, (start + end) / 2);
+        }
+        roomGroup.add(matMesh);
+        disposables.push(matGeo);
+      }
+    };
+
     // Balcony edges: open side facing living, sunlit glass balustrade on exterior sides
     if (room.room_type === 'balcony') {
       if (info.neighbor && info.neighbor.room_type === 'living') {
@@ -266,46 +553,13 @@ export function buildArchitecturalWalls(
       const curbH = 0.24;
       const railH = 0.72;
       placeSegment(-span / 2, span / 2, FLOOR_TOP_Y, curbH, wallMat, wallT);
-      placeSegment(
-        -span / 2,
-        span / 2,
-        FLOOR_TOP_Y + curbH,
-        0.025,
-        capMat,
-        wallT + 0.015,
-      );
-      placeSegment(
-        -span / 2 + 0.04,
-        span / 2 - 0.04,
-        FLOOR_TOP_Y + curbH + 0.02,
-        railH - 0.04,
-        glassMat,
-        0.024,
-        0,
-        false,
-        false,
-      );
-      placeSegment(
-        -span / 2,
-        span / 2,
-        FLOOR_TOP_Y + curbH + railH,
-        0.04,
-        frameMat,
-        0.055,
-      );
+      placeSegment(-span / 2, span / 2, FLOOR_TOP_Y + curbH, 0.025, capMat, wallT + 0.015);
+      placeSegment(-span / 2 + 0.04, span / 2 - 0.04, FLOOR_TOP_Y + curbH + 0.02, railH - 0.04, glassMat, 0.024, 0, false, false);
+      placeSegment(-span / 2, span / 2, FLOOR_TOP_Y + curbH + railH, 0.04, frameMat, 0.055);
       const postCount = Math.max(2, Math.round(span / 1.4) + 1);
       for (let i = 0; i < postCount; i++) {
         const p = -span / 2 + 0.04 + ((span - 0.08) * i) / (postCount - 1);
-        placeSegment(
-          p - 0.02,
-          p + 0.02,
-          FLOOR_TOP_Y + curbH,
-          railH,
-          frameMat,
-          0.045,
-          0,
-          false,
-        );
+        placeSegment(p - 0.02, p + 0.02, FLOOR_TOP_Y + curbH, railH, frameMat, 0.045, 0, false);
       }
       continue;
     }
@@ -320,46 +574,13 @@ export function buildArchitecturalWalls(
       placeSegment(openEnd, span / 2, FLOOR_TOP_Y, doorH, wallMat);
       placeSegment(-span / 2, openStart, FLOOR_TOP_Y + doorH, 0.03, capMat);
       placeSegment(openEnd, span / 2, FLOOR_TOP_Y + doorH, 0.03, capMat);
-      placeSegment(
-        openStart,
-        openEnd,
-        FLOOR_TOP_Y,
-        0.05,
-        frameMat,
-        wallT * 0.9,
-      );
-      placeSegment(
-        openStart,
-        openEnd,
-        FLOOR_TOP_Y + doorH - 0.05,
-        0.055,
-        frameMat,
-        wallT * 0.9,
-      );
-      placeSegment(
-        openStart,
-        openEnd,
-        FLOOR_TOP_Y + 0.05,
-        doorH - 0.1,
-        glassMat,
-        0.028,
-        0,
-        false,
-        false,
-      );
+      placeSegment(openStart, openEnd, FLOOR_TOP_Y, 0.05, frameMat, wallT * 0.9);
+      placeSegment(openStart, openEnd, FLOOR_TOP_Y + doorH - 0.05, 0.055, frameMat, wallT * 0.9);
+      placeSegment(openStart, openEnd, FLOOR_TOP_Y + 0.05, doorH - 0.1, glassMat, 0.028, 0, false, false);
       const panels = 3;
       for (let i = 0; i <= panels; i++) {
         const mx = openStart + (openSpan * i) / panels;
-        placeSegment(
-          mx - 0.022,
-          mx + 0.022,
-          FLOOR_TOP_Y + 0.04,
-          doorH - 0.08,
-          frameMat,
-          0.055,
-          0,
-          false,
-        );
+        placeSegment(mx - 0.022, mx + 0.022, FLOOR_TOP_Y + 0.04, doorH - 0.08, frameMat, 0.055, 0, false);
       }
       continue;
     }
@@ -378,33 +599,41 @@ export function buildArchitecturalWalls(
         opacity: active ? 0.85 : 0.2,
       });
       disposables.push(stripMat);
-      placeSegment(
-        -span / 2 + 0.08,
-        span / 2 - 0.08,
-        FLOOR_TOP_Y,
-        0.012,
-        stripMat,
-        0.045,
-        0,
-        false,
-        false,
-      );
+      placeSegment(-span / 2 + 0.08, span / 2 - 0.08, FLOOR_TOP_Y, 0.012, stripMat, 0.045, 0, false, false);
       continue;
     }
 
     // Determine wall height for cutaway architectural dollhouse perspective (+X, +Y, +Z camera)
+    const sideDoors = findDoorsOnRoomSide(room, side, doors);
+    const hasEntryDoor = sideDoors.some((o) => o.door.kind === 'entry');
     const isBackWall = (side === 'north' || side === 'west') && info.isOuter;
-    const isFrontCutaway =
-      (side === 'south' || side === 'east') && !info.neighbor;
-    const h = isBackWall ? backH : isFrontCutaway ? frontCutH : interiorH;
+    const isFrontCutaway = (side === 'south' || side === 'east') && !info.neighbor && !hasEntryDoor;
+    const h = isBackWall ? backH : hasEntryDoor ? Math.max(interiorH, 1.95) : isFrontCutaway ? frontCutH : interiorH;
     maxRoomWallH = Math.max(maxRoomWallH, h);
 
-    // Tall back exterior wall with architectural daylight window
+    // 1) Explicit doors on this wall side -> multi-interval wall carving + real 3D door assemblies!
+    if (sideDoors.length > 0) {
+      let cursor = -span / 2;
+      for (const opening of sideDoors) {
+        if (opening.start - cursor > 0.06) {
+          placeSegment(cursor, opening.start, FLOOR_TOP_Y, h, wallMat);
+          placeSegment(cursor, opening.start, FLOOR_TOP_Y + h, 0.03, capMat, wallT + 0.01);
+          placeSegment(cursor, opening.start, FLOOR_TOP_Y, 0.085, baseboardMat, 0.02, wallT / 2 + 0.008, false, false);
+        }
+        renderDoorLeafAssembly(opening, h);
+        cursor = Math.max(cursor, opening.end);
+      }
+      if (span / 2 - cursor > 0.06) {
+        placeSegment(cursor, span / 2, FLOOR_TOP_Y, h, wallMat);
+        placeSegment(cursor, span / 2, FLOOR_TOP_Y + h, 0.03, capMat, wallT + 0.01);
+        placeSegment(cursor, span / 2, FLOOR_TOP_Y, 0.085, baseboardMat, 0.02, wallT / 2 + 0.008, false, false);
+      }
+      continue;
+    }
+
+    // 2) Tall back exterior wall with architectural daylight window
     if (isBackWall && span >= 2.1) {
-      const winW = Math.min(
-        span * 0.48,
-        room.room_type === 'bathroom' ? 1.05 : 1.75,
-      );
+      const winW = Math.min(span * 0.48, room.room_type === 'bathroom' ? 1.05 : 1.75);
       const winStart = -winW / 2;
       const winEnd = winW / 2;
       const sillY = room.room_type === 'bathroom' ? 1.25 : 0.88;
@@ -418,189 +647,45 @@ export function buildArchitecturalWalls(
       if (headerH > 0.04) {
         placeSegment(winStart, winEnd, FLOOR_TOP_Y + headerY, headerH, wallMat);
       }
-      placeSegment(
-        winStart - 0.03,
-        winEnd + 0.03,
-        FLOOR_TOP_Y + sillY - 0.025,
-        0.04,
-        capMat,
-        wallT + 0.04,
-        0.015,
-      );
-      placeSegment(
-        winStart,
-        winEnd,
-        FLOOR_TOP_Y + headerY - 0.03,
-        0.035,
-        frameMat,
-        wallT * 0.85,
-      );
-      placeSegment(
-        winStart,
-        winStart + 0.035,
-        FLOOR_TOP_Y + sillY,
-        winH,
-        frameMat,
-        wallT * 0.85,
-      );
-      placeSegment(
-        winEnd - 0.035,
-        winEnd,
-        FLOOR_TOP_Y + sillY,
-        winH,
-        frameMat,
-        wallT * 0.85,
-      );
-      placeSegment(
-        -0.016,
-        0.016,
-        FLOOR_TOP_Y + sillY,
-        winH,
-        frameMat,
-        wallT * 0.65,
-        0,
-        false,
-      );
-      placeSegment(
-        winStart + 0.03,
-        winEnd - 0.03,
-        FLOOR_TOP_Y + sillY + 0.02,
-        winH - 0.04,
-        glassMat,
-        0.024,
-        0,
-        false,
-        false,
-      );
-      placeSegment(
-        -span / 2,
-        span / 2,
-        FLOOR_TOP_Y,
-        0.085,
-        baseboardMat,
-        0.02,
-        wallT / 2 + 0.008,
-        false,
-        false,
-      );
-      placeSegment(
-        -span / 2,
-        span / 2,
-        FLOOR_TOP_Y + h,
-        0.032,
-        capMat,
-        wallT + 0.012,
-      );
+      placeSegment(winStart - 0.03, winEnd + 0.03, FLOOR_TOP_Y + sillY - 0.025, 0.04, capMat, wallT + 0.04, 0.015);
+      placeSegment(winStart, winEnd, FLOOR_TOP_Y + headerY - 0.03, 0.035, frameMat, wallT * 0.85);
+      placeSegment(winStart, winStart + 0.035, FLOOR_TOP_Y + sillY, winH, frameMat, wallT * 0.85);
+      placeSegment(winEnd - 0.035, winEnd, FLOOR_TOP_Y + sillY, winH, frameMat, wallT * 0.85);
+      placeSegment(-0.016, 0.016, FLOOR_TOP_Y + sillY, winH, frameMat, wallT * 0.65, 0, false);
+      placeSegment(winStart + 0.03, winEnd - 0.03, FLOOR_TOP_Y + sillY + 0.02, winH - 0.04, glassMat, 0.024, 0, false, false);
+      placeSegment(-span / 2, span / 2, FLOOR_TOP_Y, 0.085, baseboardMat, 0.02, wallT / 2 + 0.008, false, false);
+      placeSegment(-span / 2, span / 2, FLOOR_TOP_Y + h, 0.032, capMat, wallT + 0.012);
       continue;
     }
 
-    // Interior shared partition wall with clean doorway opening
+    // 3) Legacy fallback doorway only when plan has no explicit doors list at all
     if (
+      doors.length === 0 &&
       info.neighbor &&
-      shouldHaveDoorway(room.room_type, info.neighbor.room_type) &&
+      shouldHaveFallbackDoorway(room.room_type, info.neighbor.room_type) &&
       info.sharedLength >= 1.55
     ) {
-      const doorW =
-        room.room_type === 'kitchen' || info.neighbor.room_type === 'kitchen'
-          ? 1.15
-          : 0.9;
+      const doorW = room.room_type === 'kitchen' || info.neighbor.room_type === 'kitchen' ? 1.15 : 0.9;
       const clampMargin = doorW / 2 + 0.22;
-      const dc = Math.max(
-        -span / 2 + clampMargin,
-        Math.min(span / 2 - clampMargin, info.sharedCenterLocal),
-      );
+      const dc = Math.max(-span / 2 + clampMargin, Math.min(span / 2 - clampMargin, info.sharedCenterLocal));
       const dStart = dc - doorW / 2;
       const dEnd = dc + doorW / 2;
-
       placeSegment(-span / 2, dStart, FLOOR_TOP_Y, h, wallMat);
       placeSegment(dEnd, span / 2, FLOOR_TOP_Y, h, wallMat);
-      placeSegment(
-        dStart - 0.03,
-        dStart,
-        FLOOR_TOP_Y,
-        h,
-        frameMat,
-        wallT + 0.014,
-        0,
-        false,
-      );
-      placeSegment(
-        dEnd,
-        dEnd + 0.03,
-        FLOOR_TOP_Y,
-        h,
-        frameMat,
-        wallT + 0.014,
-        0,
-        false,
-      );
-      placeSegment(
-        -span / 2,
-        dStart,
-        FLOOR_TOP_Y + h,
-        0.03,
-        capMat,
-        wallT + 0.01,
-      );
-      placeSegment(
-        dEnd,
-        span / 2,
-        FLOOR_TOP_Y + h,
-        0.03,
-        capMat,
-        wallT + 0.01,
-      );
-      placeSegment(
-        -span / 2,
-        dStart,
-        FLOOR_TOP_Y,
-        0.085,
-        baseboardMat,
-        0.02,
-        wallT / 2 + 0.008,
-        false,
-        false,
-      );
-      placeSegment(
-        dEnd,
-        span / 2,
-        FLOOR_TOP_Y,
-        0.085,
-        baseboardMat,
-        0.02,
-        wallT / 2 + 0.008,
-        false,
-        false,
-      );
+      placeSegment(dStart - 0.03, dStart, FLOOR_TOP_Y, h, frameMat, wallT + 0.014, 0, false);
+      placeSegment(dEnd, dEnd + 0.03, FLOOR_TOP_Y, h, frameMat, wallT + 0.014, 0, false);
+      placeSegment(-span / 2, dStart, FLOOR_TOP_Y + h, 0.03, capMat, wallT + 0.01);
+      placeSegment(dEnd, span / 2, FLOOR_TOP_Y + h, 0.03, capMat, wallT + 0.01);
       continue;
     }
 
-    // Standard solid wall or low front cutaway wall
+    // 4) Standard solid wall or low front cutaway wall
     placeSegment(-span / 2, span / 2, FLOOR_TOP_Y, h, wallMat);
-    placeSegment(
-      -span / 2,
-      span / 2,
-      FLOOR_TOP_Y + h,
-      0.032,
-      capMat,
-      wallT + 0.012,
-    );
+    placeSegment(-span / 2, span / 2, FLOOR_TOP_Y + h, 0.032, capMat, wallT + 0.012);
     if (h > 0.7) {
-      placeSegment(
-        -span / 2,
-        span / 2,
-        FLOOR_TOP_Y,
-        0.085,
-        baseboardMat,
-        0.02,
-        wallT / 2 + 0.008,
-        false,
-        false,
-      );
+      placeSegment(-span / 2, span / 2, FLOOR_TOP_Y, 0.085, baseboardMat, 0.02, wallT / 2 + 0.008, false, false);
     }
   }
 
   return maxRoomWallH;
 }
-
-// ============================================================================

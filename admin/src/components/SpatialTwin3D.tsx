@@ -3,17 +3,27 @@ import {
   BorderOutlined,
   CameraOutlined,
   CloudUploadOutlined,
-  CompassOutlined,
   CodeSandboxOutlined,
+  CompassOutlined,
   CopyOutlined,
   DeleteOutlined,
   DownloadOutlined,
+  DragOutlined,
+  EyeOutlined,
   FileExcelOutlined,
+  FullscreenExitOutlined,
+  FullscreenOutlined,
   HomeOutlined,
+  LayoutOutlined,
+  MenuFoldOutlined,
+  MenuUnfoldOutlined,
   RedoOutlined,
   ReloadOutlined,
+  RobotOutlined,
+  RotateLeftOutlined,
   RotateRightOutlined,
   SafetyCertificateOutlined,
+  SwapOutlined,
   UndoOutlined,
   WarningOutlined,
 } from '@ant-design/icons';
@@ -21,6 +31,7 @@ import { App, Button, Segmented, Space, Tag, Tooltip } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type * as THREE from 'three';
 import {
+  applySpatialTemplate,
   type Detail,
   getSpatialPlan,
   type SpatialDesignScheme,
@@ -33,6 +44,7 @@ import {
 import DesignSchemesBar from './spatial/DesignSchemesBar';
 import Floorplan2D from './spatial/Floorplan2D';
 import FloorplanImportModal from './spatial/FloorplanImportModal';
+import FloorplanTemplateModal from './spatial/FloorplanTemplateModal';
 import RoomInspector from './spatial/RoomInspector';
 import SpatialCopilotBar from './spatial/SpatialCopilotBar';
 import SpatialToolbar from './spatial/SpatialToolbar';
@@ -140,6 +152,13 @@ export default function SpatialTwin3D({
   const [validating, setValidating] = useState(false);
   const [validationOpen, setValidationOpen] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
+  const [templateModalOpen, setTemplateModalOpen] = useState(false);
+  const [applyingTemplateId, setApplyingTemplateId] = useState<string | null>(null);
+  const [activeFloor, setActiveFloor] = useState<number | 'all'>('all');
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [inspectorOpen, setInspectorOpen] = useState(true);
+  const [copilotOpen, setCopilotOpen] = useState(false);
+  const [schemesOpen, setSchemesOpen] = useState(false);
 
   const mountRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<StudioEngineHandle | null>(null);
@@ -149,6 +168,14 @@ export default function SpatialTwin3D({
   const targetCameraPosRef = useRef<THREE.Vector3 | null>(null);
   const targetLookAtRef = useRef<THREE.Vector3 | null>(null);
 
+  const floorsCount = useMemo(
+    () =>
+      Math.max(
+        plan.floors_count || 1,
+        ...plan.rooms.map((r) => r.floor_level || 1),
+      ),
+    [plan.floors_count, plan.rooms],
+  );
   const planMetrics = useMemo(
     () => computePlanMetrics(plan.rooms),
     [plan.rooms],
@@ -159,6 +186,57 @@ export default function SpatialTwin3D({
   planRoomsRef.current = plan.rooms;
   const editableRef = useRef(editable);
   editableRef.current = editable;
+  const interactionModeRef = useRef<SpatialInteractionMode>(interactionMode);
+  interactionModeRef.current = interactionMode;
+  const activeFloorRef = useRef<number | 'all'>(activeFloor);
+  activeFloorRef.current = activeFloor;
+
+  // Esc exits Fullscreen Theater mode cleanly
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && interactionMode !== 'walk') {
+        setIsFullscreen(false);
+      }
+    };
+    window.addEventListener('keydown', onEsc);
+    return () => window.removeEventListener('keydown', onEsc);
+  }, [isFullscreen, interactionMode]);
+
+  const handleApplyTemplate = useCallback(
+    async (templateId: string) => {
+      if (!token) {
+        message.warning('当前会话缺少凭证，无法切换户型模板。');
+        return;
+      }
+      setApplyingTemplateId(templateId);
+      try {
+        const next = await applySpatialTemplate(token, projectId, templateId);
+        const normalized = normalizeSpatialPlan(projectId, next, detail);
+        setPlan(normalized);
+        setUndoStack([]);
+        setRedoStack([]);
+        setSelectedItem(null);
+        setActiveFloor('all');
+        setSelectedRoomId(normalized.rooms[0]?.id || '');
+        setDirty(false);
+        if (normalized.validation) setValidation(normalized.validation);
+        setTemplateModalOpen(false);
+        setCameraSignal((s) => ({ preset: 'iso', seq: s.seq + 1 }));
+        message.success(
+          `已切换至标准户型（${normalized.floors_count || 1} 层 · ${normalized.rooms.length} 空间 · ${normalized.doors?.length || 0} 扇独立门洞）`,
+        );
+        onSaved?.(normalized);
+      } catch (err) {
+        message.error(
+          err instanceof Error ? err.message : '切换户型模板失败，请重试。',
+        );
+      } finally {
+        setApplyingTemplateId(null);
+      }
+    },
+    [token, projectId, detail, message, onSaved],
+  );
 
   const commitRooms = useCallback((updater: (rooms: SpatialRoom[]) => SpatialRoom[]) => {
     setPlan((prev) => {
@@ -588,11 +666,15 @@ export default function SpatialTwin3D({
       if (interactionMode === 'walk') return;
       const room = plan.rooms.find((r) => r.id === roomId);
       if (!room) return;
-      const target = computeRoomFocusCamera(room);
+      const roomFloor = room.floor_level || 1;
+      if (activeFloor !== 'all' && activeFloor !== roomFloor) {
+        setActiveFloor(roomFloor);
+      }
+      const target = computeRoomFocusCamera(room, activeFloor);
       targetLookAtRef.current = target.lookAt;
       targetCameraPosRef.current = target.position;
     },
-    [plan.rooms, interactionMode],
+    [plan.rooms, interactionMode, activeFloor],
   );
   const selectRoomWithFocusRef = useRef(selectRoomWithFocus);
   selectRoomWithFocusRef.current = selectRoomWithFocus;
@@ -603,10 +685,13 @@ export default function SpatialTwin3D({
       setValidating(true);
       try {
         const report = await validateSpatialPlan(projectId, token, {
+          template_id: target.template_id,
+          floors_count: target.floors_count,
           style: target.style,
           total_area_sqm: target.total_area_sqm,
           unit: target.unit || 'm',
           rooms: target.rooms,
+          doors: target.doors || [],
           demolished_walls: target.demolished_walls || [],
         });
         setValidation(report);
@@ -669,10 +754,15 @@ export default function SpatialTwin3D({
 
   useEffect(() => {
     if (!cameraSignal.seq) return;
-    const target = computePresetCamera(cameraSignal.preset, planMetrics);
+    const target = computePresetCamera(
+      cameraSignal.preset,
+      planMetrics,
+      floorsCount,
+      activeFloor,
+    );
     targetCameraPosRef.current = target.position;
     targetLookAtRef.current = target.lookAt;
-  }, [cameraSignal, planMetrics]);
+  }, [cameraSignal, planMetrics, floorsCount, activeFloor]);
 
   // Persistent WebGL Studio Engine
   useEffect(() => {
@@ -686,6 +776,8 @@ export default function SpatialTwin3D({
       initialMetrics: planMetricsRef.current,
       planRoomsRef,
       editableRef,
+      interactionModeRef,
+      activeFloorRef,
       interactiveMeshesRef,
       pinMeshesRef,
       targetCameraPosRef,
@@ -724,6 +816,7 @@ export default function SpatialTwin3D({
       wallMode,
       nightMode,
       showLabels,
+      activeFloor,
       selectedRoomId,
       interactiveMeshesRef,
       pinMeshesRef,
@@ -741,6 +834,7 @@ export default function SpatialTwin3D({
     wallMode,
     nightMode,
     showLabels,
+    activeFloor,
     selectedRoomId,
     viewMode,
     webglFailed,
@@ -782,9 +876,14 @@ export default function SpatialTwin3D({
       setInteractionMode('walk');
       engineRef.current?.setWalkMode(true, selectedRoom);
     } else {
-      setInteractionMode('orbit');
-      setWalkLocked(false);
-      engineRef.current?.setWalkMode(false);
+      if (interactionMode === 'walk') {
+        setWalkLocked(false);
+        engineRef.current?.setWalkMode(false);
+      }
+      if (next === 'orbit') {
+        setSelectedItem(null);
+      }
+      setInteractionMode(next);
     }
   };
 
@@ -805,12 +904,15 @@ export default function SpatialTwin3D({
     setSaving(true);
     try {
       const saved = await updateSpatialPlan(token, projectId, {
+        template_id: plan.template_id,
+        floors_count: floorsCount,
         style: plan.style,
         total_area_sqm: Number(
           plan.rooms.reduce((s, r) => s + (r.area_sqm || 0), 0).toFixed(1),
         ),
         unit: plan.unit || 'm',
         rooms: plan.rooms,
+        doors: plan.doors || [],
         demolished_walls: plan.demolished_walls || [],
         schemes: plan.schemes || [],
       });
@@ -914,7 +1016,7 @@ export default function SpatialTwin3D({
 
   return (
     <div
-      className={`spatial-twin-shell ${isStaff ? 'is-staff' : 'is-customer'}`}
+      className={`spatial-twin-shell ${isStaff ? 'is-staff' : 'is-customer'} ${isFullscreen ? 'is-fullscreen' : ''}`}
       data-testid="spatial-twin-3d"
     >
       <div className="spatial-twin-header">
@@ -929,17 +1031,24 @@ export default function SpatialTwin3D({
               </h3>
               <Tag>{plan.style || '定制方案'}</Tag>
               <Tag>{plan.total_area_sqm} ㎡</Tag>
-              <Tag color="green">综合进度 {overallProgress}%</Tag>
+              {floorsCount > 1 && <Tag color="blue">{floorsCount} 层建筑</Tag>}
+              <Tag color="success">
+                {(plan.doors?.length || 0)} 扇门 · 进度 {overallProgress}%
+              </Tag>
             </div>
-            <p>
-              {projectName ? `${projectName} · ` : ''}
-              {isStaff
-                ? 'PBR 实景家具、2D/3D 拖拽吸附、第一人称漫游与日照夜景（含隐蔽工程透视）'
-                : '拖拽旋转或进入第一人称漫游查看新家采光、夜景灯光与各房间施工进展'}
-            </p>
           </div>
         </div>
         <Space size={6} wrap className="spatial-twin-actions">
+          {editable && isStaff && (
+            <Button
+              size="small"
+              data-testid="open-template-picker-btn"
+              icon={<LayoutOutlined aria-hidden="true" />}
+              onClick={() => setTemplateModalOpen(true)}
+            >
+              切换户型 (6套)
+            </Button>
+          )}
           {(validation || (editable && isStaff)) && (
             <button
               type="button"
@@ -958,7 +1067,7 @@ export default function SpatialTwin3D({
                 <WarningOutlined aria-hidden="true" />
               )}
               <span>
-                空间校核 {validation ? `${validation.score} 分` : '未校核'}
+                校核 {validation ? `${validation.score} 分` : '未校核'}
               </span>
               {validationBadge && <b>{validationBadge.label}</b>}
             </button>
@@ -966,7 +1075,7 @@ export default function SpatialTwin3D({
           <Segmented
             size="small"
             aria-label="切换 3D 或 2D 视图"
-            value={viewMode === '2d' ? '2d' : interactionMode}
+            value={viewMode}
             onChange={(val) => {
               if (val === '2d') {
                 if (interactionMode === 'walk') toggleInteractionMode('orbit');
@@ -978,48 +1087,41 @@ export default function SpatialTwin3D({
                 return;
               }
               setViewMode('3d');
-              toggleInteractionMode(val as SpatialInteractionMode);
             }}
             options={[
-              { label: '3D 沙盘', value: 'orbit', disabled: webglFailed },
-              { label: '漫游', value: 'walk', disabled: webglFailed },
-              { label: '2D 平面', value: '2d' },
+              { label: '3D 沙盘', value: '3d', disabled: webglFailed },
+              { label: '2D 平面图', value: '2d' },
             ]}
           />
-          {viewMode === '3d' && !webglFailed && (
+          {editable && isStaff && (
             <>
               <Button
                 size="small"
-                icon={<CompassOutlined aria-hidden="true" />}
-                onClick={() => triggerCamera('iso')}
+                type={copilotOpen ? 'primary' : 'default'}
+                icon={<RobotOutlined aria-hidden="true" />}
+                onClick={() => setCopilotOpen((v) => !v)}
               >
-                等轴测 3D
+                AI 改图
               </Button>
               <Button
                 size="small"
-                icon={<BorderOutlined aria-hidden="true" />}
-                onClick={() => triggerCamera('top')}
+                type={schemesOpen ? 'primary' : 'default'}
+                icon={<SwapOutlined aria-hidden="true" />}
+                onClick={() => setSchemesOpen((v) => !v)}
               >
-                顶视平面
+                方案对比{plan.schemes?.length ? ` (${plan.schemes.length})` : ''}
               </Button>
-              <Button
-                size="small"
-                icon={<AimOutlined aria-hidden="true" />}
-                onClick={() => triggerCamera('reset')}
-              >
-                重置视角
-              </Button>
-              {onCaptureForRender && selectedRoom && (
-                <Button
-                  size="small"
-                  type="primary"
-                  icon={<CameraOutlined aria-hidden="true" />}
-                  onClick={handleCaptureSnapshot}
-                >
-                  锁定 3D 视角生成效果图
-                </Button>
-              )}
             </>
+          )}
+          {viewMode === '3d' && !webglFailed && onCaptureForRender && selectedRoom && (
+            <Button
+              size="small"
+              type="primary"
+              icon={<CameraOutlined aria-hidden="true" />}
+              onClick={handleCaptureSnapshot}
+            >
+              锁视角生图
+            </Button>
           )}
           {editable && (
             <>
@@ -1087,6 +1189,41 @@ export default function SpatialTwin3D({
               BOQ
             </Button>
           </Tooltip>
+          <Tooltip title={inspectorOpen ? '收起右侧属性栏，全宽看沙盘' : '展开右侧属性栏'}>
+            <Button
+              size="small"
+              data-testid="toggle-inspector-btn"
+              aria-label={inspectorOpen ? '收起属性栏' : '展开属性栏'}
+              icon={
+                inspectorOpen ? (
+                  <MenuUnfoldOutlined aria-hidden="true" />
+                ) : (
+                  <MenuFoldOutlined aria-hidden="true" />
+                )
+              }
+              onClick={() => setInspectorOpen((v) => !v)}
+            >
+              {inspectorOpen ? '宽屏' : '属性栏'}
+            </Button>
+          </Tooltip>
+          <Tooltip title={isFullscreen ? '退出全屏沙盘 (Esc)' : '全屏沉浸看沙盘'}>
+            <Button
+              size="small"
+              data-testid="toggle-fullscreen-btn"
+              type={isFullscreen ? 'primary' : 'default'}
+              aria-label={isFullscreen ? '退出全屏沙盘' : '全屏沙盘'}
+              icon={
+                isFullscreen ? (
+                  <FullscreenExitOutlined aria-hidden="true" />
+                ) : (
+                  <FullscreenOutlined aria-hidden="true" />
+                )
+              }
+              onClick={() => setIsFullscreen((v) => !v)}
+            >
+              {isFullscreen ? '退出全屏' : '全屏'}
+            </Button>
+          </Tooltip>
           <Tooltip title="重新同步空间数据">
             <Button
               size="small"
@@ -1121,7 +1258,7 @@ export default function SpatialTwin3D({
         selectRoomWithFocus={selectRoomWithFocus}
       />
 
-      {editable && isStaff && (
+      {editable && isStaff && copilotOpen && (
         <SpatialCopilotBar
           projectId={projectId}
           token={token}
@@ -1130,14 +1267,16 @@ export default function SpatialTwin3D({
         />
       )}
 
-      <DesignSchemesBar
-        schemes={plan.schemes || []}
-        currentBudgetYuan={totalEstimatedBudget}
-        editable={editable && isStaff}
-        onSaveScheme={handleSaveScheme}
-        onLoadScheme={handleLoadScheme}
-        onDeleteScheme={handleDeleteScheme}
-      />
+      {schemesOpen && (
+        <DesignSchemesBar
+          schemes={plan.schemes || []}
+          currentBudgetYuan={totalEstimatedBudget}
+          editable={editable && isStaff}
+          onSaveScheme={handleSaveScheme}
+          onLoadScheme={handleLoadScheme}
+          onDeleteScheme={handleDeleteScheme}
+        />
+      )}
 
       {validationOpen && validation && (
         <SpatialValidationPanel
@@ -1150,7 +1289,9 @@ export default function SpatialTwin3D({
         />
       )}
 
-      <div className="spatial-twin-body">
+      <div
+        className={`spatial-twin-body ${inspectorOpen ? '' : 'is-inspector-collapsed'}`}
+      >
         <div className="spatial-viewport-card">
           {viewMode === '3d' && !webglFailed ? (
             <div
@@ -1164,6 +1305,7 @@ export default function SpatialTwin3D({
               theme={theme}
               layerFilter={layerFilter}
               selectedRoomId={selectedRoom?.id || ''}
+              activeFloor={activeFloor === 'all' ? 1 : activeFloor}
               editable={editable}
               selectedItem={selectedItem}
               onSelectRoom={setSelectedRoomId}
@@ -1174,6 +1316,67 @@ export default function SpatialTwin3D({
               onToggleDemolishWall={handleToggleDemolishWall}
               onLoadBearingAttempt={handleLoadBearingAttempt}
             />
+          )}
+
+          {/* Multi-Floor Switcher HUD (Auto-appears on Duplex 2F / Villa 3F) */}
+          {floorsCount > 1 && (
+            <div className="spatial-floor-switcher" data-testid="spatial-floor-switcher">
+              <Segmented
+                size="small"
+                value={
+                  viewMode === '2d' && activeFloor === 'all'
+                    ? '1'
+                    : String(activeFloor)
+                }
+                onChange={(val) => {
+                  const s = String(val);
+                  const nextFloor: number | 'all' =
+                    s === 'all' ? 'all' : Number(s);
+                  setActiveFloor(nextFloor);
+                  setCameraSignal((c) => ({ preset: 'iso', seq: c.seq + 1 }));
+                }}
+                options={[
+                  ...(viewMode === '3d' ? [{ label: '全层立体', value: 'all' }] : []),
+                  ...Array.from({ length: floorsCount }, (_, i) => ({
+                    label: `${i + 1}F`,
+                    value: String(i + 1),
+                  })),
+                ]}
+              />
+            </div>
+          )}
+
+          {/* Floating Camera Controls (Top-Right inside 3D canvas) */}
+          {viewMode === '3d' && !webglFailed && (
+            <div className="spatial-floating-camera-bar">
+              <Tooltip title="45° 建筑等轴测视角">
+                <Button
+                  size="small"
+                  icon={<CompassOutlined aria-hidden="true" />}
+                  onClick={() => triggerCamera('iso')}
+                >
+                  等轴测
+                </Button>
+              </Tooltip>
+              <Tooltip title="正交顶视平面检查布局">
+                <Button
+                  size="small"
+                  icon={<BorderOutlined aria-hidden="true" />}
+                  onClick={() => triggerCamera('top')}
+                >
+                  顶视
+                </Button>
+              </Tooltip>
+              <Tooltip title="重置默认镜头">
+                <Button
+                  size="small"
+                  icon={<AimOutlined aria-hidden="true" />}
+                  onClick={() => triggerCamera('reset')}
+                >
+                  重置
+                </Button>
+              </Tooltip>
+            </div>
           )}
 
           {/* First-Person Walkthrough Overlay */}
@@ -1196,24 +1399,37 @@ export default function SpatialTwin3D({
                       开始漫游
                     </Button>
                     <Button onClick={() => toggleInteractionMode('orbit')}>
-                      返回 3D 轨道视角
+                      返回视角浏览
                     </Button>
                   </Space>
                 </div>
               </div>
             )}
 
-          {/* Selected Furniture Quick Controls in 3D */}
+          {/* Floating Selected Furniture Action Bar (Unmistakable Controls in Arrange Mode) */}
           {viewMode === '3d' &&
             !webglFailed &&
             editable &&
             selectedItem &&
-            interactionMode === 'orbit' && (
+            interactionMode === 'arrange' && (
               <div className="spatial-selected-furn-bar">
                 <span>
-                  已选 <strong>{selectedItem.name}</strong> · 再次拖动调整位置
+                  已选 <strong>{selectedItem.name}</strong> · 按住拖动位置
                 </span>
                 <Space size={6}>
+                  <Button
+                    size="small"
+                    icon={<RotateLeftOutlined aria-hidden="true" />}
+                    onClick={() =>
+                      handleRotateFurniture(
+                        selectedItem.roomId,
+                        selectedItem.itemId,
+                        -Math.PI / 2,
+                      )
+                    }
+                  >
+                    左转 90°
+                  </Button>
                   <Button
                     size="small"
                     icon={<RotateRightOutlined aria-hidden="true" />}
@@ -1225,7 +1441,7 @@ export default function SpatialTwin3D({
                       )
                     }
                   >
-                    旋转 90° (R)
+                    右转 90°
                   </Button>
                   <Tooltip title="复制家具 (Ctrl/⌘+D)">
                     <Button
@@ -1254,31 +1470,66 @@ export default function SpatialTwin3D({
                       }
                     />
                   </Tooltip>
-                  <Button size="small" onClick={() => setSelectedItem(null)}>
-                    取消选中
+                  <Button size="small" type="primary" onClick={() => setSelectedItem(null)}>
+                    完成
                   </Button>
                 </Space>
               </div>
             )}
 
+          {/* Crystal-Clear Bottom Floating Mode Dock + Live Operation Guide */}
           {viewMode === '3d' && !webglFailed && (
-            <div className="spatial-viewport-badge" aria-live="polite">
-              <span
-                className={`spatial-viewport-dot ${glbStatus === 'ready' ? 'is-ready' : ''}`}
+            <div className="spatial-mode-dock" data-testid="spatial-mode-dock">
+              <Segmented
+                size="small"
+                aria-label="3D 沙盘交互模式"
+                value={interactionMode}
+                onChange={(val) =>
+                  toggleInteractionMode(val as SpatialInteractionMode)
+                }
+                options={[
+                  {
+                    label: (
+                      <span>
+                        <EyeOutlined aria-hidden="true" /> 视角浏览
+                      </span>
+                    ),
+                    value: 'orbit',
+                  },
+                  ...(editable
+                    ? [
+                        {
+                          label: (
+                            <span>
+                              <DragOutlined aria-hidden="true" /> 家具摆放
+                            </span>
+                          ),
+                          value: 'arrange',
+                        },
+                      ]
+                    : []),
+                  {
+                    label: (
+                      <span>
+                        <CompassOutlined aria-hidden="true" /> 实景漫游
+                      </span>
+                    ),
+                    value: 'walk',
+                  },
+                ]}
               />
-              {interactionMode === 'walk'
-                ? '第一人称漫游中：WASD 移动，鼠标环视，按 Esc 暂停'
-                : viewLayer === 'concealed'
-                  ? '隐蔽工程 X-Ray 透视：水电、防水、燃气与固定柜'
-                  : viewLayer === 'all'
-                    ? '全图层透视：实景软装与隐蔽管线叠加'
+              <span className="spatial-mode-hint" aria-live="polite">
+                {interactionMode === 'walk'
+                  ? 'WASD 移动，鼠标环视，按 ESC 退出漫游'
+                  : interactionMode === 'arrange'
+                    ? '单击家具选中后拖拽移动（自动贴墙），使用按钮旋转 90° 或删除'
                     : glbStatus === 'ready'
-                      ? editable
-                        ? '精细 PBR 家具已就绪：单击家具选中后拖拽摆放，按 R 旋转'
-                        : '精细 PBR 实景家具：拖拽旋转，或切换漫游与日照夜景'
-                      : '正在初始化 3D 空间沙盘…'}
+                      ? '左键旋转视角，右键平移，滚轮缩放，点击房间聚焦（安全防误拖）'
+                      : '正在加载 3D 实景空间…'}
+              </span>
             </div>
           )}
+
           <div className="spatial-viewport-legend">
             {viewLayer !== 'surface'
               ? Object.entries(CONCEALED_SYSTEM_META).map(([key, meta]) => (
@@ -1302,29 +1553,40 @@ export default function SpatialTwin3D({
               {webglFailed
                 ? '2D 交互平面（兼容模式）'
                 : viewMode === '3d'
-                  ? `PBR 3D · ${wallMode === 'full' ? '全高墙' : '剖切墙'} · ${nightMode ? '夜景' : formatSunHour(sunHour)} · ${plan.rooms.length} 空间 · ${totalPins} 点位${(plan.demolished_walls?.length || 0) > 0 ? ` · 拆改 ${plan.demolished_walls?.length} 面墙` : ''}`
-                  : `2D 建筑平面 · ${plan.rooms.length} 空间 · ${totalPins} 点位${(plan.demolished_walls?.length || 0) > 0 ? ` · 拆改 ${plan.demolished_walls?.length} 面墙` : ''}`}
+                  ? `PBR 3D · ${floorsCount > 1 ? (activeFloor === 'all' ? `${floorsCount}F 全层` : `${activeFloor}F`) : '1F'} · ${wallMode === 'full' ? '全高墙' : '剖切墙'} · ${nightMode ? '夜景' : formatSunHour(sunHour)} · ${plan.rooms.length} 空间 · ${plan.doors?.length || 0} 门洞`
+                  : `2D 建筑图纸 · ${activeFloor === 'all' ? '1F' : `${activeFloor}F`} · ${plan.rooms.length} 空间 · ${plan.doors?.length || 0} 门洞`}
             </span>
           </div>
         </div>
 
-        <RoomInspector
-          selectedRoom={selectedRoom}
-          isStaff={isStaff}
-          editable={editable}
-          token={token}
-          dirty={dirty}
-          saving={saving}
-          viewLayer={viewLayer}
-          roomCount={plan.rooms.length}
-          onChangeViewLayer={setViewLayer}
-          validationIssues={selectedRoomIssues}
-          onUpdateRoom={updateSelectedRoom}
-          onAddRoom={handleAddRoom}
-          onDeleteRoom={handleDeleteRoom}
-          onSave={() => void handleSave()}
-        />
+        {inspectorOpen && (
+          <RoomInspector
+            selectedRoom={selectedRoom}
+            isStaff={isStaff}
+            editable={editable}
+            token={token}
+            dirty={dirty}
+            saving={saving}
+            viewLayer={viewLayer}
+            roomCount={plan.rooms.length}
+            onChangeViewLayer={setViewLayer}
+            validationIssues={selectedRoomIssues}
+            onUpdateRoom={updateSelectedRoom}
+            onAddRoom={handleAddRoom}
+            onDeleteRoom={handleDeleteRoom}
+            onSave={() => void handleSave()}
+          />
+        )}
       </div>
+
+      <FloorplanTemplateModal
+        open={templateModalOpen}
+        token={token}
+        currentTemplateId={plan.template_id}
+        applyingId={applyingTemplateId}
+        onClose={() => setTemplateModalOpen(false)}
+        onApply={(tplId) => void handleApplyTemplate(tplId)}
+      />
 
       <FloorplanImportModal
         open={importModalOpen}

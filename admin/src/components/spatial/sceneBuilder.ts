@@ -7,6 +7,7 @@ import { createLabelSprite, getFloorPbrMaps } from './textures';
 import {
   type Disposable,
   FLOOR_SLAB_HEIGHT,
+  FLOOR_STORY_HEIGHT,
   FLOOR_TOP_Y,
   type FloatingPinRef,
   type LayerFilter,
@@ -19,7 +20,7 @@ import {
   type ViewLayerMode,
   type WallMode,
 } from './types';
-import { buildArchitecturalWalls } from './wallBuilder';
+import { buildArchitecturalWalls, buildRoomStaircase } from './wallBuilder';
 
 export {
   computePresetCamera,
@@ -44,6 +45,7 @@ export function buildSpatialSceneContent(options: {
   wallMode?: WallMode;
   nightMode?: boolean;
   showLabels?: boolean;
+  activeFloor?: number | 'all';
   selectedRoomId: string;
   interactiveMeshesRef: MutableRefObject<THREE.Object3D[]>;
   pinMeshesRef: MutableRefObject<FloatingPinRef[]>;
@@ -59,6 +61,7 @@ export function buildSpatialSceneContent(options: {
     wallMode = 'cutaway',
     nightMode = false,
     showLabels = true,
+    activeFloor = 'all',
     selectedRoomId,
     interactiveMeshesRef,
     pinMeshesRef,
@@ -139,16 +142,69 @@ export function buildSpatialSceneContent(options: {
   contentRoot.add(plinthTrim);
   disposables.push(plinthTrimGeo, plinthTrimMat);
 
-  const bounds: SpatialPlanBounds = { minX, maxX, minZ, maxZ };
   const demolishedWallSet = new Set(plan.demolished_walls || []);
+  const planDoors = plan.doors || [];
+  const visibleRooms =
+    activeFloor === 'all'
+      ? plan.rooms
+      : plan.rooms.filter((r) => (r.floor_level || 1) === activeFloor);
+
+  // Per-floor exterior perimeter bounds so upper stories render accurate exterior windows & walls
+  const boundsByFloor = new Map<number, SpatialPlanBounds>();
+  for (const r of visibleRooms) {
+    const fl = r.floor_level || 1;
+    const prev = boundsByFloor.get(fl);
+    const rMinX = r.x - r.width / 2;
+    const rMaxX = r.x + r.width / 2;
+    const rMinZ = r.z - r.depth / 2;
+    const rMaxZ = r.z + r.depth / 2;
+    if (!prev) {
+      boundsByFloor.set(fl, { minX: rMinX, maxX: rMaxX, minZ: rMinZ, maxZ: rMaxZ });
+    } else {
+      prev.minX = Math.min(prev.minX, rMinX);
+      prev.maxX = Math.max(prev.maxX, rMaxX);
+      prev.minZ = Math.min(prev.minZ, rMinZ);
+      prev.maxZ = Math.max(prev.maxZ, rMaxZ);
+    }
+  }
+
+  // Architectural floorplate divider slabs for upper stories in stacked 3D view
+  if (activeFloor === 'all') {
+    for (const [fl, fb] of boundsByFloor.entries()) {
+      if (fl <= 1) continue;
+      const slabW = fb.maxX - fb.minX + 0.24;
+      const slabD = fb.maxZ - fb.minZ + 0.24;
+      const slabGeo = new THREE.BoxGeometry(slabW, 0.1, slabD);
+      const slabMat = new THREE.MeshStandardMaterial({
+        color: nightMode ? 0x26262c : 0xe4e4ea,
+        roughness: 0.62,
+        metalness: 0.04,
+      });
+      const slabMesh = new THREE.Mesh(slabGeo, slabMat);
+      slabMesh.position.set(
+        (fb.minX + fb.maxX) / 2,
+        (fl - 1) * FLOOR_STORY_HEIGHT - 0.05,
+        (fb.minZ + fb.maxZ) / 2,
+      );
+      slabMesh.receiveShadow = true;
+      slabMesh.castShadow = true;
+      contentRoot.add(slabMesh);
+      disposables.push(slabGeo, slabMat);
+    }
+  }
+
   const furniturePromises: Promise<{
     loadedCount: number;
     fallbackCount: number;
   }>[] = [];
 
-  plan.rooms.forEach((room, roomIdx) => {
+  visibleRooms.forEach((room, roomIdx) => {
+    const floorLevel = room.floor_level || 1;
+    const floorBaseY =
+      activeFloor === 'all' ? (floorLevel - 1) * FLOOR_STORY_HEIGHT : 0;
+    const floorBounds = boundsByFloor.get(floorLevel) || { minX, maxX, minZ, maxZ };
     const roomGroup = new THREE.Group();
-    roomGroup.position.set(room.x, 0, room.z);
+    roomGroup.position.set(room.x, floorBaseY, room.z);
 
     const active = matchesLayer(room.phase, layerFilter);
     const isSelected = room.id === selectedRoomId;
@@ -225,12 +281,12 @@ export function buildSpatialSceneContent(options: {
       }
     }
 
-    // Architectural Cutaway / Full Walls, Doorways, Windows & Glass Balustrades (X-Ray aware)
+    // Architectural Cutaway / Full Walls, Explicit Real 3D Doors, Windows & Glass Balustrades
     const maxWallH = buildArchitecturalWalls(
       roomGroup,
       room,
-      plan.rooms,
-      bounds,
+      visibleRooms,
+      floorBounds,
       isStaff,
       isSelected,
       active,
@@ -239,7 +295,13 @@ export function buildSpatialSceneContent(options: {
       disposables,
       wallMode,
       demolishedWallSet,
+      planDoors,
     );
+
+    // Sculptural oak & glass floating staircase for Duplex / Villa rooms
+    if (room.has_stairs) {
+      buildRoomStaircase(roomGroup, room, active, viewLayer, disposables);
+    }
 
     // Warm room ceiling light for Night Mode
     const roomLamp = new THREE.PointLight(

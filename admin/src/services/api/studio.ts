@@ -108,6 +108,34 @@ export type ConcealedSystem = {
   status: ConcealedSystemStatus;
   checkpoint_note?: string;
 };
+export type SpatialDoorKind = 'entry' | 'hinged' | 'sliding' | 'archway';
+export type SpatialDoor = {
+  id: string;
+  kind: SpatialDoorKind;
+  label?: string;
+  from_room_id: string;
+  to_room_id: string;
+  wall_axis: 'x' | 'z';
+  x: number;
+  z: number;
+  width_m: number;
+  floor_level?: number;
+  swing_dir?: number;
+  hinge_side?: number;
+};
+export type SpatialTemplateMeta = {
+  id: string;
+  name: string;
+  category: 'single' | 'multi' | 'duplex' | 'villa' | string;
+  category_label: string;
+  layout_tag: string;
+  area_sqm: number;
+  floors_count: number;
+  room_count: number;
+  door_count: number;
+  style: string;
+  highlights: string[];
+};
 export type SpatialRoom = {
   id: string;
   name: string;
@@ -118,6 +146,8 @@ export type SpatialRoom = {
   depth: number;
   height: number;
   area_sqm: number;
+  floor_level?: number;
+  has_stairs?: boolean;
   budget_estimate_yuan?: number;
   phase: SpatialPhase;
   progress_pct: number;
@@ -364,6 +394,8 @@ export type SpatialDesignScheme = {
   validation_score: number;
   demolished_walls: string[];
   rooms: SpatialRoom[];
+  doors?: SpatialDoor[];
+  floors_count?: number;
   created_at?: string;
 };
 export type SpatialPlan = {
@@ -371,19 +403,25 @@ export type SpatialPlan = {
   version: number;
   source: 'custom' | 'auto_generated' | string;
   unit: string;
+  template_id?: string;
+  floors_count?: number;
   total_area_sqm: number;
   style: string;
   rooms: SpatialRoom[];
+  doors?: SpatialDoor[];
   demolished_walls?: string[];
   schemes?: SpatialDesignScheme[];
   summary?: SpatialPlanSummary;
   validation?: SpatialValidationReport;
 };
 export type SpatialPlanUpdatePayload = {
+  template_id?: string;
+  floors_count?: number;
   style?: string;
   total_area_sqm?: number;
   unit?: string;
   rooms: SpatialRoom[];
+  doors?: SpatialDoor[];
   demolished_walls?: string[];
   schemes?: SpatialDesignScheme[];
 };
@@ -433,6 +471,22 @@ export const getSpatialPlan = (token: string, projectId: string) =>
   api<SpatialPlan>(
     '/projects/' + encodeURIComponent(projectId) + '/spatial-plan',
     token,
+  );
+export const listSpatialTemplates = (token: string) =>
+  api<{ templates: SpatialTemplateMeta[]; total: number }>(
+    '/spatial/templates',
+    token,
+  );
+export const applySpatialTemplate = (
+  token: string,
+  projectId: string,
+  templateId: string,
+  style?: string,
+) =>
+  post<SpatialPlan>(
+    '/projects/' + encodeURIComponent(projectId) + '/spatial-plan/apply-template',
+    token,
+    { template_id: templateId, ...(style ? { style } : {}) },
   );
 export const updateSpatialPlan = (
   token: string,
