@@ -125,14 +125,16 @@ def test_spatial_plan_auto_generated_enrichment_and_customer_draft_filtering(cli
     assert plan["unit"] == "m"
     assert abs(plan["total_area_sqm"] - 108.0) <= 0.5
     assert plan["style"] == "原木奶油风"
-    assert len(plan["rooms"]) == 6
+    assert len(plan["rooms"]) == 8
 
     rooms_by_id = {r["id"]: r for r in plan["rooms"]}
     assert set(rooms_by_id.keys()) == {
         "living-dining",
         "kitchen",
         "bathroom-master",
+        "bathroom-public",
         "bedroom-master",
+        "bedroom-second",
         "study-guest",
         "balcony",
     }
@@ -164,7 +166,7 @@ def test_spatial_plan_auto_generated_enrichment_and_customer_draft_filtering(cli
     cust_plan = cust_res.json()
     cust_living = {r["id"]: r for r in cust_plan["rooms"]}["living-dining"]
     assert not any("隐形门" in p["label"] for p in cust_living["pins"])
-    assert cust_plan["summary"]["total_rooms"] == 6
+    assert cust_plan["summary"]["total_rooms"] == 8
     assert cust_plan["summary"]["completed_rooms"] >= 1
     assert cust_plan["summary"]["pending_changes"] >= 1
     assert 0 <= cust_plan["summary"]["overall_progress_pct"] <= 100

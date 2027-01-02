@@ -29,11 +29,11 @@ def test_all_six_templates_score_100_with_zero_door_collisions():
 
 def test_door_clearance_rule_detects_bookcase_blocking_door():
     plan = instantiate_template_plan("flat-108-3br")
-    # Move study bookcase right into the East study doorway (x=-2.2, z=0.45)
+    # Move study bookcase right into the West study doorway (x=2.6, z=-0.35)
     study = next(r for r in plan["rooms"] if r["id"] == "study-guest")
     bookcase = next(it for it in study["catalog_items"] if it["id"] == "item-study-bookcase")
-    bookcase["x"] = -2.4
-    bookcase["z"] = 0.45
+    bookcase["x"] = 2.85
+    bookcase["z"] = -0.35
     report = validate_spatial_plan(plan)
     door_issues = [i for i in report["issues"] if i["rule_code"] == "DOOR_CLEARANCE"]
     assert len(door_issues) >= 1

@@ -1037,11 +1037,12 @@ export default function SpatialTwin3D({
                 {isStaff ? '3D 空间装修孪生沙盘' : '我的家 · 3D 实景装修沙盘'}
               </h3>
               <Tag>{plan.style || '定制方案'}</Tag>
-              <Tag>{plan.total_area_sqm} ㎡</Tag>
-              {floorsCount > 1 && <Tag color="blue">{floorsCount} 层建筑</Tag>}
-              <Tag color="success">
-                {(plan.doors?.length || 0)} 扇门 · 进度 {overallProgress}%
+              <Tag>套内 {plan.total_area_sqm} ㎡</Tag>
+              <Tag>
+                {plan.rooms.length} 空间 / {plan.doors?.length || 0} 门
               </Tag>
+              {floorsCount > 1 && <Tag color="blue">{floorsCount} 层建筑</Tag>}
+              <Tag color="success">进度 {overallProgress}%</Tag>
             </div>
           </div>
         </div>

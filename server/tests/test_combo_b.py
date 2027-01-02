@@ -274,7 +274,7 @@ def test_spatial_plan_validate_and_handover_dossier_end_to_end(client):
     assert bom["total_budget_yuan"] == bom["estimated_total_yuan"]
     assert bom["hard_finish_yuan"] > 0
     assert bom["catalog_items_yuan"] > 0
-    assert len(bom["rooms"]) == 6
+    assert len(bom["rooms"]) == 8
     assert len(bom["sku_summary"]) > 0
 
     # Spatial validation embedded

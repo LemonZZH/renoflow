@@ -65,7 +65,7 @@ def test_seed_showcase_endpoint_idempotent_and_rbac(client):
 
     plan = client.get(f"{P}/projects/{pid}/spatial-plan", headers=staff_h).json()
     assert plan["source"] == "custom"
-    assert len(plan["rooms"]) == 6
+    assert len(plan["rooms"]) == 8
     assert sum(len(r["catalog_items"]) for r in plan["rooms"]) >= 20
     assert all(r["hard_finish"] for r in plan["rooms"])
     assert sum(len(r["concealed_systems"]) for r in plan["rooms"]) >= 6

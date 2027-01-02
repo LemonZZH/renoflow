@@ -107,7 +107,7 @@ def test_mcp_spatial_bom_and_compliance_tools_with_rbac(client):
     bom_payload = json.loads(bom_result["content"][0]["text"])
     assert bom_payload["ok"] is True
     assert bom_payload["estimated_total_yuan"] > 0
-    assert len(bom_payload["rooms"]) == 6
+    assert len(bom_payload["rooms"]) == 8
     assert all("floor_area_with_5pct_waste_sqm" in r for r in bom_payload["rooms"])
 
     # 2. validate_spatial_compliance

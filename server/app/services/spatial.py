@@ -66,7 +66,7 @@ def build_default_spatial_plan(
     *,
     include_draft_changes: bool = True,
 ) -> s.SpatialPlanOut:
-    """Deterministically synthesize a 6-room 3D spatial twin enriched with catalog BOM, concealed systems, tasks, changes, and risks."""
+    """Deterministically synthesize an 8-room authentic 108㎡ 3BR/2BA spatial twin enriched with catalog BOM, concealed systems, tasks, changes, and risks."""
     lead = db.get(m.Lead, project.lead_id) if project.lead_id else None
     runs = list(db.scalars(
         select(m.AnalysisRun)
@@ -351,9 +351,17 @@ def _parse_doors(raw: Any, rooms: list[s.SpatialRoom]) -> list[s.SpatialDoor]:
                 continue
         if out:
             return out
-    # Auto-attach canonical 108㎡ doors for legacy stored plans sharing the 6 default rooms
+    # Auto-attach canonical 8-door set when stored rooms match the 8-room 108㎡ blueprint
     room_ids = {r.id for r in rooms}
-    if {"living-dining", "kitchen", "bathroom-master", "bedroom-master", "study-guest"}.issubset(room_ids):
+    if {
+        "living-dining",
+        "kitchen",
+        "bathroom-master",
+        "bathroom-public",
+        "bedroom-master",
+        "bedroom-second",
+        "study-guest",
+    }.issubset(room_ids):
         return [s.SpatialDoor.model_validate(d) for d in _BASE_DOORS]
     return []
 
