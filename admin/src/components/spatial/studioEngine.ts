@@ -421,11 +421,12 @@ export function createStudioEngine(
       controls.enabled = true;
       renderer.domElement.style.cursor = 'grab';
       if (done.moved) {
+        // Persist in canonical WORLD coordinates (matching backend spatial_validator & spatial_defaults)
         onMoveFurniture?.({
           roomId: done.room.id,
           itemId: done.itemId,
-          x: Number(done.group.position.x.toFixed(2)),
-          z: Number(done.group.position.z.toFixed(2)),
+          x: Number((done.room.x + done.group.position.x).toFixed(2)),
+          z: Number((done.room.z + done.group.position.z).toFixed(2)),
         });
       }
       return;

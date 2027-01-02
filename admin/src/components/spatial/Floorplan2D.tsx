@@ -74,18 +74,14 @@ function renderFurnitureSymbol(
   modelId: ModelId,
   w: number,
   d: number,
-  isStaff: boolean,
+  _isStaff: boolean,
   isSelected: boolean,
 ) {
   const x = -w / 2;
   const y = -d / 2;
-  const stroke = isSelected
-    ? COLORS.vermilion
-    : isStaff
-      ? 'rgba(226, 232, 240, 0.78)'
-      : COLORS.inkSecondary;
-  const fill = isStaff ? 'rgba(255, 255, 255, 0.14)' : '#FFFFFF';
-  const fillSoft = isStaff ? 'rgba(255, 255, 255, 0.08)' : COLORS.surfaceRecessed;
+  const stroke = isSelected ? '#0071E3' : COLORS.inkSecondary;
+  const fill = '#FFFFFF';
+  const fillSoft = COLORS.surfaceRecessed;
   const sw = isSelected ? 1.8 : 1.1;
 
   switch (modelId) {
@@ -523,7 +519,13 @@ export default function Floorplan2D({
     if (!drag) return;
     dragStateRef.current = null;
     if (drag.moved && dragPreview) {
-      onMoveFurniture?.(dragPreview);
+      // Persist in canonical WORLD coordinates (dragPreview holds room-local coords for live preview)
+      onMoveFurniture?.({
+        roomId: dragPreview.roomId,
+        itemId: dragPreview.itemId,
+        x: Number((drag.room.x + dragPreview.x).toFixed(2)),
+        z: Number((drag.room.z + dragPreview.z).toFixed(2)),
+      });
     }
     setDragPreview(null);
   };
@@ -655,11 +657,7 @@ export default function Floorplan2D({
             <path
               d={`M ${scale * 0.5} 0 L 0 0 0 ${scale * 0.5}`}
               fill="none"
-              stroke={
-                isStaff
-                  ? 'rgba(148, 163, 184, 0.14)'
-                  : 'rgba(20, 20, 22, 0.07)'
-              }
+              stroke="rgba(29, 29, 31, 0.065)"
               strokeWidth="1"
             />
           </pattern>
@@ -679,7 +677,7 @@ export default function Floorplan2D({
           const isSelected = room.id === selectedRoomId;
           const active = matchesLayer(room.phase, layerFilter);
           const phaseInfo = PHASE_META[room.phase] || PHASE_META.mep;
-          const fillHex = isStaff ? phaseInfo.staffHex : phaseInfo.customerHex;
+          const fillHex = phaseInfo.customerHex;
           const furnSpecs = getRoomFurniturePlan(room);
 
           return (
@@ -701,17 +699,15 @@ export default function Floorplan2D({
                 height={Math.max(20, rh - 4)}
                 rx={6}
                 fill={fillHex}
-                fillOpacity={isSelected ? 0.18 : 0.09}
+                fillOpacity={isSelected ? 0.16 : 0.07}
                 stroke={
                   isSelected
                     ? isStaff
-                      ? '#60A5FA'
+                      ? '#0071E3'
                       : COLORS.vermilion
-                    : isStaff
-                      ? 'rgba(203, 213, 225, 0.55)'
-                      : COLORS.borderStrong
+                    : 'rgba(29, 29, 31, 0.24)'
                 }
-                strokeWidth={isSelected ? 2.8 : 1.5}
+                strokeWidth={isSelected ? 2.6 : 1.4}
               />
 
               {/* Architectural top-down furniture symbols */}
@@ -798,14 +794,16 @@ export default function Floorplan2D({
                   y={ry + rh / 2 - 20}
                   width={Math.min(rw - 12, rw < 175 ? 64 : 88) * 2}
                   height={36}
-                  rx={5}
-                  fill={isStaff ? 'rgba(20, 20, 22, 0.72)' : 'rgba(255, 255, 255, 0.86)'}
+                  rx={6}
+                  fill="rgba(255, 255, 255, 0.9)"
+                  stroke="rgba(29, 29, 31, 0.08)"
+                  strokeWidth={1}
                 />
                 <text
                   x={rx + rw / 2}
                   y={ry + rh / 2 - 4}
                   textAnchor="middle"
-                  fill={isStaff ? '#F8FAFC' : COLORS.graphiteInk}
+                  fill={COLORS.graphiteInk}
                   fontSize={rw < 175 ? '12' : '13'}
                   fontWeight="700"
                 >
@@ -815,7 +813,7 @@ export default function Floorplan2D({
                   x={rx + rw / 2}
                   y={ry + rh / 2 + 10}
                   textAnchor="middle"
-                  fill={isStaff ? '#CBD5E1' : COLORS.inkMuted}
+                  fill={COLORS.inkMuted}
                   fontSize={rw < 175 ? '9.5' : '10.5'}
                   fontWeight="500"
                 >
@@ -873,7 +871,7 @@ export default function Floorplan2D({
                       cy={py}
                       r={6.5}
                       fill={pinMeta.hex}
-                      stroke={isStaff ? '#141416' : COLORS.surfaceWhite}
+                      stroke={COLORS.surfaceWhite}
                       strokeWidth={1.8}
                     />
                     <title>
@@ -909,7 +907,7 @@ export default function Floorplan2D({
                 y1={sy1}
                 x2={sx2}
                 y2={sy2}
-                stroke={isStaff ? '#E4E4E7' : COLORS.graphiteInk}
+                stroke={COLORS.graphiteInk}
                 strokeWidth={tool === 'demolish' ? 6.5 : 4.5}
                 strokeLinecap="square"
               />
@@ -977,9 +975,7 @@ export default function Floorplan2D({
                     ? COLORS.vermilion
                     : isHovered
                       ? COLORS.vermilion
-                      : isStaff
-                        ? '#A1A1AA'
-                        : '#52525B'
+                      : '#52525B'
                 }
                 strokeWidth={isDemolished ? 3.2 : isHovered ? 5.5 : 4}
                 strokeDasharray={isDemolished ? '7 5' : undefined}

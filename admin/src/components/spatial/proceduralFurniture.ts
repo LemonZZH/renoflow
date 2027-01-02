@@ -928,7 +928,7 @@ export function buildProceduralFurniture(
     }
 
     case 'kitchen_stove': {
-      const cm = getMat(ctx, isStaff ? '#8b95a3' : '#e4ded5', { roughness: 0.45 });
+      const cm = getMat(ctx, '#EAE3D8', { roughness: 0.45 });
       const stone = getMat(ctx, '#dcd7cf', { roughness: 0.22 });
       const hoodMat = getMat(ctx, '#b9bec3', { metalness: 0.8, roughness: 0.28 });
       const fz = d / 2 - 0.04;
@@ -956,7 +956,7 @@ export function buildProceduralFurniture(
     }
 
     case 'kitchen_sink': {
-      const cm = getMat(ctx, isStaff ? '#8b95a3' : '#e4ded5', { roughness: 0.45 });
+      const cm = getMat(ctx, '#EAE3D8', { roughness: 0.45 });
       const stone = getMat(ctx, '#dcd7cf', { roughness: 0.22 });
       const st = getMat(ctx, '#c7ccd1', { metalness: 0.85, roughness: 0.26 });
       const inner = getMat(ctx, '#9aa1a8', { metalness: 0.8, roughness: 0.35 });

@@ -577,11 +577,49 @@ export function getDefaultRoomFurniturePlan(room: SpatialRoom): PlacementSpec[] 
   return items;
 }
 
+function resolveItemLocalPos(
+  item: RoomCatalogItem,
+  room: SpatialRoom,
+): { x: number; z: number } | null {
+  if (
+    typeof item.x !== 'number' ||
+    !Number.isFinite(item.x) ||
+    typeof item.z !== 'number' ||
+    !Number.isFinite(item.z)
+  ) {
+    return null;
+  }
+  const halfW = room.width / 2;
+  const halfD = room.depth / 2;
+
+  // Canonical contract (spatial_defaults.py / spatial_validator.py / floorplan_importer.py):
+  // item.x / item.z are WORLD meters; convert to room-local by subtracting (room.x, room.z).
+  const fromWorldX = item.x - room.x;
+  const fromWorldZ = item.z - room.z;
+  const worldFitsRoom =
+    Math.abs(fromWorldX) <= halfW + 0.45 && Math.abs(fromWorldZ) <= halfD + 0.45;
+  if (worldFitsRoom) {
+    return { x: fromWorldX, z: fromWorldZ };
+  }
+
+  // Graceful fallback for legacy local-saved coordinates (if already centered near 0,0)
+  const rawFitsLocal =
+    Math.abs(item.x) <= halfW + 0.25 &&
+    Math.abs(item.z) <= halfD + 0.25 &&
+    (Math.abs(item.x) > 0.001 || Math.abs(item.z) > 0.001);
+  if (rawFitsLocal) {
+    return { x: item.x, z: item.z };
+  }
+
+  return { x: fromWorldX, z: fromWorldZ };
+}
+
 /**
  * Build PlacementSpecs from a room's dynamic catalog_items when configured,
- * matching curated anchor slots from the room's architectural layout so items
- * snap naturally against walls while reflecting exact SKU model & dimensions
- * (e.g. double-door vs single-door fridge, rocking chair, extra plants).
+ * accurately mapping WORLD coordinates -> room-local coordinates, symmetrically
+ * arranging multi-instance sets (dining chairs around dining_table, nightstands
+ * flanking bed_double), and cleanly stacking tabletop items (TV on tv_cabinet,
+ * desk plant on desk) with zero corner-clamping pileups.
  */
 export function getRoomFurniturePlan(room: SpatialRoom): PlacementSpec[] {
   const defaults = getDefaultRoomFurniturePlan(room);
@@ -590,10 +628,10 @@ export function getRoomFurniturePlan(room: SpatialRoom): PlacementSpec[] {
     return defaults;
   }
 
-  const innerW = Math.max(1.2, room.width - 0.36);
-  const innerD = Math.max(1.0, room.depth - 0.36);
-  const maxX = Math.max(0.25, innerW / 2 - 0.32);
-  const maxZ = Math.max(0.25, innerD / 2 - 0.32);
+  const innerW = Math.max(1.2, room.width - 0.26);
+  const innerD = Math.max(1.0, room.depth - 0.26);
+  const maxX = Math.max(0.25, innerW / 2 - 0.28);
+  const maxZ = Math.max(0.25, innerD / 2 - 0.28);
 
   // Pool of curated default slots keyed by modelId
   const slotQueues = new Map<ModelId, PlacementSpec[]>();
@@ -603,9 +641,41 @@ export function getRoomFurniturePlan(room: SpatialRoom): PlacementSpec[] {
     slotQueues.set(spec.modelId, queue);
   }
 
-  // Track which stackKeys exist in the resulting plan
+  const clampInsideRoom = (
+    px: number,
+    pz: number,
+    w: number,
+    d: number,
+    rotY: number,
+  ): [number, number] => {
+    const absCos = Math.abs(Math.cos(rotY));
+    const absSin = Math.abs(Math.sin(rotY));
+    const effW = w * absCos + d * absSin;
+    const effD = w * absSin + d * absCos;
+    const boundX = Math.max(0.05, innerW / 2 - effW / 2 - 0.04);
+    const boundZ = Math.max(0.05, innerD / 2 - effD / 2 - 0.04);
+    return [
+      Math.max(-boundX, Math.min(boundX, px)),
+      Math.max(-boundZ, Math.min(boundZ, pz)),
+    ];
+  };
+
+  // First pass: place primary/host furniture (tables, beds, tv_cabinets, desks, sofas, etc.)
+  // so dependent sets (dining chairs, nightstands, TV, desk plants) align directly to them.
+  const dependentModels = new Set<ModelId>([
+    'dining_chair',
+    'nightstand',
+    'tv',
+    'plant_small',
+  ]);
+  const orderedCatalog = [
+    ...catalogItems.filter((it) => !dependentModels.has(toModelId(it.glb_model))),
+    ...catalogItems.filter((it) => dependentModels.has(toModelId(it.glb_model))),
+  ];
+
   const specs: PlacementSpec[] = [];
   const presentStackKeys = new Set<string>();
+  const hostByModel = new Map<ModelId, PlacementSpec>();
   let overflowIdx = 0;
 
   const overflowCoords = (idx: number): [number, number] => {
@@ -623,99 +693,247 @@ export function getRoomFurniturePlan(room: SpatialRoom): PlacementSpec[] {
     return [ox, oz];
   };
 
-  const pushInstance = (item: RoomCatalogItem, instanceIdx: number) => {
-    const modelId = toModelId(item.glb_model);
-    const queue = slotQueues.get(modelId);
-    const anchor = queue && queue.length > 0 ? queue.shift() : undefined;
-
-    const hasExplicitPos =
-      instanceIdx === 0 &&
-      typeof item.x === 'number' &&
-      Number.isFinite(item.x) &&
-      typeof item.z === 'number' &&
-      Number.isFinite(item.z) &&
-      (Math.abs(item.x) > 0.001 || Math.abs(item.z) > 0.001);
-
-    const clampWidth = (rawW: number) =>
-      Math.max(0.22, Math.min(rawW, Math.max(0.55, innerW * 0.62)));
-
-    const desiredWidth =
-      typeof item.width_m === 'number' &&
-      Number.isFinite(item.width_m) &&
-      item.width_m > 0.15
-        ? clampWidth(item.width_m)
-        : anchor?.width || 0.72;
-
-    const fbH =
-      typeof item.height_m === 'number' && item.height_m > 0.1
-        ? item.height_m
-        : anchor?.fallbackSize?.[1] || 0.85;
-    const fbD =
-      typeof item.depth_m === 'number' && item.depth_m > 0.1
-        ? item.depth_m
-        : anchor?.fallbackSize?.[2] || desiredWidth * 0.75;
-
-    let px: number;
-    let pz: number;
-    let rotY: number;
-
-    if (hasExplicitPos) {
-      rotY =
-        typeof item.rotation_y === 'number' && Number.isFinite(item.rotation_y)
-          ? item.rotation_y
-          : anchor?.rotY || 0;
-      px = item.x as number;
-      pz = item.z as number;
-    } else if (anchor) {
-      px = anchor.x;
-      pz = anchor.z;
-      rotY =
-        typeof item.rotation_y === 'number' && Number.isFinite(item.rotation_y)
-          ? item.rotation_y
-          : anchor.rotY || 0;
-    } else {
-      const [ox, oz] = overflowCoords(overflowIdx++);
-      px = ox;
-      pz = oz;
-      rotY =
-        typeof item.rotation_y === 'number' && Number.isFinite(item.rotation_y)
-          ? item.rotation_y
-          : 0;
-    }
-
-    // Strictly keep the rotated footprint inside the room's inner wall perimeter
-    const absCos = Math.abs(Math.cos(rotY));
-    const absSin = Math.abs(Math.sin(rotY));
-    const effW = desiredWidth * absCos + fbD * absSin;
-    const effD = desiredWidth * absSin + fbD * absCos;
-    const boundX = Math.max(0.05, innerW / 2 - effW / 2 - 0.04);
-    const boundZ = Math.max(0.05, innerD / 2 - effD / 2 - 0.04);
-    px = Math.max(-boundX, Math.min(boundX, px));
-    pz = Math.max(-boundZ, Math.min(boundZ, pz));
-
-    const spec: PlacementSpec = {
-      modelId,
-      catalogItemId: instanceIdx === 0 ? item.id : undefined,
-      itemName: item.name,
-      x: px,
-      z: pz,
-      width: desiredWidth,
-      rotY,
-      stackKey: anchor?.stackKey,
-      stackOn: anchor?.stackOn,
-      stackOffsetY: anchor?.stackOffsetY,
-      fallbackSize: [desiredWidth, fbH, fbD],
-    };
-
+  const pushSpec = (spec: PlacementSpec) => {
     if (spec.stackKey) presentStackKeys.add(spec.stackKey);
+    if (!hostByModel.has(spec.modelId)) hostByModel.set(spec.modelId, spec);
     specs.push(spec);
   };
 
-  for (const item of catalogItems) {
-    // Skip bedroom wardrobe bookcase if accent wall-wardrobe handles it? Actually let bookcase render when explicitly in catalog!
-    const count = Math.max(1, Math.min(4, Math.round(item.quantity || 1)));
+  for (const item of orderedCatalog) {
+    const modelId = toModelId(item.glb_model);
+    const count = Math.max(1, Math.min(6, Math.round(item.quantity || 1)));
+    const clampWidth = (rawW: number) =>
+      Math.max(0.22, Math.min(rawW, Math.max(0.55, innerW * 0.68)));
+
+    // --- 1. Symmetrical Dining Chairs arranged cleanly around the room's actual dining_table ---
+    const diningHost = hostByModel.get('dining_table');
+    if (modelId === 'dining_chair' && diningHost) {
+      const cw =
+        typeof item.width_m === 'number' && item.width_m > 0.15
+          ? item.width_m
+          : 0.48;
+      const cd =
+        typeof item.depth_m === 'number' && item.depth_m > 0.15
+          ? item.depth_m
+          : 0.52;
+      const ch =
+        typeof item.height_m === 'number' && item.height_m > 0.15
+          ? item.height_m
+          : 0.86;
+      const tw = diningHost.width;
+      const td = diningHost.fallbackSize?.[2] ?? 0.85;
+      const trot = diningHost.rotY || 0;
+      const cosT = Math.cos(trot);
+      const sinT = Math.sin(trot);
+
+      // Build ergonomic local offsets around dining table (long sides first, then short ends)
+      const sideOffsetZ = td / 2 + cd * 0.42;
+      const perLongSide = count <= 2 ? 1 : count <= 4 ? 2 : 3;
+      const chairOffsets: [number, number, number][] = [];
+      for (const sideSign of [-1, 1]) {
+        for (let k = 0; k < perLongSide; k++) {
+          const frac =
+            perLongSide === 1
+              ? 0
+              : (k / (perLongSide - 1) - 0.5) * Math.min(0.62, (tw - 0.42) / tw);
+          const ox = frac * tw;
+          const oz = sideSign * sideOffsetZ;
+          // At rotY = 0 chair back is at -Z (faces +Z); north side (-Z) faces +Z (0), south side (+Z) faces -Z (PI)
+          const chairRotLocal = sideSign < 0 ? 0 : Math.PI;
+          chairOffsets.push([ox, oz, chairRotLocal]);
+        }
+      }
+      for (let i = 0; i < count; i++) {
+        const [ox, oz, localRot] = chairOffsets[i % chairOffsets.length];
+        // Rotate offset by table's Y rotation (Three.js rotation.y: x' = x*cos + z*sin, z' = -x*sin + z*cos)
+        const rx = diningHost.x + ox * cosT + oz * sinT;
+        const rz = diningHost.z - ox * sinT + oz * cosT;
+        const finalRot = trot + localRot;
+        const [cx, cz] = clampInsideRoom(rx, rz, cw, cd, finalRot);
+        pushSpec({
+          modelId,
+          catalogItemId: i === 0 ? item.id : undefined,
+          itemName: item.name,
+          x: cx,
+          z: cz,
+          width: cw,
+          rotY: finalRot,
+          fallbackSize: [cw, ch, cd],
+        });
+      }
+      continue;
+    }
+
+    // --- 2. Symmetrical Nightstands flanking the room's actual bed_double headboard ---
+    const bedHost = hostByModel.get('bed_double');
+    if (modelId === 'nightstand' && bedHost && count === 2) {
+      const nw =
+        typeof item.width_m === 'number' && item.width_m > 0.15
+          ? item.width_m
+          : 0.5;
+      const nd =
+        typeof item.depth_m === 'number' && item.depth_m > 0.15
+          ? item.depth_m
+          : 0.42;
+      const nh =
+        typeof item.height_m === 'number' && item.height_m > 0.15
+          ? item.height_m
+          : 0.5;
+      const bw = bedHost.width;
+      const bd = bedHost.fallbackSize?.[2] ?? 2.15;
+      const brot = bedHost.rotY || 0;
+      const cosB = Math.cos(brot);
+      const sinB = Math.sin(brot);
+      const offX = bw / 2 + nw / 2 + 0.08;
+      const offZ = -bd / 2 + nd / 2 + 0.04;
+      for (let i = 0; i < 2; i++) {
+        const s = i === 0 ? -1 : 1;
+        const rx = bedHost.x + s * offX * cosB + offZ * sinB;
+        const rz = bedHost.z - s * offX * sinB + offZ * cosB;
+        const [cx, cz] = clampInsideRoom(rx, rz, nw, nd, brot);
+        pushSpec({
+          modelId,
+          catalogItemId: i === 0 ? item.id : undefined,
+          itemName: item.name,
+          x: cx,
+          z: cz,
+          width: nw,
+          rotY: brot,
+          fallbackSize: [nw, nh, nd],
+        });
+      }
+      continue;
+    }
+
+    // --- 3. TV cleanly centered & stacked on top of tv_cabinet ---
+    const tvCabHost = hostByModel.get('tv_cabinet');
+    if (modelId === 'tv' && tvCabHost) {
+      const tw =
+        typeof item.width_m === 'number' && item.width_m > 0.15
+          ? Math.min(item.width_m, tvCabHost.width * 0.92)
+          : Math.min(1.42, tvCabHost.width * 0.8);
+      const td =
+        typeof item.depth_m === 'number' && item.depth_m > 0.05
+          ? item.depth_m
+          : 0.12;
+      const th =
+        typeof item.height_m === 'number' && item.height_m > 0.1
+          ? item.height_m
+          : 0.84;
+      pushSpec({
+        modelId,
+        catalogItemId: item.id,
+        itemName: item.name,
+        x: tvCabHost.x,
+        z: tvCabHost.z,
+        width: tw,
+        rotY: tvCabHost.rotY,
+        stackOn: 'tv_cabinet',
+        stackOffsetY: -0.01,
+        fallbackSize: [tw, th, td],
+      });
+      continue;
+    }
+
+    // --- 4. Small desk plant cleanly stacked on corner of study_desk ---
+    const deskHost = hostByModel.get('desk');
+    if (modelId === 'plant_small' && deskHost) {
+      const pw =
+        typeof item.width_m === 'number' && item.width_m > 0.1
+          ? item.width_m
+          : 0.24;
+      const drot = deskHost.rotY || 0;
+      const ox = -deskHost.width * 0.34;
+      const oz = -(deskHost.fallbackSize?.[2] ?? 0.65) * 0.2;
+      const rx = deskHost.x + ox * Math.cos(drot) + oz * Math.sin(drot);
+      const rz = deskHost.z - ox * Math.sin(drot) + oz * Math.cos(drot);
+      pushSpec({
+        modelId,
+        catalogItemId: item.id,
+        itemName: item.name,
+        x: rx,
+        z: rz,
+        width: pw,
+        rotY: drot,
+        stackOn: 'study_desk',
+        fallbackSize: [pw, 0.35, pw],
+      });
+      continue;
+    }
+
+    // --- 5. General placement (World -> Room-Local with clean clamping) ---
+    const localPos = resolveItemLocalPos(item, room);
     for (let i = 0; i < count; i++) {
-      pushInstance(item, i);
+      const queue = slotQueues.get(modelId);
+      const anchor = queue && queue.length > 0 ? queue.shift() : undefined;
+
+      const desiredWidth =
+        typeof item.width_m === 'number' &&
+        Number.isFinite(item.width_m) &&
+        item.width_m > 0.15
+          ? clampWidth(item.width_m)
+          : anchor?.width || 0.72;
+      const fbH =
+        typeof item.height_m === 'number' && item.height_m > 0.1
+          ? item.height_m
+          : anchor?.fallbackSize?.[1] || 0.85;
+      const fbD =
+        typeof item.depth_m === 'number' && item.depth_m > 0.1
+          ? item.depth_m
+          : anchor?.fallbackSize?.[2] || desiredWidth * 0.75;
+
+      let px: number;
+      let pz: number;
+      let rotY: number;
+
+      if (i === 0 && localPos) {
+        px = localPos.x;
+        pz = localPos.z;
+        rotY =
+          typeof item.rotation_y === 'number' &&
+          Number.isFinite(item.rotation_y)
+            ? item.rotation_y
+            : anchor?.rotY || 0;
+      } else if (anchor) {
+        px = anchor.x;
+        pz = anchor.z;
+        rotY =
+          typeof item.rotation_y === 'number' &&
+          Number.isFinite(item.rotation_y)
+            ? item.rotation_y
+            : anchor.rotY || 0;
+      } else {
+        const [ox, oz] = overflowCoords(overflowIdx++);
+        px = ox;
+        pz = oz;
+        rotY =
+          typeof item.rotation_y === 'number' &&
+          Number.isFinite(item.rotation_y)
+            ? item.rotation_y
+            : 0;
+      }
+
+      const [cx, cz] = clampInsideRoom(px, pz, desiredWidth, fbD, rotY);
+      const stackKey =
+        modelId === 'tv_cabinet'
+          ? 'tv_cabinet'
+          : modelId === 'desk'
+            ? 'study_desk'
+            : anchor?.stackKey;
+
+      pushSpec({
+        modelId,
+        catalogItemId: i === 0 ? item.id : undefined,
+        itemName: item.name,
+        x: cx,
+        z: cz,
+        width: desiredWidth,
+        rotY,
+        stackKey,
+        stackOn: anchor?.stackOn,
+        stackOffsetY: anchor?.stackOffsetY,
+        fallbackSize: [desiredWidth, fbH, fbD],
+      });
     }
   }
 

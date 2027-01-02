@@ -44,12 +44,12 @@ export function addArchitecturalAccents(
 
   if (room.room_type === 'living') {
     const hasDining = innerW >= 4.4;
-    const loungeX = hasDining ? -innerW * 0.22 : 0;
+    const loungeX = hasDining ? -innerW * 0.2 : 0;
     addRug(
       Math.min(3.0, innerW * (hasDining ? 0.46 : 0.72)),
-      Math.min(2.35, innerD * 0.66),
+      Math.min(2.3, innerD * 0.62),
       loungeX,
-      0.04,
+      0.22,
       'living',
     );
 
@@ -171,57 +171,65 @@ export function addArchitecturalAccents(
     }
   } else if (room.room_type === 'bedroom') {
     addRug(
-      Math.min(2.55, innerW * 0.68),
-      Math.min(2.05, innerD * 0.64),
-      0.22,
-      0.16,
+      Math.min(2.55, innerW * 0.64),
+      Math.min(2.15, innerD * 0.64),
+      -0.35,
+      -0.35,
       'bedroom',
     );
-    const wardW = 0.5;
-    const wardD = Math.min(2.05, innerD * 0.66);
-    const wardH = 1.92;
-    const wardGeo = new THREE.BoxGeometry(wardW, wardH, wardD);
-    const wardMat = new THREE.MeshStandardMaterial({
-      color: 0xede5d9,
-      roughness: 0.58,
-      metalness: 0.03,
-      transparent: !active,
-      opacity: active ? 1 : 0.18,
-    });
-    const ward = new THREE.Mesh(wardGeo, wardMat);
-    ward.position.set(
-      -innerW / 2 + wardW / 2 + 0.04,
-      FLOOR_TOP_Y + wardH / 2,
-      0.08,
+    // Only render built-in decorative west wardrobe when catalog_items does not already include a wardrobe/bookcase
+    const hasCatalogWardrobe = (room.catalog_items || []).some(
+      (it) =>
+        it.glb_model === 'bookcase' ||
+        String(it.sku_id || '').includes('wardrobe'),
     );
-    ward.castShadow = active;
-    ward.receiveShadow = true;
-    ward.userData = { roomId: room.id };
-    roomGroup.add(ward);
-    interactiveMeshes.push(ward);
-    disposables.push(wardGeo, wardMat);
-
-    const seamMat = new THREE.MeshStandardMaterial({
-      color: 0xb79a7b,
-      roughness: 0.35,
-      metalness: 0.45,
-      transparent: !active,
-      opacity: active ? 0.92 : 0.16,
-    });
-    disposables.push(seamMat);
-    for (let i = -1; i <= 1; i++) {
-      const pullGeo = new THREE.BoxGeometry(0.018, 0.56, 0.018);
-      const pull = new THREE.Mesh(pullGeo, seamMat);
-      pull.position.set(
-        -innerW / 2 + wardW + 0.045,
-        FLOOR_TOP_Y + 0.98,
-        0.08 + i * (wardD * 0.28),
+    if (!hasCatalogWardrobe) {
+      const wardW = 0.5;
+      const wardD = Math.min(2.05, innerD * 0.66);
+      const wardH = 1.92;
+      const wardGeo = new THREE.BoxGeometry(wardW, wardH, wardD);
+      const wardMat = new THREE.MeshStandardMaterial({
+        color: 0xede5d9,
+        roughness: 0.58,
+        metalness: 0.03,
+        transparent: !active,
+        opacity: active ? 1 : 0.18,
+      });
+      const ward = new THREE.Mesh(wardGeo, wardMat);
+      ward.position.set(
+        -innerW / 2 + wardW / 2 + 0.04,
+        FLOOR_TOP_Y + wardH / 2,
+        0.08,
       );
-      roomGroup.add(pull);
-      disposables.push(pullGeo);
+      ward.castShadow = active;
+      ward.receiveShadow = true;
+      ward.userData = { roomId: room.id };
+      roomGroup.add(ward);
+      interactiveMeshes.push(ward);
+      disposables.push(wardGeo, wardMat);
+
+      const seamMat = new THREE.MeshStandardMaterial({
+        color: 0xb79a7b,
+        roughness: 0.35,
+        metalness: 0.45,
+        transparent: !active,
+        opacity: active ? 0.92 : 0.16,
+      });
+      disposables.push(seamMat);
+      for (let i = -1; i <= 1; i++) {
+        const pullGeo = new THREE.BoxGeometry(0.018, 0.56, 0.018);
+        const pull = new THREE.Mesh(pullGeo, seamMat);
+        pull.position.set(
+          -innerW / 2 + wardW + 0.045,
+          FLOOR_TOP_Y + 0.98,
+          0.08 + i * (wardD * 0.28),
+        );
+        roomGroup.add(pull);
+        disposables.push(pullGeo);
+      }
     }
 
-    // Bedroom warm headboard cove glow strip on north wall
+    // Bedroom warm headboard cove glow strip on north wall centered over bed
     const bedCoveMat = new THREE.MeshStandardMaterial({
       color: 0xfff5e0,
       emissive: new THREE.Color(0xffd28e),
@@ -232,17 +240,17 @@ export function addArchitecturalAccents(
     });
     bedCoveMat.userData.lampGlow = true;
     bedCoveMat.userData.baseEmissive = 0.72;
-    const bedCoveGeo = new THREE.BoxGeometry(Math.min(2.2, innerW * 0.56), 0.02, 0.016);
+    const bedCoveGeo = new THREE.BoxGeometry(Math.min(2.2, innerW * 0.54), 0.02, 0.016);
     const bedCove = new THREE.Mesh(bedCoveGeo, bedCoveMat);
-    bedCove.position.set(0.28, FLOOR_TOP_Y + 1.18, -room.depth / 2 + 0.105);
+    bedCove.position.set(-0.35, FLOOR_TOP_Y + 1.18, -room.depth / 2 + 0.105);
     roomGroup.add(bedCove);
     disposables.push(bedCoveGeo, bedCoveMat);
   } else if (room.room_type === 'study') {
     addRug(
       Math.min(1.85, innerW * 0.56),
       Math.min(1.65, innerD * 0.46),
-      -0.12,
-      0.1,
+      -0.35,
+      0.15,
       'study',
     );
   } else if (room.room_type === 'bathroom') {
@@ -284,24 +292,7 @@ export function addArchitecturalAccents(
     roomGroup.add(edgeBar);
     disposables.push(topBarGeo, edgeBarGeo);
 
-    const mirrorGeo = new THREE.BoxGeometry(0.03, 0.68, 0.78);
-    const mirrorMat = new THREE.MeshStandardMaterial({
-      color: 0xedf4f8,
-      emissive: new THREE.Color(0xffe8c2),
-      emissiveIntensity: active ? 0.34 : 0.04,
-      roughness: 0.06,
-      metalness: 0.85,
-      transparent: !active,
-      opacity: active ? 0.95 : 0.18,
-    });
-    mirrorMat.userData.lampGlow = true;
-    mirrorMat.userData.baseEmissive = 0.34;
-    const mirror = new THREE.Mesh(mirrorGeo, mirrorMat);
-    mirror.position.set(-innerW / 2 + 0.04, FLOOR_TOP_Y + 1.24, 0.28);
-    roomGroup.add(mirror);
-    disposables.push(mirrorGeo, mirrorMat);
-
-    addRug(0.55, 0.78, -innerW / 2 + 0.92, 0.28, 'bath');
+    addRug(0.55, 0.78, 0.0, 0.55, 'bath');
   }
 }
 

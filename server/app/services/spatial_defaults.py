@@ -49,15 +49,15 @@ _BASE_ROOMS: tuple[dict[str, Any], ...] = (
         "color_hint": "#E8DFD3",
         "hard_finish_preset": "finish-warm-wood-cream",
         "default_catalog": (
-            {"id": "item-living-sofa", "sku_id": "sofa-3seat", "quantity": 1, "x": 0.6, "z": 2.5, "rotation_y": 3.14},
-            {"id": "item-living-armchair", "sku_id": "sofa-single", "quantity": 1, "x": -0.9, "z": 1.5, "rotation_y": 1.57},
-            {"id": "item-living-coffee", "sku_id": "coffee-table-slate", "quantity": 1, "x": 0.6, "z": 1.45, "rotation_y": 0.0},
-            {"id": "item-living-tvcab", "sku_id": "tv-cabinet-oak", "quantity": 1, "x": 0.6, "z": 0.0, "rotation_y": 0.0},
-            {"id": "item-living-tv", "sku_id": "tv-65inch", "quantity": 1, "x": 0.6, "z": -0.12, "rotation_y": 0.0},
-            {"id": "item-living-dining", "sku_id": "dining-table-oak", "quantity": 1, "x": 3.6, "z": 1.5, "rotation_y": 0.0},
-            {"id": "item-living-chairs", "sku_id": "dining-chair-oak", "quantity": 4, "x": 3.6, "z": 0.85, "rotation_y": 0.0},
-            {"id": "item-living-lamp", "sku_id": "floor-lamp-arc", "quantity": 1, "x": -0.9, "z": 2.8, "rotation_y": 0.0},
-            {"id": "item-living-plant", "sku_id": "plant-fiddle", "quantity": 1, "x": 4.6, "z": 2.9, "rotation_y": 0.0},
+            {"id": "item-living-sofa", "sku_id": "sofa-3seat", "quantity": 1, "x": 0.55, "z": 2.55, "rotation_y": 3.1416},
+            {"id": "item-living-armchair", "sku_id": "sofa-single", "quantity": 1, "x": -1.02, "z": 1.4, "rotation_y": 1.5708},
+            {"id": "item-living-coffee", "sku_id": "coffee-table-slate", "quantity": 1, "x": 0.55, "z": 1.3, "rotation_y": 0.0},
+            {"id": "item-living-tvcab", "sku_id": "tv-cabinet-oak", "quantity": 1, "x": 0.55, "z": -0.05, "rotation_y": 0.0},
+            {"id": "item-living-tv", "sku_id": "tv-65inch", "quantity": 1, "x": 0.55, "z": -0.05, "rotation_y": 0.0},
+            {"id": "item-living-dining", "sku_id": "dining-table-oak", "quantity": 1, "x": 3.65, "z": 1.5, "rotation_y": 0.0},
+            {"id": "item-living-chairs", "sku_id": "dining-chair-oak", "quantity": 4, "x": 3.65, "z": 0.88, "rotation_y": 0.0},
+            {"id": "item-living-lamp", "sku_id": "floor-lamp-arc", "quantity": 1, "x": -1.12, "z": 2.65, "rotation_y": 0.0},
+            {"id": "item-living-plant", "sku_id": "plant-fiddle", "quantity": 1, "x": 4.72, "z": 0.15, "rotation_y": 0.0},
         ),
         "default_concealed": (
             {
@@ -104,11 +104,11 @@ _BASE_ROOMS: tuple[dict[str, Any], ...] = (
         "color_hint": "#DCE4E8",
         "hard_finish_preset": "finish-wet-microcement",
         "default_catalog": (
-            {"id": "item-kitchen-cab", "sku_id": "cab-kitchen-l", "quantity": 1, "x": 3.75, "z": -3.55, "rotation_y": 0.0},
-            {"id": "item-kitchen-sink", "sku_id": "cab-kitchen-sink", "quantity": 1, "x": 4.65, "z": -2.1, "rotation_y": -1.57},
-            {"id": "item-kitchen-stove", "sku_id": "gas-stove-set", "quantity": 1, "x": 3.55, "z": -3.55, "rotation_y": 0.0},
-            {"id": "item-kitchen-dw", "sku_id": "dishwasher-builtin", "quantity": 1, "x": 4.65, "z": -1.15, "rotation_y": -1.57},
-            {"id": "item-kitchen-fridge", "sku_id": "fridge-double", "quantity": 1, "x": 1.88, "z": -3.45, "rotation_y": 0.0},
+            {"id": "item-kitchen-fridge", "sku_id": "fridge-double", "quantity": 1, "x": 1.98, "z": -3.52, "rotation_y": 0.0},
+            {"id": "item-kitchen-stove", "sku_id": "gas-stove-set", "quantity": 1, "x": 3.0, "z": -3.58, "rotation_y": 0.0},
+            {"id": "item-kitchen-cab", "sku_id": "cab-kitchen-l", "quantity": 1, "x": 4.3, "z": -3.58, "rotation_y": 0.0, "width_m": 1.5},
+            {"id": "item-kitchen-sink", "sku_id": "cab-kitchen-sink", "quantity": 1, "x": 4.78, "z": -2.25, "rotation_y": -1.5708},
+            {"id": "item-kitchen-dw", "sku_id": "dishwasher-builtin", "quantity": 1, "x": 4.78, "z": -1.25, "rotation_y": -1.5708},
         ),
         "default_concealed": (
             {
@@ -171,9 +171,9 @@ _BASE_ROOMS: tuple[dict[str, Any], ...] = (
         "color_hint": "#D5E5E2",
         "hard_finish_preset": "finish-wet-microcement",
         "default_catalog": (
-            {"id": "item-bath-vanity", "sku_id": "cab-vanity", "quantity": 1, "x": -0.45, "z": -1.1, "rotation_y": 1.57},
-            {"id": "item-bath-toilet", "sku_id": "smart-toilet", "quantity": 1, "x": 0.95, "z": -1.35, "rotation_y": -1.57},
-            {"id": "item-bath-tub", "sku_id": "bathtub-set", "quantity": 1, "x": 0.2, "z": -3.45, "rotation_y": 0.0},
+            {"id": "item-bath-vanity", "sku_id": "cab-vanity", "quantity": 1, "x": -0.62, "z": -1.55, "rotation_y": 1.5708},
+            {"id": "item-bath-toilet", "sku_id": "smart-toilet", "quantity": 1, "x": 0.94, "z": -1.55, "rotation_y": -1.5708},
+            {"id": "item-bath-tub", "sku_id": "bathtub-set", "quantity": 1, "x": 0.2, "z": -3.48, "rotation_y": 0.0},
         ),
         "default_concealed": (
             {
@@ -236,10 +236,10 @@ _BASE_ROOMS: tuple[dict[str, Any], ...] = (
         "color_hint": "#EFE5D8",
         "hard_finish_preset": "finish-warm-wood-cream",
         "default_catalog": (
-            {"id": "item-bed-main", "sku_id": "bed-180", "quantity": 1, "x": -3.5, "z": -2.35, "rotation_y": 0.0},
-            {"id": "item-bed-ns", "sku_id": "nightstand-oak", "quantity": 2, "x": -4.75, "z": -3.35, "rotation_y": 0.0},
-            {"id": "item-bed-wardrobe", "sku_id": "cab-wardrobe-full", "quantity": 1, "x": -1.4, "z": -2.2, "rotation_y": -1.57},
-            {"id": "item-bed-lamp", "sku_id": "floor-lamp-arc", "quantity": 1, "x": -4.7, "z": -1.0, "rotation_y": 0.0},
+            {"id": "item-bed-main", "sku_id": "bed-180", "quantity": 1, "x": -3.45, "z": -2.75, "rotation_y": 0.0},
+            {"id": "item-bed-ns", "sku_id": "nightstand-oak", "quantity": 2, "x": -4.72, "z": -3.6, "rotation_y": 0.0},
+            {"id": "item-bed-wardrobe", "sku_id": "cab-wardrobe-full", "quantity": 1, "x": -1.42, "z": -2.2, "rotation_y": -1.5708},
+            {"id": "item-bed-lamp", "sku_id": "floor-lamp-arc", "quantity": 1, "x": -4.72, "z": -1.05, "rotation_y": 0.0},
         ),
         "default_concealed": (
             {
@@ -286,10 +286,10 @@ _BASE_ROOMS: tuple[dict[str, Any], ...] = (
         "color_hint": "#E6E1D6",
         "hard_finish_preset": "finish-nordic-oak",
         "default_catalog": (
-            {"id": "item-study-desk", "sku_id": "study-desk", "quantity": 1, "x": -4.0, "z": 0.2, "rotation_y": 0.0},
-            {"id": "item-study-chair", "sku_id": "ergo-chair", "quantity": 1, "x": -4.0, "z": 0.95, "rotation_y": 3.14},
-            {"id": "item-study-bookcase", "sku_id": "cab-bookcase-full", "quantity": 1, "x": -2.0, "z": 1.6, "rotation_y": -1.57},
-            {"id": "item-study-rocking", "sku_id": "rocking-chair", "quantity": 1, "x": -4.2, "z": 2.7, "rotation_y": 0.78},
+            {"id": "item-study-desk", "sku_id": "study-desk", "quantity": 1, "x": -4.1, "z": 0.08, "rotation_y": 0.0},
+            {"id": "item-study-chair", "sku_id": "ergo-chair", "quantity": 1, "x": -4.1, "z": 0.92, "rotation_y": 3.1416},
+            {"id": "item-study-bookcase", "sku_id": "cab-bookcase-full", "quantity": 1, "x": -1.92, "z": 1.55, "rotation_y": -1.5708},
+            {"id": "item-study-rocking", "sku_id": "rocking-chair", "quantity": 1, "x": -4.2, "z": 2.72, "rotation_y": 0.65},
             {"id": "item-study-plant", "sku_id": "plant-desk", "quantity": 1, "x": -4.55, "z": 0.05, "rotation_y": 0.0},
         ),
         "default_concealed": (
@@ -338,8 +338,8 @@ _BASE_ROOMS: tuple[dict[str, Any], ...] = (
         "hard_finish_preset": "finish-wet-microcement",
         "hard_finish_unit_override": 980,
         "default_catalog": (
-            {"id": "item-balcony-washer", "sku_id": "washer-tower", "quantity": 1, "x": -1.1, "z": 4.35, "rotation_y": 1.57},
-            {"id": "item-balcony-plant", "sku_id": "plant-fiddle", "quantity": 1, "x": 4.6, "z": 4.4, "rotation_y": 0.0},
+            {"id": "item-balcony-washer", "sku_id": "washer-tower", "quantity": 1, "x": -1.12, "z": 4.4, "rotation_y": 1.5708},
+            {"id": "item-balcony-plant", "sku_id": "plant-fiddle", "quantity": 1, "x": 4.72, "z": 4.4, "rotation_y": 0.0},
         ),
         "default_concealed": (
             {
