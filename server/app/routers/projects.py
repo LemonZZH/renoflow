@@ -496,6 +496,7 @@ async def import_project_floorplan_image(
                 unit="m",
                 total_area_sqm=parsed["total_area_sqm"],
                 rooms=parsed["rooms"],
+                doors=parsed.get("doors") or [],
                 demolished_walls=[],
             ),
         )
@@ -503,6 +504,7 @@ async def import_project_floorplan_image(
             "extraction_mode": parsed["extraction_mode"],
             "template_name": parsed["template_name"],
             "rooms": len(parsed["rooms"]),
+            "doors": len(parsed.get("doors") or []),
             "total_area_sqm": parsed["total_area_sqm"],
         })
         db.commit()

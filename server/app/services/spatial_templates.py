@@ -404,7 +404,7 @@ _TEMPLATE_FLAT_108 = {
         "4.2m×8.4m = 35.3㎡ 南北通透大竖厅，客厅餐厅宽敞大气",
         "真实 6.9㎡ L 型明厨 + 双 4.3㎡ 全明卫（真主卧套卫 + 客卫）",
         "10.8m 南向三开间采光：14.4㎡ 主卧 + 4.2m 客厅 + 9.9㎡ 南次卧",
-        "全屋 8 扇实景门洞零穿行、零挡书柜，7 规则 100 分校核",
+        "全屋 8 扇实景门洞零穿行、零挡书柜，8 规则 100 分校核",
     ],
     "rooms": (
         # Central North-South Grand Living+Dining: X[-1.6, 2.6] (w=4.2), Z[-4.0, 4.4] (d=8.4) = 35.3㎡
@@ -604,25 +604,25 @@ _TEMPLATE_FLAT_108 = {
 
 
 # ---------------------------------------------------------------------------
-# Template 4: 龙湖/华润改善大平层 · 7.0m 大横厅四室两厅两卫 (套内 110.7㎡ / 建面 142㎡ · 1F)
-# REAL 142㎡ HORIZONTAL-HALL PROPORTIONS (9 spaces!):
-#   - 7.0m×5.2m = 36.4㎡ 大横厅 | 7.8㎡ 明厨 | 4.7㎡ 客卫 | 5.3㎡ 主卫
-#   - 15.2㎡ 主卧套房 | 11.5㎡ 老人房 | 9.6㎡ 儿童房 | 9.0㎡ 独立书房 | 11.2㎡ 7m跑道阳台
+# Template 4: 龙湖/华润改善大平层 · 7.0m 大横厅四室两厅两卫 (套内 109.5㎡ / 建面 142㎡ · 1F)
+# REAL 142㎡ HORIZONTAL-HALL PROPORTIONS (9 spaces, 0 overlaps!):
+#   - 7.0m×5.2m = 36.4㎡ 大横厅 | 7.2㎡ 明厨 | 4.7㎡ 客卫 | 5.3㎡ 主卫
+#   - 15.2㎡ 主卧套房 | 11.5㎡ 老人房 | 9.0㎡ 儿童房 | 9.0㎡ 独立书房 | 11.2㎡ 7m跑道阳台
 # ---------------------------------------------------------------------------
 _TEMPLATE_FLAT_142 = {
     "id": "flat-142-4br",
-    "name": "宽境大横厅改善四居 · 四室两厅两卫（套内 110.7㎡ / 建面 142㎡）",
+    "name": "宽境大横厅改善四居 · 四室两厅两卫（套内 109.5㎡ / 建面 142㎡）",
     "category": "multi",
     "category_label": "四房大平层",
     "layout_tag": "4室2厅2卫",
-    "area_sqm": 110.7,
+    "area_sqm": 109.5,
     "floors_count": 1,
     "style": "意式静奢原木",
     "highlights": [
         "7.0m×5.2m = 36.4㎡ 真大横厅 + 7.0m 跑道景观阳台",
-        "7.8㎡ 改善明厨 + 双 5㎡ 全明卫浴（主卧套卫 + 客卫）",
-        "四间独立全明卧房/书房（15.2㎡ 主卧 + 11.5㎡ 老人房 + 9.6㎡ 儿童房 + 9.0㎡ 书房）",
-        "北向独立入户玄关门 + 全屋 9 扇独立门洞 100 分零冲突",
+        "7.2㎡ 改善明厨 + 双 5㎡ 全明卫浴（主卧套卫 + 客卫）",
+        "四间独立全明卧房/书房（15.2㎡ 主卧 + 11.5㎡ 老人房 + 9.0㎡ 儿童房 + 9.0㎡ 书房）",
+        "北向独立入户玄关门 + 全屋 9 扇独立门洞 8 规则 100 分零冲突",
     ],
     "rooms": (
         # 7.0m x 5.2m Grand Horizontal Hall: X[-2.8, 4.2] (w=7.0), Z[-1.0, 4.2] (d=5.2) = 36.4㎡
@@ -630,9 +630,8 @@ _TEMPLATE_FLAT_142 = {
             "f142-living", "7.0m 宽境大横厅", "living", 0.7, 1.6, 7.0, 5.2,
             phase="carpentry", progress=62,
             catalog=[
-                # North wall Z=-1.0 doors: kids x=-1.7, bath-pub x=0.4, ENTRY door x=2.1 (clear foyer!), kitchen sliding x=3.5
+                # North wall Z=-1.0 doors: kids x=-2.0, bath-pub x=-0.3, ENTRY door x=1.2 (clear foyer!), kitchen sliding x=3.0
                 # West wall X=-2.8 door: master z=1.0; East wall X=4.2 doors: study z=-0.2, elder z=1.4
-                # Living lounge on West-South (X[-1.6..1.6], Z[0.6..3.8]), Dining on East-South (X[2.0..3.6], Z[1.0..2.8])!
                 {"id": "f142-tvcab", "sku_id": "tv-cabinet-oak", "quantity": 1, "x": -0.5, "z": 0.45, "rotation_y": 0.0, "width_m": 2.0},
                 {"id": "f142-tv", "sku_id": "tv-65inch", "quantity": 1, "x": -0.5, "z": 0.45, "rotation_y": 0.0},
                 {"id": "f142-sofa", "sku_id": "sofa-3seat", "quantity": 1, "x": -0.5, "z": 3.05, "rotation_y": 3.1416, "width_m": 2.4},
@@ -643,32 +642,32 @@ _TEMPLATE_FLAT_142 = {
                 {"id": "f142-plant", "sku_id": "plant-fiddle", "quantity": 1, "x": 3.72, "z": 3.7, "rotation_y": 0.0},
             ],
         ),
-        # North-East bright kitchen: X[2.8, 5.4] (w=2.6), Z[-4.0, -1.0] (d=3.0) = 7.8㎡
+        # North-East bright kitchen: X[1.8, 4.2] (w=2.4), Z[-4.0, -1.0] (d=3.0) = 7.2㎡ (flush West of study X=4.2!)
         _room(
-            "f142-kitchen", "中西改善明厨", "kitchen", 4.1, -2.5, 2.6, 3.0,
+            "f142-kitchen", "中西改善明厨", "kitchen", 3.0, -2.5, 2.4, 3.0,
             phase="mep", progress=58, finish="finish-wet-microcement", color="#DCE4E8",
             catalog=[
-                {"id": "f142-fridge", "sku_id": "fridge-double", "quantity": 1, "x": 3.35, "z": -3.55, "rotation_y": 0.0},
-                {"id": "f142-stove", "sku_id": "gas-stove-set", "quantity": 1, "x": 4.45, "z": -3.58, "rotation_y": 0.0},
-                {"id": "f142-sink", "sku_id": "cab-kitchen-sink", "quantity": 1, "x": 5.0, "z": -2.35, "rotation_y": -1.5708},
+                {"id": "f142-fridge", "sku_id": "fridge-single", "quantity": 1, "x": 2.35, "z": -3.55, "rotation_y": 0.0},
+                {"id": "f142-stove", "sku_id": "gas-stove-set", "quantity": 1, "x": 3.35, "z": -3.58, "rotation_y": 0.0},
+                {"id": "f142-sink", "sku_id": "cab-kitchen-sink", "quantity": 1, "x": 3.82, "z": -2.35, "rotation_y": -1.5708},
             ],
         ),
-        # North-Center public bath: X[-0.4, 1.4] (w=1.8), Z[-3.6, -1.0] (d=2.6) = 4.7㎡
+        # North-Center public bath: X[-1.2, 0.6] (w=1.8), Z[-3.6, -1.0] (d=2.6) = 4.7㎡ (leaving X[0.6, 1.8] clean entry foyer!)
         _room(
-            "f142-bath-pub", "干湿客卫", "bathroom", 0.5, -2.3, 1.8, 2.6,
+            "f142-bath-pub", "干湿客卫", "bathroom", -0.3, -2.3, 1.8, 2.6,
             phase="waterproof", progress=55, finish="finish-wet-microcement", color="#D9E2DF",
             catalog=[
-                {"id": "f142-pvan", "sku_id": "cab-vanity", "quantity": 1, "x": 0.5, "z": -3.25, "rotation_y": 0.0, "width_m": 1.0},
-                {"id": "f142-ptoi", "sku_id": "smart-toilet", "quantity": 1, "x": 1.02, "z": -2.15, "rotation_y": -1.5708},
+                {"id": "f142-pvan", "sku_id": "cab-vanity", "quantity": 1, "x": -0.3, "z": -3.25, "rotation_y": 0.0, "width_m": 1.0},
+                {"id": "f142-ptoi", "sku_id": "smart-toilet", "quantity": 1, "x": 0.22, "z": -2.15, "rotation_y": -1.5708},
             ],
         ),
-        # North-West kids bedroom: X[-3.6, -0.4] (w=3.2), Z[-4.0, -1.0] (d=3.0) = 9.6㎡
+        # North-West kids bedroom: X[-4.2, -1.2] (w=3.0), Z[-4.0, -1.0] (d=3.0) = 9.0㎡ (flush East of master bath X=-4.2!)
         _room(
-            "f142-bed-kids", "北向儿童房", "bedroom", -2.0, -2.5, 3.2, 3.0,
+            "f142-bed-kids", "北向儿童房", "bedroom", -2.7, -2.5, 3.0, 3.0,
             phase="mep", progress=50, finish="finish-nordic-oak", color="#E6E1D9",
             catalog=[
-                {"id": "f142-k-bed", "sku_id": "bed-180", "quantity": 1, "x": -2.55, "z": -2.8, "rotation_y": 0.0, "width_m": 1.5},
-                {"id": "f142-k-desk", "sku_id": "study-desk", "quantity": 1, "x": -0.82, "z": -2.75, "rotation_y": -1.5708, "width_m": 1.2},
+                {"id": "f142-k-bed", "sku_id": "bed-180", "quantity": 1, "x": -3.15, "z": -2.8, "rotation_y": 0.0, "width_m": 1.5},
+                {"id": "f142-k-desk", "sku_id": "study-desk", "quantity": 1, "x": -1.62, "z": -2.75, "rotation_y": -1.5708, "width_m": 1.2},
             ],
         ),
         # South-West Master Suite: X[-6.6, -2.8] (w=3.8), Z[0.2, 4.2] (d=4.0) = 15.2㎡
@@ -721,10 +720,10 @@ _TEMPLATE_FLAT_142 = {
         ),
     ),
     "doors": (
-        _door("d-142-entry", "entry", "北向入户子母门", "f142-living", "exterior", "x", 2.1, -1.0, 1.08, swing=1, hinge=-1),
-        _door("d-142-kitchen", "sliding", "厨房双移门", "f142-living", "f142-kitchen", "x", 3.5, -1.0, 1.25, swing=-1, hinge=-1),
-        _door("d-142-pbath", "hinged", "客卫平开门", "f142-living", "f142-bath-pub", "x", 0.4, -1.0, 0.76, swing=-1, hinge=-1),
-        _door("d-142-kids", "hinged", "儿童房平开门", "f142-living", "f142-bed-kids", "x", -1.7, -1.0, 0.85, swing=-1, hinge=-1),
+        _door("d-142-entry", "entry", "北向入户子母门", "f142-living", "exterior", "x", 1.2, -1.0, 1.08, swing=1, hinge=-1),
+        _door("d-142-kitchen", "sliding", "厨房双移门", "f142-living", "f142-kitchen", "x", 3.0, -1.0, 1.25, swing=-1, hinge=-1),
+        _door("d-142-pbath", "hinged", "客卫平开门", "f142-living", "f142-bath-pub", "x", -0.3, -1.0, 0.76, swing=-1, hinge=-1),
+        _door("d-142-kids", "hinged", "儿童房平开门", "f142-living", "f142-bed-kids", "x", -2.0, -1.0, 0.85, swing=-1, hinge=-1),
         _door("d-142-master", "hinged", "主卧套房门", "f142-living", "f142-bed-master", "z", -2.8, 1.0, 0.88, swing=-1, hinge=-1),
         _door("d-142-mbath", "hinged", "主卫套门", "f142-bed-master", "f142-bath-master", "x", -5.4, 0.2, 0.76, swing=-1, hinge=-1),
         _door("d-142-study", "hinged", "书房平开门", "f142-living", "f142-study", "z", 4.2, -0.2, 0.85, swing=1, hinge=-1),
@@ -752,7 +751,7 @@ _TEMPLATE_DUPLEX_165 = {
         "1F 36.0㎡ 挑空大客餐厅（含悬浮橡木楼梯）+ 7.2㎡ 明厨 + 14.4㎡ 老人房",
         "2F 36.0㎡ 家庭起居厅 + 15.2㎡ 主卧套房（含 5.3㎡ 主卫）+ 儿童房 + 书房",
         "3D 立体双层叠放，支持一键切换「全层立体 / 1F / 2F」",
-        "上下两层 9 扇实景门洞，全户型 7 规则 100 分零冲突",
+        "上下两层 9 扇实景门洞，全户型 8 规则 100 分零冲突",
     ],
     "rooms": (
         # === 1F ===

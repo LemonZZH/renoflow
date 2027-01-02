@@ -435,7 +435,9 @@ export type FloorplanImportResult = {
   style: string;
   notice: string;
   rooms: SpatialRoom[];
+  doors?: SpatialDoor[];
   demolished_walls: string[];
+  corrections?: string[];
   validation?: SpatialValidationReport;
   applied: boolean;
 };

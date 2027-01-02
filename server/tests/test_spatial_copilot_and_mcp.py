@@ -59,7 +59,7 @@ def test_spatial_ai_command_multi_clause_preview_apply_and_protection(client):
     assert "pair:kitchen|living-dining" in data["demolished_walls"]
     assert any("承重墙" in w for w in data["warnings"])
     assert data["budget_delta_yuan"] > 0
-    assert data["validation"]["rules_checked"] == 7
+    assert data["validation"]["rules_checked"] == 8
     assert any(i["rule_code"] == "WALL_DEMOLITION_SAFETY" for i in data["validation"]["issues"])
 
     # Verify dry-run preview did NOT persist yet
@@ -127,7 +127,7 @@ def test_mcp_spatial_bom_and_compliance_tools_with_rbac(client):
     assert val_res.status_code == 200
     val_payload = json.loads(val_res.json()["result"]["content"][0]["text"])
     assert val_payload["ok"] is True
-    assert val_payload["rules_checked"] == 7
+    assert val_payload["rules_checked"] == 8
     assert val_payload["score"] >= 85
 
     # 3. Unrelated customer blocked by RBAC
@@ -194,7 +194,9 @@ def test_floorplan_image_import_and_design_schemes_persistence(client):
     assert p_data["applied"] is False
     assert 52.0 <= p_data["total_area_sqm"] <= 68.0
     assert len(p_data["rooms"]) == 4
-    assert p_data["validation"]["rules_checked"] == 7
+    assert p_data["validation"]["rules_checked"] == 8
+    assert len(p_data["doors"]) == 4
+    assert len(p_data["corrections"]) >= 1
 
     # Staff apply=true persists imported floorplan
     applied = client.post(
@@ -206,7 +208,8 @@ def test_floorplan_image_import_and_design_schemes_persistence(client):
     assert applied.status_code == 200, applied.text
     a_data = applied.json()
     assert a_data["applied"] is True
-    assert len(a_data["rooms"]) == 6
+    assert len(a_data["rooms"]) == 9
+    assert len(a_data["doors"]) == 9
 
     # Persist Design Schemes A/B and confirm subsequent PUT without schemes preserves them
     cur_plan = client.get(f"{P}/projects/{pid}/spatial-plan", headers=staff_h).json()

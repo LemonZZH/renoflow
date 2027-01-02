@@ -21,7 +21,7 @@ def test_all_six_templates_score_100_with_zero_door_collisions():
     for tpl in templates:
         plan = instantiate_template_plan(tpl["id"])
         report = validate_spatial_plan(plan)
-        assert report["rules_checked"] == 7
+        assert report["rules_checked"] == 8
         assert report["score"] == 100, f"{tpl['id']} failed: {report['issues']}"
         assert report["total_issues"] == 0
         assert any(d["kind"] == "entry" for d in plan["doors"]), f"{tpl['id']} missing entry door"
@@ -89,3 +89,52 @@ def test_templates_endpoints_and_apply_duplex_villa(client):
     assert len(fetched["rooms"]) == 14
     assert len(fetched["doors"]) == 12
     assert fetched["validation"]["score"] == 100
+
+
+def test_rule_8_catches_oversized_kitchen_room_overlap_and_isolated_room():
+    plan = instantiate_template_plan("flat-108-3br")
+    # 1) Distort kitchen to 14.4㎡ (unrealistic oversized kitchen)
+    kitchen = next(r for r in plan["rooms"] if r["id"] == "kitchen")
+    kitchen["width"] = 4.0
+    kitchen["depth"] = 3.6
+    # 2) Push study into kitchen to create a room-to-room overlap
+    study = next(r for r in plan["rooms"] if r["id"] == "study-guest")
+    study["z"] = -2.2
+    # 3) Remove public bathroom's door to create an isolated room
+    plan["doors"] = [d for d in plan["doors"] if d["to_room_id"] != "bathroom-public"]
+
+    report = validate_spatial_plan(plan)
+    assert report["rules_checked"] == 8
+    prop_issues = [i for i in report["issues"] if i["rule_code"] == "ROOM_PROPORTION_SANITY"]
+    titles = " ".join(i["title"] for i in prop_issues)
+    assert "面积比例偏大" in titles
+    assert "轮廓重叠" in titles
+    assert "缺少出入动线门洞" in titles
+    assert report["error_count"] >= 1
+
+
+def test_floorplan_vlm_geometry_sanitizer_and_auto_doors():
+    from app.services.floorplan_importer import _sanitize_vlm_geometry, _synthesize_doors_for_rooms
+
+    # Noisy VLM output: 0.4m overlap between living & kitchen, 0.25m floating gap to bedroom, wrong overall scale
+    noisy = [
+        {"id": "living", "name": "客餐厅", "room_type": "living", "x": 0.0, "z": 0.0, "width": 4.0, "depth": 6.0},
+        {"id": "kitchen", "name": "厨房", "room_type": "kitchen", "x": 2.9, "z": -1.5, "width": 2.6, "depth": 2.4},
+        {"id": "bed1", "name": "主卧", "room_type": "bedroom", "x": -3.95, "z": 0.5, "width": 3.4, "depth": 3.6},
+        {"id": "bath1", "name": "卫浴", "room_type": "bathroom", "x": -3.0, "z": -2.3, "width": 2.0, "depth": 2.0},
+    ]
+    sanitized, corrections = _sanitize_vlm_geometry(noisy, target_area_sqm=68.0)
+    doors = _synthesize_doors_for_rooms(sanitized)
+
+    assert len(corrections) >= 2
+    assert any(d["kind"] == "entry" for d in doors)
+    assert len(doors) >= 3
+
+    # Verify zero room overlap errors after sanitization
+    report = validate_spatial_plan({"rooms": sanitized, "doors": doors, "demolished_walls": []})
+    overlap_errors = [
+        i for i in report["issues"]
+        if i["rule_code"] == "ROOM_PROPORTION_SANITY" and i["severity"] == "error"
+    ]
+    assert overlap_errors == []
+

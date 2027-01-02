@@ -465,7 +465,9 @@ class FloorplanImportOut(BaseModel):
     style: str
     notice: str
     rooms: list[SpatialRoom]
+    doors: list[SpatialDoor] = Field(default_factory=list)
     demolished_walls: list[str] = Field(default_factory=list)
+    corrections: list[str] = Field(default_factory=list)
     validation: dict[str, Any] = Field(default_factory=dict)
     applied: bool = False
 

@@ -1610,9 +1610,13 @@ export default function SpatialTwin3D({
         open={importModalOpen}
         projectId={projectId}
         token={token}
-        defaultAreaSqm={plan.total_area_sqm || 108}
+        defaultAreaSqm={plan.total_area_sqm || 95}
         defaultStyle={plan.style || '现代原木简约'}
         onClose={() => setImportModalOpen(false)}
+        onOpenTemplates={() => {
+          setImportModalOpen(false);
+          setTemplateModalOpen(true);
+        }}
         onApplyImported={(imported) => {
           handleApplyAiMutation({
             rooms: imported.rooms,
@@ -1623,6 +1627,7 @@ export default function SpatialTwin3D({
             ...prev,
             style: imported.style,
             total_area_sqm: imported.total_area_sqm,
+            doors: imported.doors ?? prev.doors,
           }));
           setSelectedRoomId(imported.rooms[0]?.id || '');
         }}

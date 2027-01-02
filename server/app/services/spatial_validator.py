@@ -356,6 +356,107 @@ def validate_spatial_plan(plan: dict[str, Any]) -> dict[str, Any]:
                         [it["id"]],
                     )
 
+    # 8. ROOM_PROPORTION_SANITY — architectural sanity checks on room overlaps, proportions & door connectivity
+    rooms_list = [r for r in (plan.get("rooms") or []) if isinstance(r, dict)]
+    rooms_by_floor: dict[int, list[dict[str, Any]]] = {}
+    for r in rooms_list:
+        fl = int(_num(r.get("floor_level")) or 1)
+        rooms_by_floor.setdefault(fl, []).append(r)
+
+    # Connected rooms via doors or demolished shared walls (checked when doors are present on a multi-room plan)
+    raw_doors = [d for d in (plan.get("doors") or []) if isinstance(d, dict)]
+    door_connected_ids: set[str] = set()
+    for d in raw_doors:
+        f_id = str(d.get("from_room_id") or "")
+        t_id = str(d.get("to_room_id") or "")
+        if f_id and f_id != "exterior":
+            door_connected_ids.add(f_id)
+        if t_id and t_id != "exterior":
+            door_connected_ids.add(t_id)
+    for a_id, b_id in seen_pairs:
+        door_connected_ids.add(a_id)
+        door_connected_ids.add(b_id)
+
+    for fl, fl_rooms in rooms_by_floor.items():
+        # 8a. Room-to-room overlap on the same floor
+        for i, ra in enumerate(fl_rooms):
+            ax, az, aw, ad = _num(ra.get("x")), _num(ra.get("z")), _num(ra.get("width")), _num(ra.get("depth"))
+            if None in (ax, az, aw, ad) or not aw or not ad:
+                continue
+            assert ax is not None and az is not None and aw is not None and ad is not None
+            for rb in fl_rooms[i + 1:]:
+                bx, bz, bw, bd = _num(rb.get("x")), _num(rb.get("z")), _num(rb.get("width")), _num(rb.get("depth"))
+                if None in (bx, bz, bw, bd) or not bw or not bd:
+                    continue
+                assert bx is not None and bz is not None and bw is not None and bd is not None
+                ox = min(ax + aw / 2, bx + bw / 2) - max(ax - aw / 2, bx - bw / 2)
+                oz = min(az + ad / 2, bz + bd / 2) - max(az - ad / 2, bz - bd / 2)
+                if ox > 0.10 and oz > 0.10 and ox * oz > 0.25:
+                    add(
+                        ra,
+                        "ROOM_PROPORTION_SANITY",
+                        "error",
+                        f"「{ra.get('name')}」与「{rb.get('name')}」轮廓重叠",
+                        f"两个房间在 {fl}F 平面投影重叠约 {ox * oz:.2f}㎡，户型拓扑不合法。",
+                        "请在 2D 平面图调整房间边界或使用标准户型模板，确保相邻房间共墙紧贴且不互叠。",
+                        [str(ra.get("id") or ""), str(rb.get("id") or "")],
+                    )
+
+        # 8b. Functional room area proportion sanity (real Chinese residential bounds)
+        living_area = max(
+            (
+                float(_num(r.get("width")) or 0) * float(_num(r.get("depth")) or 0)
+                for r in fl_rooms
+                if str(r.get("room_type") or "") == "living"
+            ),
+            default=0.0,
+        )
+        for r in fl_rooms:
+            rw, rd = _num(r.get("width")), _num(r.get("depth"))
+            if not rw or not rd:
+                continue
+            area = rw * rd
+            rtype = str(r.get("room_type") or "")
+            rname = str(r.get("name") or r.get("id") or "空间")
+            if rtype == "kitchen" and (area > 12.0 or (living_area > 0 and area > living_area * 0.45)):
+                add(
+                    r,
+                    "ROOM_PROPORTION_SANITY",
+                    "warning",
+                    f"「{rname}」面积比例偏大（{area:.1f}㎡）",
+                    f"常规住宅明厨约 5–9㎡；当前厨房 {area:.1f}㎡"
+                    + (f"（已达客餐厅 {living_area:.1f}㎡ 的 {area / living_area * 100:.0f}%）" if living_area > 0 else "")
+                    + "，请核对是否误将餐厅/生活阳台并入厨房。",
+                    "建议核对量房尺寸，将厨房收缩至 5–9㎡ 合理区间，把释放面积还给客餐厅或独立餐厅。",
+                )
+            elif rtype == "bathroom" and (area < 2.2 or area > 9.0):
+                add(
+                    r,
+                    "ROOM_PROPORTION_SANITY",
+                    "warning",
+                    f"「{rname}」卫浴面积异常（{area:.1f}㎡）",
+                    f"住宅卫浴通常在 3.2–6.5㎡ 之间；当前 {area:.1f}㎡ {'过窄难以布置马桶与洗手台' if area < 2.2 else '明显偏大，建议核对是否需拆分双卫'}。",
+                    "请复核卫浴净尺寸（推荐开间 1.6–2.4m × 进深 2.0–2.8m）。",
+                )
+            elif rtype == "bedroom" and area < 5.5:
+                add(
+                    r,
+                    "ROOM_PROPORTION_SANITY",
+                    "warning",
+                    f"「{rname}」卧室面积偏小（{area:.1f}㎡）",
+                    f"常规卧房需 ≥7.5㎡ 才能舒适放下床与衣柜通道；当前仅 {area:.1f}㎡，可能识别偏窄。",
+                    "请复核量房尺寸或将该空间改为书房/储藏间。",
+                )
+            if len(fl_rooms) >= 2 and raw_doors and str(r.get("id") or "") not in door_connected_ids:
+                add(
+                    r,
+                    "ROOM_PROPORTION_SANITY",
+                    "warning",
+                    f"「{rname}」缺少出入动线门洞",
+                    f"当前户型已配置门洞，但「{rname}」未连接任何平开门、移门或开放式拆改墙。",
+                    "请为该房间补充与客餐厅/过道连通的门洞，避免形成无法进入的封闭孤岛空间。",
+                )
+
     errors = sum(1 for i in issues if i["severity"] == "error")
     warnings = sum(1 for i in issues if i["severity"] == "warning")
     return {
@@ -364,7 +465,7 @@ def validate_spatial_plan(plan: dict[str, Any]) -> dict[str, Any]:
         "total_issues": len(issues),
         "error_count": errors,
         "warning_count": warnings,
-        "rules_checked": 7,
+        "rules_checked": 8,
         "issues": issues,
     }
 
