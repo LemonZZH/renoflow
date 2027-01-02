@@ -1,0 +1,92 @@
+<view class="page page-with-sticky">
+  <block wx:if="{{dossier}}">
+    <!-- Passport Cover Sheet (Stitch 11-handover) -->
+    <view class="sheet">
+      <view class="sheet-head-stack">
+        <view class="row-start">
+          <view class="flex-1">
+            <view class="hero-title">{{dossier.project.name}}</view>
+            <view class="archive-code" style="margin-top: 6rpx;">PASSPORT · {{dossier.archive_code}}</view>
+          </view>
+          <view class="passport-badge-dark">10 年隐蔽维保档案</view>
+        </view>
+      </view>
+
+      <!-- Full-Bleed 2x2 Hairline Cross Grid -->
+      <view class="passport-grid">
+        <view class="passport-cell">
+          <view class="kpi-label">建筑面积</view>
+          <view class="passport-cell-val">{{dossier.project.total_area_sqm}} ㎡</view>
+        </view>
+        <view class="passport-cell">
+          <view class="kpi-label">隐蔽建档</view>
+          <view class="passport-cell-val">{{dossier.concealed_summary.verified}} / {{dossier.concealed_summary.total}}</view>
+        </view>
+        <view class="passport-cell">
+          <view class="kpi-label">安全校核</view>
+          <view class="passport-cell-val is-success">{{passedCount}} / {{totalRules}} 通过</view>
+        </view>
+        <view class="passport-cell">
+          <view class="kpi-label">服务等级</view>
+          <view class="passport-cell-val" style="font-family: inherit; font-size: 27rpx;">{{dossier.project.service_tier_label}}</view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 10-Year Concealed Works Maintenance Ledger -->
+    <view class="sheet">
+      <view class="sheet-head">
+        <view class="card-title">隐蔽工程维保清单</view>
+        <view class="muted">电子留底可追溯</view>
+      </view>
+
+      <block wx:if="{{concealedList.length}}">
+        <view class="ledger-row" wx:for="{{concealedList}}" wx:key="id">
+          <view class="ledger-main">
+            <view class="ledger-item-title">{{item.room_name}} · {{item.label}}</view>
+            <view class="ledger-item-sub mono" wx:if="{{item.spec}}">{{item.spec}}</view>
+            <view class="ledger-item-sub" wx:if="{{item.maintenance_tip}}">{{item.maintenance_tip}}</view>
+          </view>
+          <view class="badge {{item.statusClass}}">{{item.statusLabel}}</view>
+        </view>
+      </block>
+      <view class="empty compact" wx:else>水电与防水施工完成后，隐蔽管线记录将自动归档在此。</view>
+    </view>
+
+    <!-- 6-Rule Deterministic Spatial Safety Compliance Ledger -->
+    <view class="sheet">
+      <view class="sheet-head">
+        <view class="card-title">安全合规校核清单</view>
+        <view class="badge badge-sage tabular">{{passedCount}}/{{totalRules}} 规则通过</view>
+      </view>
+      <view class="rule-row" wx:for="{{complianceRules}}" wx:key="label">
+        <text class="flex-1">{{item.label}}</text>
+        <text class="{{item.passed ? 'rule-ok' : 'rule-warn'}}">{{item.passed ? '✓' : '!'}}</text>
+      </view>
+    </view>
+
+    <!-- Warranty Terms Ledger -->
+    <view class="sheet" wx:if="{{dossier.warranty_terms.length}}">
+      <view class="sheet-head">
+        <view class="card-title">质保与维保约定</view>
+      </view>
+      <view class="sheet-divider-row" wx:for="{{dossier.warranty_terms}}" wx:key="*this">
+        <view class="body">{{item}}</view>
+      </view>
+    </view>
+
+    <view class="service-note">{{dossier.project.organization_name}} · 脱敏维保数字档案</view>
+  </block>
+
+  <view wx:else class="empty-card">
+    <view class="card-title">{{busy ? '正在生成新家数字护照…' : '暂无关联竣工维保档案'}}</view>
+    <view class="muted" style="margin-top: 10rpx;">项目立项后，隐蔽工程、空间合规校验与 10 年维保说明将自动汇总在此。</view>
+  </view>
+</view>
+
+<!-- Sticky Bottom Copy Summary CTA -->
+<view class="sticky-footer">
+  <button class="primary" hover-class="button-hover" bindtap="copySummary" disabled="{{!dossier}}">
+    {{copied ? '已复制脱敏维保摘要' : '复制脱敏维保摘要'}}
+  </button>
+</view>

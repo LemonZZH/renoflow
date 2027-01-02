@@ -1,0 +1,160 @@
+<view class="page page-with-sticky">
+  <!-- 4-Segment Status Filter Bar (Stitch 10-snags) -->
+  <view class="snag-filter-bar">
+    <view
+      class="snag-filter-btn {{filter === 'all' ? 'active' : ''}}"
+      data-filter="all"
+      bindtap="setFilter"
+    >全部({{counts.all}})</view>
+    <view
+      class="snag-filter-btn {{filter === 'open' ? 'active' : ''}}"
+      data-filter="open"
+      bindtap="setFilter"
+    >待整改({{counts.open}})</view>
+    <view
+      class="snag-filter-btn {{filter === 'rectified' ? 'active' : ''}}"
+      data-filter="rectified"
+      bindtap="setFilter"
+    >
+      <text>待复验(</text>
+      <text class="{{filter === 'rectified' ? '' : (counts.rectified ? 'vermilion-text' : '')}}">{{counts.rectified}}</text>
+      <text>)</text>
+    </view>
+    <view
+      class="snag-filter-btn {{filter === 'verified' ? 'active' : ''}}"
+      data-filter="verified"
+      bindtap="setFilter"
+    >已销项({{counts.verified}})</view>
+  </view>
+
+  <!-- Snag Cards List (Single-Layer White Sheets, Zero Card-in-Card) -->
+  <block wx:for="{{items}}" wx:key="id">
+    <view class="sheet" wx:if="{{filter === 'all' || item.status === filter}}">
+      <view class="snag-card-body">
+        <view class="row">
+          <view class="muted" style="font-weight: 500;">{{item.room_name}} · {{item.sourceLabel}}</view>
+          <view class="badge {{item.badgeClass}}">{{item.statusLabel}}</view>
+        </view>
+        <view class="snag-card-title">{{item.title}}</view>
+        <view class="body" wx:if="{{item.description}}">{{item.description}}</view>
+        <view class="muted" wx:if="{{item.resolution_note}}">
+          整改说明：{{item.resolution_note}}
+        </view>
+        <view class="muted" wx:if="{{item.customer_note}}">
+          业主备注：{{item.customer_note}}
+        </view>
+        <view
+          wx:if="{{item.photoUrl}}"
+          class="inspection-photo-link"
+          data-url="{{item.photoUrl}}"
+          bindtap="previewPhoto"
+        >查看现场实拍图 ↗</view>
+      </view>
+
+      <!-- Customer Verification Dual Buttons (Only when status === 'rectified') -->
+      <view wx:if="{{item.status === 'rectified'}}" class="snag-card-actions">
+        <button
+          class="secondary"
+          hover-class="button-hover"
+          data-id="{{item.id}}"
+          bindtap="rejectSnag"
+          disabled="{{actionBusyId === item.id}}"
+        >退回重改</button>
+        <button
+          class="primary"
+          hover-class="button-hover"
+          data-id="{{item.id}}"
+          bindtap="verifySnag"
+          disabled="{{actionBusyId === item.id}}"
+        >确认整改通过</button>
+      </view>
+
+      <!-- Recessed Meta Bar for Open Items -->
+      <view wx:elif="{{item.status === 'open'}}" class="snag-card-meta-bar">
+        <text>{{item.sourceLabel}}</text>
+        <text class="mono">{{item.due_date ? '限期 ' + item.due_date : '待排期整改'}}</text>
+      </view>
+    </view>
+  </block>
+
+  <view class="empty-card" wx:if="{{!items.length}}">
+    <view class="card-title">{{busy ? '正在读取验收整改清单…' : '当前无待整改项'}}</view>
+    <view class="muted" style="margin-top: 10rpx;">工地巡检发现问题或您现场拍照上报后，会在这里形成完整整改闭环。</view>
+  </view>
+
+  <view class="service-note">整改销项须经业主复验确认 · 全程留痕可追溯</view>
+</view>
+
+<!-- Sticky Bottom Graphite Report Button -->
+<view class="sticky-footer">
+  <button class="primary" hover-class="button-hover" bindtap="openReport" disabled="{{!projectId}}">
+    + 上报现场新问题
+  </button>
+</view>
+
+<!-- Report New Snag Bottom Sheet Drawer -->
+<view wx:if="{{reportOpen}}" class="drawer-mask" bindtap="closeReport">
+  <view class="drawer-sheet" catchtap="noop">
+    <view class="row" style="margin-bottom: 24rpx;">
+      <view class="card-title">上报现场新问题</view>
+      <button class="refresh-button" size="mini" bindtap="closeReport">关闭</button>
+    </view>
+
+    <view class="chip-section" wx:if="{{rooms.length}}">
+      <view class="label">所在空间</view>
+      <view class="chip-wrap">
+        <view
+          wx:for="{{rooms}}"
+          wx:key="id"
+          class="chip-btn {{reportRoomId === item.id ? 'active' : ''}}"
+          data-id="{{item.id}}"
+          bindtap="pickRoom"
+        >{{item.name}}</view>
+      </view>
+    </view>
+
+    <view class="field">
+      <view class="label">问题标题（必填）</view>
+      <input
+        value="{{reportTitle}}"
+        data-field="reportTitle"
+        bindinput="onInput"
+        maxlength="160"
+        placeholder="例如：主卫墙砖阴角空鼓或缝隙不齐"
+        placeholder-class="input-placeholder"
+      />
+    </view>
+
+    <view class="field">
+      <view class="label">现场说明（选填）</view>
+      <textarea
+        style="height: 150rpx;"
+        value="{{reportDesc}}"
+        data-field="reportDesc"
+        bindinput="onInput"
+        maxlength="1000"
+        placeholder="描述具体位置或希望整改的标准…"
+        placeholder-class="input-placeholder"
+      />
+    </view>
+
+    <view class="field">
+      <view class="row" style="margin-bottom: 12rpx;">
+        <view class="label" style="margin-bottom: 0;">现场实拍图（选填）</view>
+        <button wx:if="{{reportPhotoName}}" class="file-remove" size="mini" bindtap="clearPhoto">移除</button>
+      </view>
+      <button class="secondary" hover-class="button-hover" bindtap="choosePhoto">
+        {{reportPhotoName ? '已选：' + reportPhotoName : '+ 拍照或从相册选择'}}
+      </button>
+    </view>
+
+    <button
+      class="primary btn-gap-top"
+      hover-class="button-hover"
+      bindtap="submitReport"
+      loading="{{busy}}"
+      disabled="{{busy}}"
+    >提交给项目组跟进</button>
+  </view>
+</view>
+<privacy-consent />

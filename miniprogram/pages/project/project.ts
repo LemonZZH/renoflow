@@ -3,6 +3,7 @@ import {
   ensureLogin,
   getProjectInspections,
   getProjectRenders,
+  getProjectSnags,
   getServicePackage,
   getSpatialPlan,
   request,
@@ -78,6 +79,7 @@ Page({
     feedbackText: "",
     reviewBusyId: "",
     firstWaitingChangeId: "",
+    snagPendingCount: 0,
     taskFilter: "all",
     busy: false,
   },
@@ -94,7 +96,7 @@ Page({
       await ensureLogin();
       const d = await request<ProjectDetail>("/projects/" + this.data.id);
 
-      const [fetchedPlan, fetchedRenders, fetchedInspections, fetchedPkg] =
+      const [fetchedPlan, fetchedRenders, fetchedInspections, fetchedPkg, fetchedSnags] =
         await Promise.all([
           getSpatialPlan(this.data.id).catch(() => null),
           getProjectRenders(this.data.id).catch(() => [] as RoomRender[]),
@@ -102,6 +104,7 @@ Page({
             () => [] as SiteInspection[],
           ),
           getServicePackage(this.data.id).catch(() => null),
+          getProjectSnags(this.data.id).catch(() => null),
         ]);
 
       const rawPlan: SpatialPlan =
@@ -163,6 +166,9 @@ Page({
         renders: decoratedRenders,
         inspections: decoratedInspections,
         firstWaitingChangeId: waitingChange ? waitingChange.id : "",
+        snagPendingCount: fetchedSnags
+          ? (fetchedSnags.counts.open || 0) + (fetchedSnags.counts.rectified || 0)
+          : 0,
         detail: {
           ...d,
           tasks: d.tasks.map((t) => ({
@@ -417,6 +423,18 @@ Page({
         "&change=" +
         this.data.firstWaitingChangeId,
     });
+  },
+  openBudget() {
+    wx.navigateTo({ url: "/pages/budget/budget?project=" + this.data.id });
+  },
+  openSnags() {
+    wx.navigateTo({ url: "/pages/snags/snags?project=" + this.data.id });
+  },
+  openHandover() {
+    wx.navigateTo({ url: "/pages/handover/handover?project=" + this.data.id });
+  },
+  openAdvisor() {
+    wx.switchTab({ url: "/pages/advisor/advisor" });
   },
   async consent() {
     const d = this.data.detail;

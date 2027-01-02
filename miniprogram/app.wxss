@@ -7,3 +7,4 @@
 @import './styles/home.wxss';
 @import './styles/intake.wxss';
 @import './styles/project.wxss';
+@import './styles/v2.wxss';

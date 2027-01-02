@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "验收与整改闭环",
+  "usingComponents": {
+    "privacy-consent": "/components/privacy/privacy"
+  }
+}

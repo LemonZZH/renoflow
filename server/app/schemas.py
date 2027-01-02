@@ -201,6 +201,7 @@ class ProjectOut(ORMModel):
     address: str | None
     status: str
     service_tier: str = "standard"
+    contract_budget_yuan: int | None = None
     created_at: datetime
 
 
@@ -230,6 +231,7 @@ class ChangeRequestOut(ORMModel):
     title: str
     description: str
     impact: str | None
+    cost_delta_yuan: int | None = None
     status: str
     created_at: datetime
 
@@ -238,6 +240,7 @@ class ChangeUpdate(Input):
     status: Literal["draft", "awaiting_customer", "confirmed", "rejected"]
     description: str | None = Field(default=None, max_length=3000)
     impact: str | None = Field(default=None, max_length=1000)
+    cost_delta_yuan: int | None = Field(default=None, ge=-10000000, le=10000000)
 
 
 class MarketingDraftCreate(Input):
@@ -599,3 +602,87 @@ class SiteInspectionOut(ORMModel):
     published_to_customer: bool
     service_tier: str
     created_at: datetime
+
+
+MilestoneStatus = Literal["planned", "awaiting_acceptance", "due", "paid"]
+SnagStatus = Literal["open", "rectified", "verified"]
+SnagSource = Literal["ai_vision", "staff", "customer_report"]
+
+
+class ContractBudgetUpdate(Input):
+    contract_budget_yuan: int = Field(ge=0, le=100000000)
+
+
+class BudgetMilestoneCreate(Input):
+    title: str = Field(min_length=1, max_length=120)
+    stage_key: str = Field(default="deposit", min_length=1, max_length=32)
+    ratio_pct: float = Field(default=0.0, ge=0.0, le=100.0)
+    amount_yuan: int = Field(ge=0, le=100000000)
+    status: MilestoneStatus = "planned"
+    due_date: str | None = Field(default=None, max_length=32)
+    sort_order: int = Field(default=0, ge=0, le=100)
+    note: str | None = Field(default=None, max_length=300)
+
+
+class BudgetMilestoneUpdate(Input):
+    title: str | None = Field(default=None, min_length=1, max_length=120)
+    amount_yuan: int | None = Field(default=None, ge=0, le=100000000)
+    status: MilestoneStatus | None = None
+    due_date: str | None = Field(default=None, max_length=32)
+    note: str | None = Field(default=None, max_length=300)
+
+
+class BudgetMilestoneOut(ORMModel):
+    id: str
+    project_id: str
+    title: str
+    stage_key: str
+    ratio_pct: float
+    amount_yuan: int
+    status: str
+    due_date: str | None = None
+    paid_at: datetime | None = None
+    sort_order: int
+    note: str | None = None
+    created_at: datetime
+
+
+class SnagCreate(Input):
+    room_id: str = Field(default="living-dining", min_length=1, max_length=64)
+    room_name: str | None = Field(default=None, max_length=120)
+    title: str = Field(min_length=1, max_length=160)
+    description: str = Field(default="", max_length=2000)
+    severity: SpatialPinSeverity = "warning"
+    source: SnagSource = "staff"
+    inspection_id: str | None = None
+    asset_id: str | None = None
+    due_date: str | None = Field(default=None, max_length=32)
+
+
+class SnagUpdate(Input):
+    status: SnagStatus
+    resolution_note: str | None = Field(default=None, max_length=2000)
+    customer_note: str | None = Field(default=None, max_length=2000)
+    asset_id: str | None = None
+    due_date: str | None = Field(default=None, max_length=32)
+
+
+class SnagOut(ORMModel):
+    id: str
+    project_id: str
+    inspection_id: str | None = None
+    room_id: str
+    room_name: str
+    title: str
+    description: str
+    severity: str
+    source: str
+    status: str
+    asset_id: str | None = None
+    resolution_note: str | None = None
+    customer_note: str | None = None
+    due_date: str | None = None
+    created_by: str | None = None
+    verified_at: datetime | None = None
+    created_at: datetime
+    updated_at: datetime

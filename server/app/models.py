@@ -65,6 +65,7 @@ class Project(Base):
     address: Mapped[str | None] = mapped_column(String(240), nullable=True)
     status: Mapped[str] = mapped_column(String(40), default="planning")
     service_tier: Mapped[str] = mapped_column(String(40), default="standard")
+    contract_budget_yuan: Mapped[int | None] = mapped_column(Integer, nullable=True)
     spatial_plan_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
 
@@ -135,6 +136,7 @@ class ChangeRequest(Base):
     title: Mapped[str] = mapped_column(String(240))
     description: Mapped[str] = mapped_column(Text, default="")
     impact: Mapped[str | None] = mapped_column(Text, nullable=True)
+    cost_delta_yuan: Mapped[int | None] = mapped_column(Integer, nullable=True)
     status: Mapped[str] = mapped_column(String(40), default="draft")
     source_analysis_id: Mapped[str | None] = mapped_column(ForeignKey("analysis_runs.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
@@ -307,3 +309,47 @@ class SiteInspection(Base):
     published_to_customer: Mapped[bool] = mapped_column(Boolean, default=False)
     service_tier: Mapped[str] = mapped_column(String(40), default="standard")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+
+
+class BudgetMilestone(Base):
+    """Installment payment milestone & project budget ledger row."""
+    __tablename__ = "budget_milestones"
+    __table_args__ = (Index("ix_budget_milestones_proj_sort", "project_id", "sort_order"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id"), index=True)
+    title: Mapped[str] = mapped_column(String(120))
+    stage_key: Mapped[str] = mapped_column(String(32), default="deposit")
+    ratio_pct: Mapped[float] = mapped_column(Float, default=0.0)
+    amount_yuan: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[str] = mapped_column(String(32), default="planned")
+    due_date: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    note: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+
+
+class SnagItem(Base):
+    """Acceptance defect & rectification punch-list item (Snag List)."""
+    __tablename__ = "snag_items"
+    __table_args__ = (Index("ix_snag_items_proj_status", "project_id", "status"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id"), index=True)
+    inspection_id: Mapped[str | None] = mapped_column(ForeignKey("site_inspections.id"), nullable=True, index=True)
+    room_id: Mapped[str] = mapped_column(String(64), default="living-dining", index=True)
+    room_name: Mapped[str] = mapped_column(String(120), default="客厅 / 餐厅")
+    title: Mapped[str] = mapped_column(String(160))
+    description: Mapped[str] = mapped_column(Text, default="")
+    severity: Mapped[str] = mapped_column(String(20), default="warning")
+    source: Mapped[str] = mapped_column(String(32), default="staff")
+    status: Mapped[str] = mapped_column(String(24), default="open")
+    asset_id: Mapped[str | None] = mapped_column(ForeignKey("assets.id"), nullable=True, index=True)
+    resolution_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    customer_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    due_date: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=now)

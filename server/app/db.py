@@ -80,6 +80,12 @@ def ensure_compat_schema() -> None:
                     connection.execute(text("ALTER TABLE projects ADD COLUMN spatial_plan_json JSON"))
                 if "service_tier" not in proj_columns:
                     connection.execute(text("ALTER TABLE projects ADD COLUMN service_tier VARCHAR(40) NOT NULL DEFAULT 'standard'"))
+                if "contract_budget_yuan" not in proj_columns:
+                    connection.execute(text("ALTER TABLE projects ADD COLUMN contract_budget_yuan INTEGER"))
+            if "change_requests" in tables:
+                chg_columns = {column["name"] for column in inspector.get_columns("change_requests")}
+                if "cost_delta_yuan" not in chg_columns:
+                    connection.execute(text("ALTER TABLE change_requests ADD COLUMN cost_delta_yuan INTEGER"))
             if "room_renders" in tables:
                 render_columns = {column["name"] for column in inspector.get_columns("room_renders")}
                 if "projection_mode" not in render_columns:
@@ -87,7 +93,10 @@ def ensure_compat_schema() -> None:
                         text("ALTER TABLE room_renders ADD COLUMN projection_mode VARCHAR(32) NOT NULL DEFAULT 'perspective'")
                     )
         if "projects" in tables and hasattr(engine, "_run_ddl_visitor"):
-            missing_studio = [name for name in ("room_renders", "site_inspections") if name not in tables]
+            missing_studio = [
+                name for name in ("room_renders", "site_inspections", "budget_milestones", "snag_items")
+                if name not in tables
+            ]
             if missing_studio:
                 from . import models as _models  # noqa: F401
                 target_tables = [Base.metadata.tables[name] for name in missing_studio if name in Base.metadata.tables]

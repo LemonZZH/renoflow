@@ -1,7 +1,32 @@
 <view class="page">
-  <!-- Header (Stitch 07-privacy) -->
-  <view class="heading">您的资料，透明可控。</view>
-  <view class="sub">所有房屋档案、报价记录与授权边界均由您本人掌握。</view>
+  <!-- Header (Stitch 07-privacy · Upgraded to Tab 4 我的) -->
+  <view class="heading">您的档案与隐私，透明可控。</view>
+  <view class="sub">集中查阅资金台账、整改验收、10 年隐蔽维保护照与授权边界。</view>
+
+  <!-- Delivery Tools Quick Ledger -->
+  <view class="quick-list">
+    <button class="quick-row" hover-class="button-hover" bindtap="openBudget">
+      <view class="quick-row-main">
+        <view class="quick-title">预算与资金台账</view>
+        <view class="quick-sub">查看合同基价、分期付款节点与变更明细</view>
+      </view>
+      <view class="quick-row-right"><text class="quick-arrow">›</text></view>
+    </button>
+    <button class="quick-row" hover-class="button-hover" bindtap="openSnags">
+      <view class="quick-row-main">
+        <view class="quick-title">验收与整改闭环</view>
+        <view class="quick-sub">核验施工整改记录或拍照上报新问题</view>
+      </view>
+      <view class="quick-row-right"><text class="quick-arrow">›</text></view>
+    </button>
+    <button class="quick-row" hover-class="button-hover" bindtap="openHandover">
+      <view class="quick-row-main">
+        <view class="quick-title">新家数字护照（10 年维保）</view>
+        <view class="quick-sub">隐蔽管线底档、6 规则安全校核与质保摘要</view>
+      </view>
+      <view class="quick-row-right"><text class="quick-arrow">›</text></view>
+    </button>
+  </view>
 
   <!-- Single-Sheet 3-Clause Hairline Trust Ledger -->
   <view class="sheet">

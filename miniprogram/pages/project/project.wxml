@@ -51,6 +51,28 @@
     </view>
   </view>
 
+  <!-- 4-Column Delivery Archive Quick Hub (Budget / Snags / Passport / AI Advisor) -->
+  <view class="hub-strip">
+    <view class="hub-cell" bindtap="openBudget">
+      <view class="hub-title">预算台账</view>
+      <view class="hub-sub">资金与分期</view>
+    </view>
+    <view class="hub-cell" bindtap="openSnags">
+      <view class="hub-title">验收整改</view>
+      <view class="hub-sub {{snagPendingCount ? 'is-vermilion' : ''}}">
+        {{snagPendingCount ? snagPendingCount + ' 项待处理' : '全部销项'}}
+      </view>
+    </view>
+    <view class="hub-cell" bindtap="openHandover">
+      <view class="hub-title">数字护照</view>
+      <view class="hub-sub">10 年维保</view>
+    </view>
+    <view class="hub-cell" bindtap="openAdvisor">
+      <view class="hub-title">AI 顾问</view>
+      <view class="hub-sub">工艺避坑</view>
+    </view>
+  </view>
+
   <!-- Vermilion Pending Change Callout -->
   <view
     wx:if="{{summary && summary.waiting}}"

@@ -705,3 +705,260 @@ export async function authorizeMedia() {
       }),
     );
 }
+
+/* ---------------- Mini Program v2 P0 APIs ---------------- */
+
+export type KnowledgeCitation = {
+  ref?: number;
+  title?: string;
+  page?: number;
+  section?: string | null;
+  snippet?: string;
+  score?: number;
+};
+
+export type KnowledgeQueryResponse = {
+  session_id?: string | null;
+  answer: string;
+  citations?: KnowledgeCitation[];
+  citation_check?: {
+    status?: string;
+    verified_count?: number;
+    total_count?: number;
+  } | null;
+  refused?: boolean;
+  refusal_reason?: string | null;
+  trace_id?: string | null;
+  latency_ms?: number;
+};
+
+export type KnowledgeSessionSummary = {
+  id: string;
+  title: string;
+  message_count: number;
+  updated_at?: string;
+};
+
+export type KnowledgeSessionDetail = {
+  session: KnowledgeSessionSummary;
+  messages: {
+    id: string;
+    role: "user" | "assistant" | string;
+    content: string;
+    citations?: KnowledgeCitation[];
+    citation_check?: { status?: string } | null;
+    refused?: boolean;
+    refusal_reason?: string | null;
+    created_at?: string;
+  }[];
+};
+
+export function queryKnowledge(payload: {
+  query: string;
+  project_id?: string | null;
+  session_id?: string | null;
+  top_k?: number;
+}): Promise<KnowledgeQueryResponse> {
+  return request<KnowledgeQueryResponse>("/knowledge/query", "POST", {
+    query: payload.query,
+    project_id: payload.project_id || null,
+    session_id: payload.session_id || null,
+    top_k: payload.top_k ?? 5,
+    mode: "hybrid",
+    use_rerank: true,
+    generate_answer: true,
+    use_tools: false,
+    save_history: true,
+  });
+}
+
+export function listKnowledgeSessions(): Promise<KnowledgeSessionSummary[]> {
+  return request<KnowledgeSessionSummary[]>("/knowledge/sessions", "GET");
+}
+
+export function getKnowledgeSession(
+  sessionId: string,
+): Promise<KnowledgeSessionDetail> {
+  return request<KnowledgeSessionDetail>(
+    `/knowledge/sessions/${sessionId}`,
+    "GET",
+  );
+}
+
+export function deleteKnowledgeSession(sessionId: string): Promise<void> {
+  return request<void>(`/knowledge/sessions/${sessionId}`, "DELETE");
+}
+
+export type BudgetMilestone = {
+  id: string;
+  project_id: string;
+  title: string;
+  stage_key: string;
+  ratio_pct: number;
+  amount_yuan: number;
+  status: "planned" | "awaiting_acceptance" | "due" | "paid" | string;
+  due_date?: string | null;
+  paid_at?: string | null;
+  sort_order: number;
+  note?: string | null;
+};
+
+export type BudgetChangeRow = {
+  id: string;
+  title: string;
+  impact?: string | null;
+  status: string;
+  cost_delta_yuan: number;
+  created_at?: string | null;
+};
+
+export type BudgetRoomEstimate = {
+  room_id: string;
+  room_name: string;
+  area_sqm: number;
+  phase: string;
+  budget_estimate_yuan: number;
+};
+
+export type ProjectBudgetLedger = {
+  project_id: string;
+  project_name: string;
+  project_status: string;
+  has_contract_budget: boolean;
+  contract_budget_yuan: number | null;
+  spatial_estimate_yuan: number;
+  base_budget_yuan: number;
+  confirmed_changes_delta_yuan: number;
+  pending_changes_delta_yuan: number;
+  current_total_yuan: number;
+  paid_yuan: number;
+  pending_yuan: number;
+  paid_pct: number;
+  milestones: BudgetMilestone[];
+  changes: BudgetChangeRow[];
+  room_estimates: BudgetRoomEstimate[];
+};
+
+export function getProjectBudget(
+  projectId: string,
+): Promise<ProjectBudgetLedger> {
+  return request<ProjectBudgetLedger>(`/projects/${projectId}/budget`, "GET");
+}
+
+export type SnagItem = {
+  id: string;
+  project_id: string;
+  inspection_id?: string | null;
+  room_id: string;
+  room_name: string;
+  title: string;
+  description: string;
+  severity: "info" | "warning" | "critical" | string;
+  source: "ai_vision" | "staff" | "customer_report" | string;
+  status: "open" | "rectified" | "verified" | string;
+  asset_id?: string | null;
+  resolution_note?: string | null;
+  customer_note?: string | null;
+  due_date?: string | null;
+  verified_at?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+};
+
+export type ProjectSnagsResponse = {
+  project_id: string;
+  project_name: string;
+  counts: { all: number; open: number; rectified: number; verified: number };
+  rooms: { id: string; name: string }[];
+  items: SnagItem[];
+};
+
+export function getProjectSnags(
+  projectId: string,
+): Promise<ProjectSnagsResponse> {
+  return request<ProjectSnagsResponse>(`/projects/${projectId}/snags`, "GET");
+}
+
+export function createProjectSnag(
+  projectId: string,
+  payload: {
+    room_id: string;
+    room_name?: string;
+    title: string;
+    description?: string;
+    asset_id?: string | null;
+  },
+): Promise<SnagItem> {
+  return request<SnagItem>(`/projects/${projectId}/snags`, "POST", payload);
+}
+
+export function updateSnagStatus(
+  snagId: string,
+  payload: { status: "verified" | "open"; customer_note?: string },
+): Promise<SnagItem> {
+  return request<SnagItem>(`/snags/${snagId}`, "PATCH", payload);
+}
+
+export type HandoverDossier = {
+  archive_code: string;
+  generated_at?: string | null;
+  project: {
+    id: string;
+    name: string;
+    address?: string | null;
+    status: string;
+    service_tier: string;
+    service_tier_label: string;
+    style?: string | null;
+    total_area_sqm: number;
+    budget_yuan: number;
+    organization_name: string;
+  };
+  customer: {
+    name: string;
+    marketing_consent: boolean;
+    phone_masked?: string | null;
+  };
+  spatial_validation: {
+    status?: string;
+    score?: number;
+    rules_checked?: number;
+    error_count?: number;
+    warning_count?: number;
+    issues?: {
+      rule_code?: string;
+      severity?: string;
+      message?: string;
+      room_name?: string;
+    }[];
+  };
+  concealed_archive: {
+    id: string;
+    room_id: string;
+    room_name: string;
+    system_type: string;
+    system_label: string;
+    label: string;
+    spec: string;
+    status: string;
+    checkpoint_note: string;
+    maintenance_tip: string;
+  }[];
+  concealed_summary: {
+    total: number;
+    verified: number;
+    in_progress: number;
+    planned: number;
+    issue: number;
+  };
+  warranty_terms: string[];
+};
+
+export function getHandoverDossier(
+  projectId: string,
+): Promise<HandoverDossier> {
+  return request<HandoverDossier>(
+    `/projects/${projectId}/handover-dossier`,
+    "GET",
+  );
+}

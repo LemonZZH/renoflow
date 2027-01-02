@@ -95,4 +95,19 @@ Page({
     }
     wx.showToast({ title: "暂无待确认变更", icon: "none" });
   },
+  openBudget() {
+    const pid = this.data.project ? this.data.project.id : "";
+    wx.navigateTo({ url: pid ? `/pages/budget/budget?project=${pid}` : "/pages/budget/budget" });
+  },
+  openSnags() {
+    const pid = this.data.project ? this.data.project.id : "";
+    wx.navigateTo({ url: pid ? `/pages/snags/snags?project=${pid}` : "/pages/snags/snags" });
+  },
+  openHandover() {
+    const pid = this.data.project ? this.data.project.id : "";
+    wx.navigateTo({ url: pid ? `/pages/handover/handover?project=${pid}` : "/pages/handover/handover" });
+  },
+  openAdvisor() {
+    wx.switchTab({ url: "/pages/advisor/advisor" });
+  },
 });

@@ -3,6 +3,15 @@ import { THEME_COLORS } from "../../utils/theme";
 
 Page({
   data: { busy: false, deleted: false },
+  openBudget() {
+    wx.navigateTo({ url: "/pages/budget/budget" });
+  },
+  openSnags() {
+    wx.navigateTo({ url: "/pages/snags/snags" });
+  },
+  openHandover() {
+    wx.navigateTo({ url: "/pages/handover/handover" });
+  },
   contract() {
     wx.openPrivacyContract({
       fail: () =>

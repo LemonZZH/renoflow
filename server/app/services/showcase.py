@@ -302,6 +302,7 @@ def seed_flagship_showcase(
         address=SHOWCASE_ADDRESS,
         status="in_progress",
         service_tier="vip_patrol",
+        contract_budget_yuan=198000,
     )
     db.add(project)
     db.flush()
@@ -348,9 +349,83 @@ def seed_flagship_showcase(
         title=_CHANGE_TITLE,
         description=change_item["description"],
         impact=change_item["impact"],
+        cost_delta_yuan=4200,
         status="awaiting_customer",
         source_analysis_id=run.id,
     ))
+
+    # Seed 4 installment payment milestones for budget ledger showcase
+    for sort_idx, (ms_title, stage_key, ratio, amount, ms_status, ms_due, ms_note) in enumerate([
+        ("开工首付款 30%", "deposit", 30.0, 59400, "paid", _rel(-20), "合同签约与进场交底完成"),
+        ("水电验收款 35%", "mep", 35.0, 69300, "paid", _rel(-6), "强弱电与给水打压验收合格"),
+        ("泥木验收款 30%", "carpentry", 30.0, 59400, "awaiting_acceptance", _rel(12), "防水闭水及泥木验收合格后放款"),
+        ("竣工质保尾款 5%", "handover", 5.0, 9900, "planned", _rel(35), "全屋竣工交付与隐蔽档案交接后支付"),
+    ]):
+        db.add(m.BudgetMilestone(
+            organization_id=organization_id,
+            project_id=project.id,
+            title=ms_title,
+            stage_key=stage_key,
+            ratio_pct=ratio,
+            amount_yuan=amount,
+            status=ms_status,
+            due_date=ms_due,
+            paid_at=now_ts - timedelta(days=20 - sort_idx * 10) if ms_status == "paid" else None,
+            sort_order=sort_idx,
+            note=ms_note,
+        ))
+
+    # Seed 3 acceptance & rectification snag items covering all states (rectified, open, verified)
+    db.add_all([
+        m.SnagItem(
+            organization_id=organization_id,
+            project_id=project.id,
+            room_id="kitchen",
+            room_name="厨房",
+            title="弱电箱回路标签补齐与强弱电交叉处锡箔屏蔽",
+            description="施工方已完成全屋网线回路打印贴标与强弱电交叉段锡箔屏蔽包裹，请业主核对复验。",
+            severity="warning",
+            source="staff",
+            status="rectified",
+            resolution_note="已完成标签粘贴与锡箔屏蔽包裹并留底，待业主确认销项。",
+            due_date=_rel(2),
+            created_by=staff_user.id,
+            created_at=now_ts - timedelta(days=2),
+            updated_at=now_ts - timedelta(hours=6),
+        ),
+        m.SnagItem(
+            organization_id=organization_id,
+            project_id=project.id,
+            room_id="bathroom-master",
+            room_name="主卫",
+            title="管根阴角防水涂刷高度复检（目标 ≥ 1800mm）",
+            description="淋浴区花洒背墙局部上返高度偏低，需补刷第二遍柔性防水并重新拍摄标尺照。",
+            severity="warning",
+            source="ai_vision",
+            status="open",
+            due_date=_rel(3),
+            created_by=staff_user.id,
+            created_at=now_ts - timedelta(days=1),
+            updated_at=now_ts - timedelta(days=1),
+        ),
+        m.SnagItem(
+            organization_id=organization_id,
+            project_id=project.id,
+            room_id="living-dining",
+            room_name="客厅 / 餐厅",
+            title="阳台推拉门轨道内侧 2 处地砖边角空鼓复检合格",
+            description="已完成边角灌浆压实，空鼓锤敲击复检无异响，业主与监理双签销项。",
+            severity="info",
+            source="staff",
+            status="verified",
+            resolution_note="灌浆压实完成，复检合格。",
+            customer_note="现场已核对确认无空鼓。",
+            verified_at=now_ts - timedelta(days=3),
+            created_by=staff_user.id,
+            created_at=now_ts - timedelta(days=5),
+            updated_at=now_ts - timedelta(days=3),
+        ),
+    ])
 
     db.add(m.ClientUpdate(
         organization_id=organization_id,

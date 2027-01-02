@@ -1,0 +1,130 @@
+<view class="page">
+  <block wx:if="{{ledger}}">
+    <!-- Budget Hero Sheet (Stitch 09-budget) -->
+    <view class="sheet">
+      <view class="hero-sheet-top">
+        <view>
+          <view class="budget-total-num">{{totalLabel}}</view>
+          <view class="muted" style="margin-top: 6rpx;">
+            {{ledger.has_contract_budget ? '当前预估总价 · 含已确认变更' : '空间方案估算总价 · 签约后同步合同节点'}}
+          </view>
+        </view>
+
+        <view class="progress-block">
+          <view class="project-progress-row" style="margin-bottom: 0;">
+            <view class="muted">付款进度</view>
+            <view class="project-progress-val">已支付 {{paidLabel}} · {{ledger.paid_pct}}%</view>
+          </view>
+          <view class="progress-track">
+            <view class="progress-fill" style="width: {{paidPct}}%;" />
+          </view>
+        </view>
+      </view>
+
+      <!-- Edge-to-Edge 3-Column Hairline KPI Strip -->
+      <view class="kpi-strip" style="border-bottom: none;">
+        <view class="kpi-cell">
+          <view class="kpi-label">{{ledger.has_contract_budget ? '合同基价' : '方案估算'}}</view>
+          <view class="budget-kpi-val">{{contractLabel}}</view>
+        </view>
+        <view class="kpi-cell">
+          <view class="kpi-label">已确认变更</view>
+          <view class="budget-kpi-val {{changesPositive ? 'is-vermilion' : ''}}">{{changesDeltaLabel}}</view>
+        </view>
+        <view class="kpi-cell">
+          <view class="kpi-label">待支付</view>
+          <view class="budget-kpi-val">{{pendingLabel}}</view>
+        </view>
+      </view>
+    </view>
+
+    <!-- Installment Payment Milestones Ledger -->
+    <view class="sheet">
+      <view class="sheet-head">
+        <view class="card-title">分期付款里程碑账本</view>
+        <view class="muted mono">共 {{milestones.length}} 期</view>
+      </view>
+
+      <view wx:if="{{milestones.length}}">
+        <view class="milestone-row" wx:for="{{milestones}}" wx:key="id">
+          <view class="flex-1">
+            <view class="task-title tabular">{{item.title}}</view>
+            <view class="muted" style="margin-top: 4rpx;">{{item.subText}}</view>
+          </view>
+          <view class="milestone-right">
+            <view class="milestone-amount">{{item.amountLabel}}</view>
+            <view class="badge {{item.badgeClass}}">{{item.statusLabel}}</view>
+          </view>
+        </view>
+      </view>
+      <view class="empty compact" wx:else>
+        正式签约后，开工款、水电款、泥木款与尾款节点将自动同步在此。
+      </view>
+    </view>
+
+    <!-- Segmented Switcher: Changes Rollup vs Spatial Estimates -->
+    <view class="sheet">
+      <view class="budget-seg-wrap">
+        <view class="budget-seg">
+          <view
+            class="budget-seg-btn {{activeTab === 'changes' ? 'active' : ''}}"
+            data-tab="changes"
+            bindtap="switchTab"
+          >变更增减明细</view>
+          <view
+            class="budget-seg-btn {{activeTab === 'spaces' ? 'active' : ''}}"
+            data-tab="spaces"
+            bindtap="switchTab"
+          >空间估算对照</view>
+        </view>
+      </view>
+
+      <!-- Panel 1: Change Orders -->
+      <view wx:if="{{activeTab === 'changes'}}">
+        <block wx:if="{{changes.length}}">
+          <view
+            class="budget-change-row {{item.isPending ? 'is-pending' : ''}}"
+            wx:for="{{changes}}"
+            wx:key="id"
+            data-id="{{item.id}}"
+            bindtap="openChange"
+          >
+            <view class="flex-1">
+              <view class="task-title">{{item.title}}</view>
+              <view class="muted {{item.isPending ? 'vermilion-text' : ''}}" style="margin-top: 4rpx;">
+                {{item.statusText}}
+              </view>
+            </view>
+            <view class="milestone-amount {{item.isPending ? 'vermilion-text' : ''}}">
+              {{item.deltaLabel}}
+            </view>
+          </view>
+        </block>
+        <view class="empty compact" wx:else>当前无工程变更增减记录。</view>
+      </view>
+
+      <!-- Panel 2: Room-by-Room Spatial Estimates -->
+      <view wx:else>
+        <block wx:if="{{roomEstimates.length}}">
+          <view class="ledger-row" wx:for="{{roomEstimates}}" wx:key="room_id">
+            <view class="ledger-k" style="color: #141416; font-weight: 500;">
+              {{item.room_name}}（{{item.area_sqm}}㎡）
+            </view>
+            <view class="ledger-v mono">{{item.budgetLabel}}</view>
+          </view>
+        </block>
+        <view class="empty compact" wx:else>暂无空间估算明细。</view>
+      </view>
+    </view>
+
+    <button class="secondary" hover-class="button-hover" bindtap="openAdvisor">
+      对报价或增项有疑问？问 AI 工艺顾问 →
+    </button>
+    <view class="service-note">仅客户确认后的变更单会计入预估总价</view>
+  </block>
+
+  <view wx:else class="empty-card">
+    <view class="card-title">{{busy ? '正在读取资金台账…' : '暂无关联项目资金台账'}}</view>
+    <view class="muted" style="margin-top: 10rpx;">项目立项后，合同预算与分期付款节点将同步在此。</view>
+  </view>
+</view>

@@ -123,6 +123,33 @@
         <text class="quick-arrow">›</text>
       </view>
     </button>
+    <button class="quick-row" hover-class="button-hover" bindtap="openBudget">
+      <view class="quick-row-main">
+        <view class="quick-title">预算与资金台账</view>
+        <view class="quick-sub">合同基价、分期节点与变更滚入</view>
+      </view>
+      <view class="quick-row-right">
+        <text class="quick-arrow">›</text>
+      </view>
+    </button>
+    <button class="quick-row" hover-class="button-hover" bindtap="openSnags">
+      <view class="quick-row-main">
+        <view class="quick-title">验收与整改闭环</view>
+        <view class="quick-sub">AI 质检隐患复验与现场上报</view>
+      </view>
+      <view class="quick-row-right">
+        <text class="quick-arrow">›</text>
+      </view>
+    </button>
+    <button class="quick-row" hover-class="button-hover" bindtap="openHandover">
+      <view class="quick-row-main">
+        <view class="quick-title">新家数字护照</view>
+        <view class="quick-sub">10 年隐蔽工程维保与 6 规则校核</view>
+      </view>
+      <view class="quick-row-right">
+        <text class="quick-arrow">›</text>
+      </view>
+    </button>
     <navigator class="quick-row" hover-class="button-hover" url="/pages/privacy/privacy" open-type="switchTab">
       <view class="quick-row-main">
         <view class="quick-title">资料与隐私</view>

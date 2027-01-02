@@ -15,6 +15,15 @@ const {
   buildStructuredIntakeText,
   parseIntakeBriefItems,
 } = require("../dist/utils/form.js");
+const {
+  formatCurrencyYuan,
+  formatSignedYuan,
+  milestoneStatusMeta,
+  snagStatusMeta,
+  snagSourceLabel,
+  buildComplianceChecklist,
+  buildPassportClipboardText,
+} = require("../dist/utils/v2.js");
 const empty = {
   project: { status: "planning" },
   tasks: [],
@@ -322,6 +331,63 @@ console.log("PASS: structured intake brief composer & parser");
   );
 
   console.log("PASS: Whisper ASR transcribeAudio & voice text merge");
+
+  // Verify v2 helpers: Budget Ledger, Snags, Digital Passport
+  assert.equal(formatCurrencyYuan(204800), "¥204,800");
+  assert.equal(formatSignedYuan(6800), "+¥6,800");
+  assert.equal(formatSignedYuan(-1200), "-¥1,200");
+  assert.equal(formatSignedYuan(0), "¥0");
+  assert.equal(milestoneStatusMeta("paid").label, "已支付");
+  assert.equal(milestoneStatusMeta("awaiting_acceptance").label, "待验收");
+  assert.equal(snagStatusMeta("rectified").label, "待您复验");
+  assert.equal(snagStatusMeta("verified").badgeClass, "badge-sage");
+  assert.equal(snagSourceLabel("ai_vision"), "AI 视觉质检识别");
+  assert.equal(snagSourceLabel("customer_report"), "业主现场上报");
+  const rulesOk = buildComplianceChecklist({ score: 100, rules_checked: 6, issues: [] });
+  assert.equal(rulesOk.length, 6);
+  assert.equal(rulesOk.filter((r) => r.passed).length, 6);
+  const rulesFail = buildComplianceChecklist({
+    score: 80,
+    rules_checked: 6,
+    issues: [{ rule_code: "GAS_CLEARANCE", severity: "error" }],
+  });
+  assert.equal(rulesFail.filter((r) => r.passed).length, 5);
+  const clip = buildPassportClipboardText({
+    archive_code: "RF-DOC-12345678",
+    project: {
+      id: "p1",
+      name: "南山海岸城 108㎡",
+      address: "海岸城 3 栋",
+      status: "in_progress",
+      service_tier: "vip_patrol",
+      service_tier_label: "VIP 每日云监理",
+      total_area_sqm: 108,
+      budget_yuan: 204800,
+      organization_name: "RenoFlow 工作室",
+    },
+    customer: { name: "林女士", marketing_consent: true },
+    spatial_validation: { score: 100, rules_checked: 6, issues: [] },
+    concealed_archive: [
+      {
+        id: "c1",
+        room_id: "kitchen",
+        room_name: "厨房",
+        system_type: "gas",
+        system_label: "燃气管道",
+        label: "天然气明装规范",
+        spec: "严禁暗埋",
+        status: "verified",
+        checkpoint_note: "",
+        maintenance_tip: "保持通风",
+      },
+    ],
+    concealed_summary: { total: 1, verified: 1, in_progress: 0, planned: 0, issue: 0 },
+    warranty_terms: ["防水及隐蔽工程质保 5 年"],
+  });
+  assert.ok(clip.includes("RF-DOC-12345678"));
+  assert.ok(clip.includes("天然气明装规范"));
+  assert.ok(clip.includes("防水及隐蔽工程质保 5 年"));
+  console.log("PASS: v2 budget ledger, snag metadata & digital passport helpers");
 })().catch((err) => {
   console.error(err);
   process.exit(1);

@@ -1,0 +1,145 @@
+<view class="advisor-page">
+  <!-- Recessed Project Context Bar (Stitch 08-advisor) -->
+  <view class="advisor-context-bar">
+    <view class="advisor-context-text tabular">当前关联：{{contextLabel}}</view>
+    <view class="advisor-context-actions">
+      <view class="advisor-link-btn" bindtap="openHistory">历史</view>
+      <view class="advisor-link-btn" bindtap="switchContext">切换 ›</view>
+    </view>
+  </view>
+
+  <!-- Chat Feed -->
+  <view class="advisor-feed">
+    <!-- Empty State Welcome Sheet -->
+    <view class="sheet" wx:if="{{!messages.length}}">
+      <view class="sheet-head">
+        <view class="card-title">RenoFlow 工艺与避坑顾问</view>
+        <view class="badge badge-sage">SOP 检索</view>
+      </view>
+      <view class="sheet-body">
+        <view class="body">
+          基于已归档施工工艺规范与当前项目档案回答水电、防水、验收、增项避坑等问题，每条回答均附带原文出处与页码核验。
+        </view>
+      </view>
+      <view class="advisor-disclaimer">
+        AI 仅基于已收录工艺规范作答，不替代合同条款与现场监理判定。
+      </view>
+    </view>
+
+    <!-- Messages -->
+    <block wx:for="{{messages}}" wx:key="id">
+      <view wx:if="{{item.role === 'user'}}" class="advisor-user-row">
+        <view class="advisor-user-bubble">{{item.content}}</view>
+      </view>
+
+      <view wx:else class="advisor-ai-card">
+        <view class="advisor-ai-body">
+          <view class="advisor-ai-head">
+            <view class="advisor-ai-name">RenoFlow 工艺顾问</view>
+            <view class="badge {{item.refused ? 'badge-amber' : 'badge-sage'}}">
+              {{item.refused ? '未收录拒答' : 'SOP 检索'}}
+            </view>
+          </view>
+          <view class="advisor-ai-text">{{item.content}}</view>
+        </view>
+
+        <!-- Verified Citations List -->
+        <view class="advisor-cite-list" wx:if="{{item.citations.length}}">
+          <view
+            class="advisor-cite-row"
+            wx:for="{{item.citations}}"
+            wx:for-item="cite"
+            wx:for-index="cidx"
+            wx:key="cidx"
+            data-title="{{cite.title || '参考规范'}}"
+            data-snippet="{{cite.snippet || ''}}"
+            bindtap="previewCitation"
+          >
+            <view class="advisor-cite-title">
+              [{{cite.ref || (cidx + 1)}}] {{cite.title || '工艺文档'}}{{cite.page ? ' · p.' + cite.page : ''}}
+            </view>
+            <view class="badge badge-sage">{{item.verified ? '已核验引用' : '原文出处'}}</view>
+          </view>
+        </view>
+
+        <view class="advisor-disclaimer">
+          AI 建议仅供工艺参考，现场验收以监理实测与双签记录为准。
+        </view>
+      </view>
+    </block>
+
+    <!-- Loading Indicator Card -->
+    <view wx:if="{{busy}}" class="advisor-ai-card">
+      <view class="advisor-ai-body">
+        <view class="advisor-ai-head">
+          <view class="advisor-ai-name">RenoFlow 工艺顾问</view>
+          <view class="pill">检索核验中</view>
+        </view>
+        <view class="muted">正在检索施工规范与项目档案并核对引用出处…</view>
+      </view>
+    </view>
+
+    <!-- 2x2 Quick Renovation Prompts -->
+    <view class="advisor-quick-section">
+      <view class="muted" style="font-weight: 500;">常见工艺与避坑速查</view>
+      <view class="advisor-quick-grid">
+        <view
+          wx:for="{{quickChips}}"
+          wx:key="label"
+          class="advisor-quick-chip"
+          data-query="{{item.query}}"
+          bindtap="useQuickChip"
+        >{{item.label}}</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- Fixed Bottom Composer -->
+  <view class="advisor-composer">
+    <input
+      class="advisor-input"
+      value="{{draft}}"
+      bindinput="onInput"
+      confirm-type="send"
+      bindconfirm="send"
+      placeholder="输入装修工艺或合同疑问…"
+      placeholder-class="input-placeholder"
+      disabled="{{busy}}"
+      maxlength="500"
+    />
+    <button
+      class="advisor-send-btn"
+      hover-class="button-hover"
+      bindtap="send"
+      disabled="{{busy || !draft}}"
+    >发送</button>
+  </view>
+</view>
+
+<!-- History Sessions Bottom Drawer -->
+<view wx:if="{{historyOpen}}" class="drawer-mask" bindtap="closeHistory">
+  <view class="drawer-sheet" catchtap="noop">
+    <view class="row" style="margin-bottom: 20rpx;">
+      <view class="card-title">历史咨询记录</view>
+      <view class="row" style="gap: 12rpx;">
+        <button class="refresh-button" size="mini" bindtap="newChat">新对话</button>
+        <button class="refresh-button" size="mini" bindtap="closeHistory">关闭</button>
+      </view>
+    </view>
+
+    <view class="sheet" wx:if="{{sessions.length}}">
+      <view
+        class="sheet-divider-row row"
+        wx:for="{{sessions}}"
+        wx:key="id"
+      >
+        <view class="flex-1" data-id="{{item.id}}" bindtap="selectSession">
+          <view class="task-title">{{item.title}}</view>
+          <view class="muted tabular">{{item.message_count}} 条消息</view>
+        </view>
+        <button class="file-remove" size="mini" data-id="{{item.id}}" bindtap="removeSession">删除</button>
+      </view>
+    </view>
+    <view class="empty compact" wx:else>暂无历史咨询记录。</view>
+  </view>
+</view>

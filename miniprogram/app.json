@@ -6,6 +6,10 @@
     "pages/projects/projects",
     "pages/project/project",
     "pages/change/change",
+    "pages/advisor/advisor",
+    "pages/budget/budget",
+    "pages/snags/snags",
+    "pages/handover/handover",
     "pages/privacy/privacy"
   ],
   "window": {
@@ -40,8 +44,14 @@
         "selectedIconPath": "assets/tab/projects-active.png"
       },
       {
+        "pagePath": "pages/advisor/advisor",
+        "text": "AI 顾问",
+        "iconPath": "assets/tab/advisor.png",
+        "selectedIconPath": "assets/tab/advisor-active.png"
+      },
+      {
         "pagePath": "pages/privacy/privacy",
-        "text": "资料与隐私",
+        "text": "我的",
         "iconPath": "assets/tab/privacy.png",
         "selectedIconPath": "assets/tab/privacy-active.png"
       }

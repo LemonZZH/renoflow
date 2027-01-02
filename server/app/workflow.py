@@ -21,11 +21,17 @@ def owned(db: Session, model, entity_id: str, user: CurrentUser):
             project = db.get(m.Project, entity.project_id)
             lead = db.get(m.Lead, project.lead_id) if project and project.lead_id else None
             if project and project.organization_id == user.organization_id and lead and lead.customer_user_id == user.id:
-                allowed = db.scalar(select(m.SiteInspection.id).where(
-                    m.SiteInspection.project_id == project.id,
-                    m.SiteInspection.asset_id == entity.id,
-                    m.SiteInspection.published_to_customer.is_(True),
-                )) is not None
+                allowed = (
+                    db.scalar(select(m.SiteInspection.id).where(
+                        m.SiteInspection.project_id == project.id,
+                        m.SiteInspection.asset_id == entity.id,
+                        m.SiteInspection.published_to_customer.is_(True),
+                    )) is not None
+                    or db.scalar(select(m.SnagItem.id).where(
+                        m.SnagItem.project_id == project.id,
+                        m.SnagItem.asset_id == entity.id,
+                    )) is not None
+                )
     elif isinstance(entity, m.Project):
         lead = db.get(m.Lead, entity.lead_id)
         allowed = lead is not None and lead.customer_user_id == user.id
