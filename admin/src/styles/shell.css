@@ -504,19 +504,31 @@
   font-size: 15px !important;
 }
 
-.ant-pro-sider .ant-menu-item:hover {
+.ant-pro-sider .ant-menu-item:not(.ant-menu-item-selected):hover {
   background: rgba(255, 255, 255, 0.72) !important;
   color: var(--ink) !important;
 }
 
-.ant-pro-sider .ant-menu-item-selected {
+.ant-pro-sider .ant-menu-item:not(.ant-menu-item-selected):hover .anticon {
+  color: var(--ink) !important;
+}
+
+.ant-pro-sider .ant-menu-item-selected,
+.ant-pro-sider .ant-menu-item-selected:hover {
   background: var(--brand) !important;
   color: #FFFFFF !important;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.1) !important;
   font-weight: 600 !important;
 }
 
-.ant-pro-sider .ant-menu-item-selected .anticon {
+.ant-pro-sider .ant-menu-item-selected:hover {
+  background: #0077ED !important;
+}
+
+.ant-pro-sider .ant-menu-item-selected .anticon,
+.ant-pro-sider .ant-menu-item-selected:hover .anticon,
+.ant-pro-sider .ant-menu-item-selected a,
+.ant-pro-sider .ant-menu-item-selected:hover a {
   color: #FFFFFF !important;
 }
 
