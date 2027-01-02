@@ -1,46 +1,59 @@
 <view class="page">
+  <!-- Header (Stitch 07-privacy) -->
   <view class="heading">您的资料，透明可控。</view>
-  <view class="sub">清晰记录每一项授权边界，随时可查、可撤回、可删除。</view>
+  <view class="sub">所有房屋档案、报价记录与授权边界均由您本人掌握。</view>
 
-  <view class="card trust-ledger">
+  <!-- Single-Sheet 3-Clause Hairline Trust Ledger -->
+  <view class="sheet">
     <view class="trust-ledger-item">
-      <view class="card-title">仅处理主动提交的资料</view>
-      <view class="body">仅接收您主动填写的文字、粘贴内容及选择的图片或聊天文件。绝不读取个人微信完整聊天记录，也不在页面加载时读取剪贴板。</view>
+      <view class="trust-item-head">
+        <view class="trust-index">01</view>
+        <view class="trust-item-title">仅处理主动提交的资料</view>
+      </view>
+      <view class="trust-item-body">仅接收您主动填写的文字、粘贴内容及选择的图片或聊天文件。绝不读取个人微信完整聊天记录，也不在页面加载时读取剪贴板。</view>
     </view>
 
     <view class="trust-ledger-item">
-      <view class="card-title">AI 辅助整理与人工核对把关</view>
-      <view class="body">提交的文本与附件会经由部署方配置的 AI 服务做结构化整理，但所有立项、预算、工期与变更均须人工与您核对确认后生效。</view>
+      <view class="trust-item-head">
+        <view class="trust-index">02</view>
+        <view class="trust-item-title">AI 辅助整理与人工核对把关</view>
+      </view>
+      <view class="trust-item-body">提交的文本与附件会经由部署方配置的 AI 服务做结构化整理，但所有立项、预算、工期与变更均须人工与您核对确认后生效。</view>
     </view>
 
     <view class="trust-ledger-item">
-      <view class="card-title">营销与装修服务授权分离</view>
-      <view class="body">不授权营销不影响任何装修交付。即使曾授权生成脱敏案例草稿，您也可以在需求结果或项目详情中随时撤回并删除已有草稿。</view>
+      <view class="trust-item-head">
+        <view class="trust-index">03</view>
+        <view class="trust-item-title">营销与装修服务授权分离</view>
+      </view>
+      <view class="trust-item-body">不授权营销不影响任何装修交付。即使曾授权生成脱敏案例草稿，您也可以在需求结果或项目详情中随时撤回并删除已有草稿。</view>
     </view>
   </view>
 
-  <button class="secondary secondary-spread" hover-class="button-hover" bindtap="contract">
-    <text>查看微信官方隐私保护指引</text>
-    <text>↗</text>
+  <!-- Official WeChat Privacy Contract Link Row -->
+  <button class="standalone-link-btn" hover-class="button-hover" bindtap="contract">
+    <text>查看微信官方隐私保护指引 ↗</text>
+    <text class="quick-arrow">›</text>
   </button>
 
-  <view class="card danger-card" style="margin-top: 24rpx;">
-    <view class="card-title">删除本人全部资料</view>
-    <view class="muted">
-      删除当前业主身份下的需求、附件及相关项目记录，操作无法恢复；仅保留不含正文内容的操作审计。
+  <!-- Isolated Danger Action Sheet -->
+  <view class="sheet sheet-danger">
+    <view class="sheet-body">
+      <view class="card-title danger-text">删除本人全部资料</view>
+      <view class="muted" style="margin-top: 10rpx;">
+        删除当前业主身份下的需求、附件及相关项目记录，操作无法恢复；仅保留不含正文内容的操作审计。
+      </view>
+      <view wx:if="{{deleted}}" class="tip tip-sage">
+        本次本人资料删除已完成。
+      </view>
+      <button
+        class="danger-button btn-gap-top"
+        hover-class="button-hover"
+        bindtap="remove"
+        loading="{{busy}}"
+        disabled="{{busy}}"
+      >删除我提交的全部资料</button>
     </view>
-    <view wx:if="{{deleted}}" class="tip tip-sage" style="margin-top: 16rpx;">
-      本次本人资料删除已完成。
-    </view>
-    <button
-      class="danger-button"
-      hover-class="button-hover"
-      bindtap="remove"
-      loading="{{busy}}"
-      disabled="{{busy}}"
-    >
-      删除我提交的全部资料
-    </button>
   </view>
 
   <view class="service-note">业主身份通过微信登录隔离认证</view>

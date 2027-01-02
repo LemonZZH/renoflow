@@ -1,101 +1,113 @@
 <view class="page">
+  <!-- Top Brand Header (Stitch 01-home) -->
   <view class="app-header">
-    <view>
-      <view class="brand-row">
-        <view class="brand">RenoFlow · 我的家</view>
-      </view>
-      <view class="muted">透明可查的装修交付档案</view>
+    <view class="flex-1">
+      <view class="brand">RenoFlow · 我的家</view>
+      <view class="brand-sub">透明可查的装修交付档案</view>
     </view>
     <view class="profile-mark">家</view>
   </view>
 
-  <view class="hero-card">
-    <view wx:if="{{project}}">
-      <view class="row-start">
-        <view class="hero-title" style="flex: 1; margin-top: 0;">{{project.name}}</view>
-        <view class="badge {{summary ? summary.statusClass : 'badge-terracotta'}}">{{summary ? summary.status : '已立项'}}</view>
+  <!-- Primary Project Hero Sheet -->
+  <view class="sheet">
+    <view class="hero-sheet-top">
+      <view wx:if="{{project}}">
+        <view class="row-start">
+          <view class="hero-title flex-1">{{project.name}}</view>
+          <view class="badge {{summary ? summary.statusClass : 'badge-sage'}}">{{summary ? summary.status : '已立项'}}</view>
+        </view>
+        <view class="hero-address">{{project.address || '施工地址待双方确认'}}</view>
       </view>
-      <view class="hero-address">{{project.address || '施工地址待双方确认'}}</view>
-    </view>
-    <view wx:else>
-      <view class="row-start">
-        <view class="hero-title" style="flex: 1; margin-top: 0;">建立您的新家装修档案</view>
-        <view class="badge badge-sage">人工核对</view>
+      <view wx:else>
+        <view class="row-start">
+          <view class="hero-title flex-1">建立您的新家装修档案</view>
+          <view class="badge badge-sage">人工核对</view>
+        </view>
+        <view class="hero-address">支持文字描述、户型图与灵感参考，确认后为您建立专属装修档案。</view>
       </view>
-      <view class="hero-address">支持文字描述、户型图与灵感参考，确认后为您建立专属装修档案。</view>
+
+      <!-- 4-Stage Square-Badge Stepper -->
+      <view class="stepper">
+        <view class="stepper-item" wx:for="{{steps}}" wx:key="key">
+          <view class="stepper-dot {{item.state}}">{{item.mark}}</view>
+          <view class="stepper-label {{item.state}}">{{item.label}}</view>
+        </view>
+      </view>
+
+      <!-- Big Tabular Progress & Graphite Track -->
+      <view wx:if="{{project && summary}}" class="progress-block">
+        <view class="progress-heading">
+          <view>
+            <text class="progress-number">{{summary.percent}}</text>
+            <text class="progress-unit">%</text>
+          </view>
+          <view class="muted tabular">已完成 {{summary.done}} / {{summary.total}} 项任务</view>
+        </view>
+        <view class="progress-track">
+          <view class="progress-fill {{summary.percent >= 100 ? 'done' : ''}}" style="width: {{summary.percent}}%;" />
+        </view>
+      </view>
     </view>
 
-    <view class="stepper">
-      <view class="stepper-item" wx:for="{{steps}}" wx:key="key">
-        <view
-          wx:if="{{index < steps.length - 1}}"
-          class="stepper-line {{item.state === 'done' ? 'done' : ''}}"
-        />
-        <view class="stepper-dot {{item.state}}">{{item.mark}}</view>
-        <view class="stepper-label {{item.state}}">{{item.label}}</view>
+    <!-- Edge-to-Edge 3-Column Hairline KPI Strip -->
+    <view wx:if="{{project && summary}}" class="kpi-strip">
+      <view class="kpi-cell">
+        <view class="kpi-label">待推进</view>
+        <view class="kpi-value">{{summary.remaining}}</view>
+      </view>
+      <view class="kpi-cell {{summary.waiting ? 'is-alert' : ''}}" bindtap="openPendingChange">
+        <view class="kpi-label">待您确认</view>
+        <view class="kpi-value">{{summary.waiting}}</view>
+      </view>
+      <view class="kpi-cell">
+        <view class="kpi-label">进度汇报</view>
+        <view class="kpi-value">{{summary.reports}}</view>
       </view>
     </view>
 
-    <view wx:if="{{project && summary}}">
-      <view class="progress-heading">
-        <view>
-          <text class="progress-number">{{summary.percent}}</text>
-          <text class="progress-unit">%</text>
-        </view>
-        <view class="muted">已完成 {{summary.done}} / {{summary.total}} 项任务</view>
-      </view>
-      <progress
-        percent="{{summary.percent}}"
-        activeColor="#1F6F4A"
-        backgroundColor="#E4E4E7"
-        stroke-width="5"
-        border-radius="4"
-      />
-      <view class="snapshot-stats">
-        <view class="stat-tile">
-          <view class="metric-value">{{summary.remaining}}</view>
-          <view class="muted">待推进</view>
-        </view>
-        <view class="stat-tile {{summary.waiting ? 'alert' : ''}}" bindtap="openPendingChange">
-          <view class="metric-value">{{summary.waiting}}</view>
-          <view class="muted">待您确认</view>
-        </view>
-        <view class="stat-tile">
-          <view class="metric-value">{{summary.reports}}</view>
-          <view class="muted">进度汇报</view>
-        </view>
-      </view>
-      <button class="primary" hover-class="button-hover" bindtap="openProject">
-        <text>查看空间进度与详情</text>
-      </button>
-      <button class="soft-button" hover-class="button-hover" bindtap="start" disabled="{{busy}}">
-        提交装修需求
-      </button>
-    </view>
-    <view wx:else>
-      <button class="primary" hover-class="button-hover" bindtap="start" disabled="{{busy}}">
-        <text>提交装修需求</text>
-      </button>
+    <!-- Bottom Action Strip -->
+    <view class="sheet-body btn-stack">
+      <block wx:if="{{project && summary}}">
+        <button class="primary" hover-class="button-hover" bindtap="openProject">
+          <text>查看空间进度与详情</text>
+          <text>→</text>
+        </button>
+        <button class="secondary" hover-class="button-hover" bindtap="start" disabled="{{busy}}">
+          提交装修需求
+        </button>
+      </block>
+      <block wx:else>
+        <button class="primary" hover-class="button-hover" bindtap="start" disabled="{{busy}}">
+          <text>提交装修需求</text>
+          <text>→</text>
+        </button>
+      </block>
     </view>
   </view>
 
+  <!-- Vermilion Pending Change Callout Bar -->
   <view
     wx:if="{{summary && summary.waiting}}"
     class="confirmation-callout"
     bindtap="openPendingChange"
   >
     <view class="callout-copy">
-      <view class="callout-title">有 {{summary.waiting}} 项变更等待您确认</view>
+      <view class="callout-title">
+        <text>有 </text>
+        <text class="callout-num">{{summary.waiting}}</text>
+        <text> 项变更等待您确认</text>
+      </view>
       <view class="callout-sub">核对费用与工期影响后由您最终拍板</view>
     </view>
-    <view class="callout-action">去确认</view>
+    <view class="callout-action">去确认 ›</view>
   </view>
 
+  <!-- Single-Sheet Hairline Quick Ledger -->
   <view class="quick-list">
     <button class="quick-row" hover-class="button-hover" bindtap="projects">
       <view class="quick-row-main">
         <view class="quick-title">我的项目</view>
-        <view class="quick-sub">{{projectCount}} 个在建档案</view>
+        <view class="quick-sub tabular">{{projectCount}} 个在建档案</view>
       </view>
       <view class="quick-row-right">
         <text class="quick-arrow">›</text>
@@ -104,7 +116,7 @@
     <button class="quick-row {{summary && summary.waiting ? 'is-alert' : ''}}" hover-class="button-hover" bindtap="openPendingChange">
       <view class="quick-row-main">
         <view class="quick-title">工程变更</view>
-        <view class="quick-sub">{{summary && summary.waiting ? summary.waiting + ' 项待您确认' : '当前无待办'}}</view>
+        <view class="quick-sub tabular">{{summary && summary.waiting ? summary.waiting + ' 项待您确认' : '当前无待办'}}</view>
       </view>
       <view class="quick-row-right">
         <text wx:if="{{summary && summary.waiting}}" class="quick-count">{{summary.waiting}}</text>
@@ -122,47 +134,55 @@
     </navigator>
   </view>
 
-  <view wx:if="{{summary}}" class="card">
-    <view class="section-title">
+  <!-- Upcoming Tasks Hairline Sheet -->
+  <view wx:if="{{summary}}" class="sheet">
+    <view class="sheet-head">
       <view class="card-title">{{summary.taskHeading}}</view>
-      <text class="pill pill-sage">{{summary.remaining}} 项待推进</text>
+      <view class="pill pill-sage tabular">{{summary.remaining}} 项待推进</view>
     </view>
-    <view class="task-card" wx:for="{{summary.nextTasks}}" wx:key="id">
-      <view class="task-indicator {{item.status}}" />
-      <view class="task-copy">
-        <view class="task-title">{{item.title}}</view>
-        <view class="muted">{{item.owner_role || '项目组跟进'}} / {{item.due_date || '日期待排期'}}</view>
+    <view wx:if="{{summary.nextTasks.length}}">
+      <view class="task-row" wx:for="{{summary.nextTasks}}" wx:key="id">
+        <view class="task-indicator {{item.status}}" />
+        <view class="task-copy">
+          <view class="task-title">{{item.title}}</view>
+          <view class="task-meta">{{item.owner_role || '项目组跟进'}} · {{item.due_date || '日期待排期'}}</view>
+        </view>
+        <view class="badge {{item.badgeClass}}">{{item.label}}</view>
       </view>
-      <view class="badge {{item.badgeClass}}">{{item.label}}</view>
     </view>
-    <view class="empty compact" wx:if="{{!summary.nextTasks.length}}">
+    <view class="empty compact" wx:else>
       {{summary.total ? '当前阶段任务已全部完成，敬请留意最新汇报。' : '方案核对后，排期任务将同步显示在这里。'}}
     </view>
   </view>
 
-  <view class="section-title">
-    <view class="card-title">我的需求记录</view>
+  <!-- Intake Records Section -->
+  <view class="section-head">
+    <view class="section-head-title">我的需求记录</view>
     <button class="refresh-button" size="mini" bindtap="load" loading="{{busy}}" disabled="{{busy}}">刷新</button>
   </view>
 
-  <view class="card intake-receipt" wx:for="{{intakes}}" wx:key="id">
-    <view class="row">
-      <view class="receipt-label">已提交需求</view>
-      <view class="pill">已存档</view>
+  <view wx:if="{{intakes.length}}" class="sheet">
+    <view class="sheet-divider-row" wx:for="{{intakes}}" wx:key="id">
+      <view class="receipt-row-head">
+        <view class="receipt-id">编号 {{item.id}}</view>
+        <view class="pill pill-sage">已存档</view>
+      </view>
+      <view class="body pre-wrap clamp-text">{{item.text || '图片 / 文档附件需求'}}</view>
+      <view class="receipt-action-row">
+        <button class="secondary" hover-class="button-hover" data-id="{{item.id}}" bindtap="result">
+          <text>查看整理结果与授权</text>
+          <text>↗</text>
+        </button>
+      </view>
     </view>
-    <view class="body clamp-text">{{item.text || '图片 / 文档附件需求'}}</view>
-    <view class="muted receipt-id">编号 {{item.id}}</view>
-    <button class="secondary" hover-class="button-hover" data-id="{{item.id}}" bindtap="result">
-      <text>查看整理结果与授权</text>
-    </button>
   </view>
 
-  <view wx:if="{{!intakes.length}}" class="empty-card">
+  <view wx:else class="empty-card">
     <view class="card-title">还没有装修需求记录</view>
-    <view class="muted">先写下您的户型、预算或风格想法，我们将为您整理清晰方案。</view>
+    <view class="muted" style="margin-top: 10rpx;">先写下您的户型、预算或风格想法，我们将为您整理清晰方案。</view>
   </view>
 
   <view class="service-note">
-    {{logged ? '业主身份已连接' : '正在连接服务…'}}，AI 辅助整理并由工作人员核对确认
+    {{logged ? '业主身份已连接' : '正在连接服务…'}} · AI 辅助整理并由工作人员核对确认
   </view>
 </view>

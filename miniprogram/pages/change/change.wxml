@@ -1,23 +1,38 @@
 <view class="page">
+  <!-- Header & Calm Left-Rule Disclaimer Bar (Stitch 06-change) -->
   <view class="heading">{{change ? '核对变更详情' : '提出新的变更想法'}}</view>
-  <view class="editorial-note">
-    变更不会自动调整报价或工期。项目组核对费用与工期影响后，由您最终确认生效。
+  <view class="editorial-bar">
+    变更不会自动调整报价或工期。项目组核对费用与工期影响后，经您最终确认生效。
   </view>
 
-  <view class="card" wx:if="{{change}}">
-    <view class="row-start" style="margin-bottom: 16rpx;">
-      <view class="card-title" style="margin-bottom: 0; flex: 1;">{{change.title}}</view>
-      <view class="badge {{change.badgeClass}}">{{change.label}}</view>
+  <!-- Existing Change Confirmation Sheet -->
+  <view class="sheet" wx:if="{{change}}">
+    <view class="hero-sheet-top">
+      <view class="row">
+        <view class="archive-code">{{change.id || '工程变更单'}}</view>
+        <view class="badge {{change.badgeClass}}">{{change.label}}</view>
+      </view>
+
+      <view class="hero-title">{{change.title}}</view>
+      <view class="body pre-wrap" wx:if="{{change.description}}">{{change.description}}</view>
     </view>
-    <view class="body" wx:if="{{change.description}}">{{change.description}}</view>
-    <view class="impact-box">
-      <view class="inspector-label">费用与工期影响</view>
-      <view class="impact-val">{{change.impact || '费用和工期影响待工作人员核对后更新'}}</view>
+
+    <!-- Recessed Full-Bleed Cost & Schedule Impact Ledger -->
+    <view class="impact-ledger">
+      <view class="impact-ledger-label">费用与工期影响评估</view>
+      <view class="impact-ledger-val">{{change.impact || '费用和工期影响待工作人员核对后更新'}}</view>
     </view>
-    <view class="muted">
-      {{change.status === 'confirmed' ? '您已确认此项变更，项目组将按约定推进。' : change.status === 'rejected' ? '您已选择暂不采用此项变更。' : change.status === 'awaiting_customer' ? '等待您的最终确认，请仔细核对影响说明。' : '变更申请已提交，等待项目组评估影响。'}}
+
+    <!-- Hairline Status Row -->
+    <view class="change-meta-row">
+      <view class="change-meta-k">当前处理状态</view>
+      <view class="change-meta-v">
+        {{change.status === 'confirmed' ? '您已确认，项目组按约定推进' : (change.status === 'rejected' ? '您已选择暂不采用' : (change.status === 'awaiting_customer' ? '等待您的最终确认' : '已提交，待项目组评估'))}}
+      </view>
     </view>
-    <view wx:if="{{change.status === 'awaiting_customer'}}">
+
+    <!-- Confirmation & Rejection Controls -->
+    <view class="sheet-foot btn-stack" wx:if="{{change.status === 'awaiting_customer'}}">
       <button
         class="primary"
         hover-class="button-hover"
@@ -25,55 +40,57 @@
         data-status="confirmed"
         disabled="{{busy}}"
         loading="{{busy}}"
-      >
-        确认此项变更
-      </button>
+      >确认此项变更</button>
       <button
         class="secondary"
         hover-class="button-hover"
         bindtap="decide"
         data-status="rejected"
         disabled="{{busy}}"
-      >
-        暂不采用 / 拒绝
-      </button>
+      >暂不采用 / 拒绝</button>
     </view>
   </view>
 
-  <view class="card" wx:else>
-    <view class="field">
-      <view class="label">变更标题（必填）</view>
-      <input
-        value="{{title}}"
-        data-field="title"
-        bindinput="input"
-        maxlength="240"
-        disabled="{{busy}}"
-        placeholder="例如：厨房增加中岛插座回路"
-        placeholder-class="input-placeholder"
-      />
+  <!-- Create New Change Proposal Sheet -->
+  <view class="sheet" wx:else>
+    <view class="sheet-head">
+      <view class="card-title">填写变更诉求</view>
     </view>
-    <view class="field">
-      <view class="label">具体想法与原因</view>
-      <textarea
-        value="{{description}}"
-        data-field="description"
-        bindinput="input"
-        maxlength="3000"
-        disabled="{{busy}}"
-        placeholder="描述期望调整的位置、材质或功能诉求…"
-        placeholder-class="input-placeholder"
-      />
+    <view class="sheet-body">
+      <view class="field">
+        <view class="label">变更标题（必填）</view>
+        <input
+          value="{{title}}"
+          data-field="title"
+          bindinput="input"
+          maxlength="240"
+          disabled="{{busy}}"
+          placeholder="例如：厨房增加中岛插座回路"
+          placeholder-class="input-placeholder"
+        />
+      </view>
+      <view class="field">
+        <view class="label">具体想法与原因</view>
+        <textarea
+          value="{{description}}"
+          data-field="description"
+          bindinput="input"
+          maxlength="3000"
+          disabled="{{busy}}"
+          placeholder="描述期望调整的位置、材质或功能诉求…"
+          placeholder-class="input-placeholder"
+        />
+      </view>
     </view>
-    <button
-      class="primary"
-      hover-class="button-hover"
-      bindtap="submit"
-      disabled="{{busy || submitted}}"
-      loading="{{busy}}"
-    >
-      提交变更申请
-    </button>
+    <view class="sheet-foot">
+      <button
+        class="primary"
+        hover-class="button-hover"
+        bindtap="submit"
+        disabled="{{busy || submitted}}"
+        loading="{{busy}}"
+      >提交变更申请</button>
+    </view>
   </view>
 
   <button class="secondary" hover-class="button-hover" bindtap="back">返回项目进展</button>

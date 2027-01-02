@@ -60,6 +60,7 @@ Page({
     serviceBanner: null as DecoratedServicePackage | null,
     spatialPlan: null as SpatialPlan | null,
     spatialRows: [] as DecoratedRoom[][],
+    spatialRooms: [] as DecoratedRoom[],
     spatialSourceLabel: "",
     spatialBudgetLabel: "",
     demolishedWallCount: 0,
@@ -148,6 +149,7 @@ Page({
         serviceBanner,
         spatialPlan: decorated.plan,
         spatialRows: decorated.rows,
+        spatialRooms: decorated.flatRooms,
         spatialSourceLabel: decorated.sourceLabel,
         spatialBudgetLabel: decorated.totalBudgetLabel,
         demolishedWallCount: Array.isArray(rawPlan.demolished_walls)
@@ -203,10 +205,12 @@ Page({
   },
   selectRoom(e: WechatMiniprogram.TouchEvent) {
     const roomId = String(e.currentTarget.dataset.id || "");
-    const flat = this.data.spatialRows.reduce<DecoratedRoom[]>(
-      (acc, row) => acc.concat(row),
-      [],
-    );
+    const flat = this.data.spatialRooms.length
+      ? this.data.spatialRooms
+      : this.data.spatialRows.reduce<DecoratedRoom[]>(
+          (acc, row) => acc.concat(row),
+          [],
+        );
     const found = flat.find((r) => r.id === roomId) || null;
     if (found) {
       this.setData({ selectedRoomId: found.id, selectedRoom: found });
