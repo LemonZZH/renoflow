@@ -1,34 +1,35 @@
 <view class="page page-with-sticky">
   <block wx:if="{{dossier}}">
-    <!-- Passport Cover Sheet (Stitch 11-handover) -->
-    <view class="sheet">
-      <view class="sheet-head-stack">
+    <!-- Obsidian Hot-Stamped Architectural Deed Cover -->
+    <view class="obsidian-card">
+      <view class="passport-cover-head">
         <view class="row-start">
           <view class="flex-1">
-            <view class="hero-title">{{dossier.project.name}}</view>
-            <view class="archive-code" style="margin-top: 6rpx;">PASSPORT · {{dossier.archive_code}}</view>
+            <view class="archive-code">NO. {{dossier.archive_code}}</view>
+            <view class="obsidian-title" style="margin-top: 8rpx;">{{dossier.project.name}}</view>
+            <view class="obsidian-sub">建筑契约 · 10 年隐蔽工程维保档案</view>
           </view>
-          <view class="passport-badge-dark">10 年隐蔽维保档案</view>
+          <view class="obsidian-seal" />
         </view>
       </view>
 
-      <!-- Full-Bleed 2x2 Hairline Cross Grid -->
+      <!-- 2x2 Dark-Surface Hairline Parameter Grid -->
       <view class="passport-grid">
         <view class="passport-cell">
-          <view class="kpi-label">建筑面积</view>
+          <view class="passport-cell-k">建筑面积</view>
           <view class="passport-cell-val">{{dossier.project.total_area_sqm}} ㎡</view>
         </view>
         <view class="passport-cell">
-          <view class="kpi-label">隐蔽建档</view>
+          <view class="passport-cell-k">隐蔽建档</view>
           <view class="passport-cell-val">{{dossier.concealed_summary.verified}} / {{dossier.concealed_summary.total}}</view>
         </view>
         <view class="passport-cell">
-          <view class="kpi-label">安全校核</view>
+          <view class="passport-cell-k">安全校核</view>
           <view class="passport-cell-val is-success">{{passedCount}} / {{totalRules}} 通过</view>
         </view>
         <view class="passport-cell">
-          <view class="kpi-label">服务等级</view>
-          <view class="passport-cell-val" style="font-family: inherit; font-size: 27rpx;">{{dossier.project.service_tier_label}}</view>
+          <view class="passport-cell-k">服务等级</view>
+          <view class="passport-cell-val" style="font-family: inherit; font-size: 26rpx;">{{dossier.project.service_tier_label}}</view>
         </view>
       </view>
     </view>

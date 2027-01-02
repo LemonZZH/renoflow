@@ -1,10 +1,9 @@
 /* ==========================================================================
-   RenoFlow Mini Program · Intake, Result & Change Styles (Stitch 03, 05, 06)
+   RenoFlow Mini Program v2 · Intake, Result & Change (Obsidian Gallery)
    ========================================================================== */
 
-/* Form Fields (03-intake / 06-change) */
 .field {
-  margin-bottom: 24rpx;
+  margin-bottom: 28rpx;
 }
 
 .field:last-child {
@@ -14,38 +13,38 @@
 .label {
   font-size: 25rpx;
   font-weight: 500;
-  color: #52525B;
-  margin-bottom: 12rpx;
+  color: #4A4A52;
+  margin-bottom: 14rpx;
 }
 
 input,
 textarea {
   width: 100%;
-  background: #F4F4F5;
-  border: 1rpx solid #E4E4E7;
-  border-radius: 12rpx;
-  color: #141416;
+  background: #EFECE6;
+  border: none;
+  border-radius: 16rpx;
+  color: #111113;
   font-size: 28rpx;
 }
 
 input {
-  height: 80rpx;
-  padding: 0 24rpx;
+  height: 86rpx;
+  padding: 0 26rpx;
 }
 
 textarea {
-  height: 220rpx;
-  padding: 20rpx 24rpx;
-  line-height: 1.65;
+  height: 224rpx;
+  padding: 22rpx 26rpx;
+  line-height: 1.68;
 }
 
 .input-placeholder {
-  color: #71717A;
+  color: #787882;
 }
 
-/* Uniform 3-Column Tactile Chip Grids (Stitch 03-intake) */
+/* Tactile Option Chips */
 .chip-section {
-  margin-bottom: 28rpx;
+  margin-bottom: 30rpx;
 }
 
 .chip-section:last-child {
@@ -61,22 +60,22 @@ textarea {
 .chip-grid-2 {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 14rpx;
+  gap: 16rpx;
 }
 
 .chip-wrap {
   display: flex;
   flex-wrap: wrap;
-  gap: 12rpx;
+  gap: 14rpx;
 }
 
 .chip-btn {
-  min-height: 70rpx;
-  padding: 0 16rpx;
-  border-radius: 12rpx;
-  border: 1rpx solid #E4E4E7;
-  background: #F4F4F5;
-  color: #52525B;
+  min-height: 76rpx;
+  padding: 0 20rpx;
+  border-radius: 16rpx;
+  border: none;
+  background: #EFECE6;
+  color: #4A4A52;
   font-size: 25rpx;
   font-weight: 500;
   display: flex;
@@ -85,12 +84,12 @@ textarea {
   text-align: center;
   line-height: 1.25;
   font-variant-numeric: tabular-nums;
-  transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1), background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1), background-color 150ms ease, color 150ms ease;
 }
 
 .chip-wrap .chip-btn {
-  min-height: 64rpx;
-  padding: 0 22rpx;
+  min-height: 68rpx;
+  padding: 0 24rpx;
 }
 
 .chip-btn:active {
@@ -98,43 +97,40 @@ textarea {
 }
 
 .chip-btn.active {
-  background: #141416;
-  border-color: #141416;
-  color: #FFFFFF;
+  background: #111113;
+  color: #F8F7F4;
 }
 
 .chip-input-gap {
-  margin-top: 14rpx;
+  margin-top: 16rpx;
 }
 
-/* Voice Dictation Button (Stitch Strong-Bordered White Surface) */
+/* Voice Dictation Button */
 .voice-pill {
   width: 100%;
-  height: 88rpx;
-  padding: 0 24rpx;
-  margin: 0 0 20rpx;
-  border-radius: 14rpx;
-  background: #FFFFFF;
-  border: 1rpx solid #D4D4D8;
-  color: #141416;
+  height: 92rpx;
+  padding: 0 28rpx;
+  margin: 0 0 22rpx;
+  border-radius: 18rpx;
+  background: #111113;
+  border: none;
+  color: #F8F7F4;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12rpx;
+  gap: 14rpx;
   line-height: 1.2;
   font-weight: 500;
 }
 
 .voice-pill.recording {
-  background: #FDF2F0;
-  border-color: #C83E2B;
-  color: #C83E2B;
+  background: #C83E2B;
+  color: #FFFFFF;
 }
 
 .voice-pill.transcribing {
-  background: #ECF7F1;
-  border-color: #C3E5D3;
-  color: #1F6F4A;
+  background: #1E6B47;
+  color: #FFFFFF;
 }
 
 .voice-pill-main {
@@ -145,15 +141,16 @@ textarea {
 }
 
 .voice-dot {
-  width: 14rpx;
-  height: 14rpx;
-  border-radius: 4rpx;
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
   background: #C83E2B;
   flex-shrink: 0;
 }
 
-.voice-dot.sage {
-  background: #1F6F4A;
+.voice-pill.recording .voice-dot,
+.voice-pill.transcribing .voice-dot {
+  background: #FFFFFF;
 }
 
 .voice-pill-text {
@@ -164,21 +161,21 @@ textarea {
 
 .voice-pill-meta {
   font-size: 22rpx;
-  color: #71717A;
+  color: #A1A1AA;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   flex-shrink: 0;
 }
 
-.voice-pill.recording .voice-pill-meta {
-  color: #C83E2B;
-  font-weight: 600;
+.voice-pill.recording .voice-pill-meta,
+.voice-pill.transcribing .voice-pill-meta {
+  color: #F8F7F4;
 }
 
-/* Hairline Attachment Ledger Rows */
+/* Attachment Rows */
 .attach-list {
-  border-top: 1rpx solid #E4E4E7;
+  border-top: 1rpx solid #E6E4DE;
 }
 
 .attach-row {
@@ -186,8 +183,8 @@ textarea {
   align-items: center;
   justify-content: space-between;
   gap: 16rpx;
-  padding: 20rpx 32rpx;
-  border-bottom: 1rpx solid #E4E4E7;
+  padding: 24rpx 36rpx;
+  border-bottom: 1rpx solid #E6E4DE;
 }
 
 .attach-row:last-child {
@@ -200,44 +197,44 @@ textarea {
 }
 
 .file-name {
-  font-size: 25rpx;
+  font-size: 26rpx;
   font-weight: 500;
-  color: #141416;
+  color: #111113;
   overflow-wrap: anywhere;
 }
 
 .file-remove {
   flex-shrink: 0;
-  height: 52rpx;
-  line-height: 50rpx;
-  padding: 0 18rpx;
+  height: 54rpx;
+  line-height: 54rpx;
+  padding: 0 20rpx;
   margin: 0;
-  border-radius: 8rpx;
+  border-radius: 999rpx;
   font-size: 22rpx;
   font-weight: 500;
   color: #B42318;
-  background: #FEF2F2;
-  border: 1rpx solid #F5C2C0;
+  background: #FDF1F0;
+  border: none;
 }
 
 .upload-actions-strip {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  border-top: 1rpx solid #E4E4E7;
+  border-top: 1rpx solid #E6E4DE;
 }
 
 .upload-action-btn {
-  height: 82rpx;
-  line-height: 82rpx;
+  height: 86rpx;
+  line-height: 86rpx;
   margin: 0;
   padding: 0 16rpx;
   background: #FFFFFF;
   border: none;
-  border-right: 1rpx solid #E4E4E7;
+  border-right: 1rpx solid #E6E4DE;
   border-radius: 0;
   font-size: 25rpx;
   font-weight: 500;
-  color: #52525B;
+  color: #4A4A52;
 }
 
 .upload-action-btn:last-child {
@@ -248,11 +245,11 @@ textarea {
 .checkline {
   display: flex;
   align-items: flex-start;
-  gap: 10rpx;
+  gap: 12rpx;
   font-size: 24rpx;
-  line-height: 1.6;
-  color: #52525B;
-  margin-bottom: 16rpx;
+  line-height: 1.65;
+  color: #4A4A52;
+  margin-bottom: 18rpx;
 }
 
 checkbox {
@@ -266,12 +263,12 @@ checkbox {
   font-size: 24rpx;
   font-weight: 600;
   color: #C83E2B;
-  margin-top: 4rpx;
+  margin-top: 6rpx;
 }
 
-/* Result Page Architectural Receipt (05-result) */
+/* Architectural Receipt Header (05-result) */
 .receipt-header-sheet {
-  padding: 28rpx 32rpx;
+  padding: 34rpx 36rpx;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -281,19 +278,19 @@ checkbox {
 .receipt-header-main {
   display: flex;
   align-items: center;
-  gap: 20rpx;
+  gap: 22rpx;
   min-width: 0;
   flex: 1;
 }
 
 .receipt-check-box {
-  width: 64rpx;
-  height: 64rpx;
-  border-radius: 14rpx;
-  background: #ECF7F1;
-  border: 1rpx solid #C3E5D3;
-  color: #1F6F4A;
-  font-size: 32rpx;
+  width: 68rpx;
+  height: 68rpx;
+  border-radius: 50%;
+  background: #1A1A1E;
+  border: 1rpx solid #2A2A2F;
+  color: #C6E2D2;
+  font-size: 30rpx;
   font-weight: 700;
   display: flex;
   align-items: center;
@@ -303,22 +300,22 @@ checkbox {
 
 .receipt-heading {
   font-size: 38rpx;
-  font-weight: 700;
-  line-height: 1.25;
+  font-weight: 600;
+  line-height: 1.24;
   letter-spacing: -0.02em;
-  color: #141416;
+  color: #F8F7F4;
 }
 
-/* Edge-to-Edge 2-Column Hairline Key-Value Grid */
+/* Edge-to-Edge 2-Column Key-Value Grid */
 .brief-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
 }
 
 .brief-item {
-  padding: 20rpx 28rpx;
-  border-right: 1rpx solid #E4E4E7;
-  border-bottom: 1rpx solid #E4E4E7;
+  padding: 24rpx 32rpx;
+  border-right: 1rpx solid #E6E4DE;
+  border-bottom: 1rpx solid #E6E4DE;
 }
 
 .brief-item:nth-child(2n) {
@@ -331,28 +328,28 @@ checkbox {
 
 .brief-item-label {
   font-size: 22rpx;
-  color: #71717A;
+  color: #787882;
 }
 
 .brief-item-val {
-  font-size: 27rpx;
+  font-size: 28rpx;
   font-weight: 600;
-  color: #141416;
+  color: #111113;
   margin-top: 6rpx;
   line-height: 1.4;
   font-variant-numeric: tabular-nums;
 }
 
 .summary-subsection {
-  margin-top: 24rpx;
-  padding-top: 24rpx;
-  border-top: 1rpx solid #E4E4E7;
+  margin-top: 26rpx;
+  padding-top: 26rpx;
+  border-top: 1rpx solid #E6E4DE;
 }
 
 .summary-sub-title {
   font-size: 24rpx;
   font-weight: 600;
-  color: #141416;
+  color: #111113;
   margin-bottom: 12rpx;
 }
 
@@ -361,37 +358,36 @@ checkbox {
 }
 
 .summary-bullet {
-  font-size: 25rpx;
-  line-height: 1.65;
-  color: #52525B;
+  font-size: 26rpx;
+  line-height: 1.7;
+  color: #4A4A52;
   padding: 6rpx 0;
 }
 
-/* Change Approval Ledger (06-change) */
+/* Change Approval Impact Ledger (Obsidian Highlight Band) */
 .impact-ledger {
-  border-top: 1rpx solid #E4E4E7;
-  border-bottom: 1rpx solid #E4E4E7;
-  background: #F4F4F5;
-  padding: 24rpx 32rpx;
+  background: #111113;
+  color: #F8F7F4;
+  padding: 30rpx 36rpx;
 }
 
 .impact-ledger-label {
   font-size: 23rpx;
-  color: #52525B;
-  margin-bottom: 8rpx;
+  color: #A1A1AA;
+  margin-bottom: 10rpx;
 }
 
 .impact-ledger-val {
-  font-size: 36rpx;
-  font-weight: 700;
-  line-height: 1.35;
-  color: #C83E2B;
+  font-size: 40rpx;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #F0CBC4;
   font-variant-numeric: tabular-nums;
 }
 
 .change-meta-row {
-  padding: 20rpx 32rpx;
-  border-bottom: 1rpx solid #E4E4E7;
+  padding: 24rpx 36rpx;
+  border-bottom: 1rpx solid #E6E4DE;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -404,12 +400,12 @@ checkbox {
 }
 
 .change-meta-k {
-  color: #71717A;
+  color: #787882;
   flex-shrink: 0;
 }
 
 .change-meta-v {
-  color: #141416;
+  color: #111113;
   font-weight: 500;
   text-align: right;
 }

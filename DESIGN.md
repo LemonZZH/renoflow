@@ -1,43 +1,50 @@
 ---
-name: RenoFlow Design System
-description: Swiss Graphite × Pure White × Vermilion Micro-Accent — achromatic architectural precision where 3D spatial plans, room renders, and site photos carry the color.
+name: RenoFlow Design System v2 — Obsidian Gallery
+description: Obsidian Gallery × Warm Gallery Paper × Architectural Vermilion Seal — matte obsidian signature hero cards paired with warm museum-paper surfaces, full-bleed architectural photography, and borderless editorial status typography.
 colors:
-  graphite-ink: "#141416"
-  graphite-hover: "#27272A"
+  obsidian: "#111113"
+  obsidian-elevated: "#1A1A1E"
+  obsidian-hover: "#232328"
+  obsidian-line: "#2A2A2F"
+  obsidian-ink: "#F8F7F4"
+  obsidian-muted: "#A1A1AA"
+  graphite-ink: "#111113"
+  graphite-hover: "#232328"
   graphite-pressed: "#09090B"
-  ink-secondary: "#52525B"
-  ink-muted: "#71717A"
-  canvas-ash: "#F6F6F7"
-  sidebar-fog: "#F2F2F4"
+  ink-secondary: "#4A4A52"
+  ink-muted: "#787882"
+  canvas-paper: "#F5F4F1"
+  sidebar-stone: "#EEEDE8"
   surface-white: "#FFFFFF"
-  surface-recessed: "#F4F4F5"
-  border-hairline: "#E4E4E7"
-  border-strong: "#D4D4D8"
+  surface-recessed: "#EFECE6"
+  row-hover: "#FAF9F6"
+  border-hairline: "#E6E4DE"
+  border-strong: "#D4D1C8"
   vermilion-accent: "#C83E2B"
   vermilion-hover: "#A93222"
-  vermilion-soft: "#FDF2F0"
-  vermilion-border: "#F3CCC6"
-  status-success: "#1F6F4A"
-  status-success-soft: "#ECF7F1"
-  status-success-border: "#C3E5D3"
-  status-warning: "#9A5B13"
-  status-warning-soft: "#FEF6EC"
-  status-warning-border: "#F3D9B6"
+  vermilion-soft: "#FBF1EF"
+  vermilion-border: "#F0CBC4"
+  status-success: "#1E6B47"
+  status-success-soft: "#EEF6F1"
+  status-success-border: "#C6E2D2"
+  status-warning: "#945714"
+  status-warning-soft: "#FCF5EB"
+  status-warning-border: "#EED6B5"
   status-danger: "#B42318"
-  status-danger-soft: "#FEF2F2"
-  status-danger-border: "#F5C2C0"
+  status-danger-soft: "#FDF1F0"
+  status-danger-border: "#F2C1BD"
 typography:
   display:
     fontFamily: "\"Plus Jakarta Sans\", Inter, -apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Noto Sans SC\", sans-serif"
-    fontSize: "28px"
-    fontWeight: 700
-    lineHeight: 1.25
+    fontSize: "34px"
+    fontWeight: 600
+    lineHeight: 1.15
     letterSpacing: "-0.03em"
   page-title:
     fontFamily: "\"Plus Jakarta Sans\", Inter, -apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Noto Sans SC\", sans-serif"
-    fontSize: "22px"
-    fontWeight: 700
-    lineHeight: 1.3
+    fontSize: "24px"
+    fontWeight: 600
+    lineHeight: 1.28
     letterSpacing: "-0.025em"
   section-title:
     fontFamily: "\"Plus Jakarta Sans\", Inter, -apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Noto Sans SC\", sans-serif"
@@ -49,7 +56,7 @@ typography:
     fontFamily: "\"Plus Jakarta Sans\", Inter, -apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Noto Sans SC\", sans-serif"
     fontSize: "14px"
     fontWeight: 400
-    lineHeight: 1.65
+    lineHeight: 1.68
     letterSpacing: "0em"
   caption:
     fontFamily: "\"Plus Jakarta Sans\", Inter, -apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Noto Sans SC\", sans-serif"
@@ -64,232 +71,91 @@ typography:
     lineHeight: 1.5
     letterSpacing: "0em"
 rounded:
-  xs: "4px"
-  sm: "6px"
-  md: "8px"
-  lg: "10px"
-  xl: "12px"
+  xs: "6px"
+  sm: "10px"
+  md: "12px"
+  lg: "16px"
+  xl: "20px"
 spacing:
-  xs: "4px"
-  sm: "8px"
-  md: "16px"
-  lg: "24px"
-  xl: "32px"
-components:
-  button-primary:
-    backgroundColor: "{colors.graphite-ink}"
-    textColor: "{colors.surface-white}"
-    rounded: "{rounded.md}"
-    height: "36px"
-    padding: "0 16px"
-  button-primary-hover:
-    backgroundColor: "{colors.graphite-hover}"
-  button-secondary:
-    backgroundColor: "{colors.surface-white}"
-    textColor: "{colors.graphite-ink}"
-    rounded: "{rounded.md}"
-    height: "36px"
-    padding: "0 16px"
-  card-sheet:
-    backgroundColor: "{colors.surface-white}"
-    textColor: "{colors.graphite-ink}"
-    rounded: "{rounded.lg}"
-    padding: "20px"
-  input-field:
-    backgroundColor: "{colors.surface-recessed}"
-    textColor: "{colors.graphite-ink}"
-    rounded: "{rounded.sm}"
-    height: "36px"
-    padding: "0 12px"
-  badge-attention:
-    backgroundColor: "{colors.vermilion-soft}"
-    textColor: "{colors.vermilion-accent}"
-    rounded: "{rounded.xs}"
-    padding: "2px 8px"
+  xs: "6px"
+  sm: "12px"
+  md: "20px"
+  lg: "28px"
+  xl: "36px"
 ---
 
-# Design System: RenoFlow
+# Design System: RenoFlow v2 — Obsidian Gallery（黑曜石画廊风）
 
 > **单一事实源（Single Source of Truth）**  
-> 本文件是 RenoFlow 全端（PC 员工工作台、PC 业主交付门户、微信小程序）的最高视觉与交互规范。后续任何新增页面、组件修改、主题调整或重构，**必须先更新本文件再同步代码**，严禁绕过 `DESIGN.md` 在单页硬编码临时色值、字号或圆角。
+> 本文件是 RenoFlow 全端（PC 员工工作台、PC 业主交付门户、微信小程序）的最高视觉与交互规范。后续任何页面新增、视觉改版或组件调整，**必须先更新本文件再同步双端代码**。
 
 ---
 
-## Overview
+## Creative North Star: "Obsidian Gallery × Architectural Monograph（黑曜石画廊 × 建筑作品集）"
 
-**Creative North Star: "Swiss Drafting Instrument（瑞士建筑制图仪）"**
+升级告别「冰冷白底灰框 B2B 税务表」的平庸感，转向**高定建筑事务所作品集与 Apple Home 级的空间画廊语言**：
 
-RenoFlow 是一套面向真实室内设计与施工交付的双端产品。界面本身不是抢风头的装饰画，而是一台精准、冷静、完全退居幕后的“建筑制图仪”——95% 的界面表面严格克制在纯粹的中性黑白灰（石墨黑、极净白、浅冷灰）中，让 3D 空间沙盘、高清室内效果图、360° 全景图与工地实拍照片成为画面中唯一的色彩主角。
-
-本体系刻意拒绝三代典型的“AI 生成模板审美”：
-1. 拒绝深海蓝黑侧栏 + 高饱和科技蓝（2023–2024 Tailwind / v0 模板味）；
-2. 拒绝紫粉霓虹渐变、发光描边与毛玻璃堆叠（2023 AI 营销模板味）；
-3. 拒绝泛黄暖米底 + 大面积陶土橘 + 衬线大标题（2025–2026 Claude 系暖米色模板味）。
-
-**Key Characteristics:**
-- **95/5 消色差比例**：95% 表面为净白、极浅灰与纯石墨黑；仅 5% 的关键焦点与待确认提醒使用建筑朱砂红（`#C83E2B`）。
-- **单层海拔声明**：结构层级只靠 1px 细线边框（`#E4E4E7`）与背景灰度微差表达，卡片不叠加虚浮投影，杜绝卡片套卡片（Card-in-Card）。
-- **数据精度优先**：所有工期、预算、Token、延迟、面积与编号强制开启 `font-variant-numeric: tabular-nums`。
-- **双端同源**：PC 端（`px`）与微信小程序端（`rpx`，以 375px 宽 `1px = 2rpx` 映射）共享同一套命名色板与层级语言。
+1. **黑曜石锚点 × 美术馆纸白对比（Tonal Drama）**：
+   - 每个核心主屏（小程序首页新家卡、资金总账卡、新家数字护照封面、户型建筑制图台；PC 登录左扉页、项目概览主卡、业主门户首屏）以**哑光深炭黑曜石（`#111113`）**作为视觉重心锚点，承载大号轻盈数字与高清全出血实景图；
+   - 次级清单、表单与详述区铺展在**温润美术馆纸白画布（`#F5F4F1`）**与纯白展板（`#FFFFFF`）上，通过明暗与材质的强烈节奏建立天然高级感。
+2. **去碎框徽章铁律（Zero Boxy-Tag Clutter）**：
+   - **严禁每行堆砌带边框的矩形小胶囊**（如满屏 `已验收`、`施工中`、`SOP 检索`、`已核验引用` 小方框）。
+   - 常规列表状态一律采用**极简无框状态指示**（`6px / 10rpx` 实心圆点 + 干净语义文字），仅在 Hero 封面或极少数主动作区保留 1 枚克制徽章。
+3. **全出血作品摄影（Full-Bleed Architectural Media）**：
+   - 空间效果图、3D 沙盘与现场实拍图直接全出血贴边铺展（顶部或卡片通栏），取消灰框套图与多余角标遮挡，让空间光影本身成为唯一色彩主角。
+4. **画廊级呼吸感与字号反差（Gallery Whitespace & Optical Scale）**：
+   - 加大模块间距（PC `24–28px` / 小程序 `32rpx`）与卡片内边距（PC `24–28px` / 小程序 `36–40rpx`）；
+   - 拉开主数字（`34–40px` / `68–76rpx`，字重 `600`）与微距辅助文字（`12px` / `22rpx`）的视觉反差；
+   - **严禁装饰性左竖条**（`border-left: 4px` 提醒条）与无意义的 `01 / 02 / 03` 装饰序号。
 
 ---
 
 ## Colors
 
-一套极度克制的中性灰阶底座，搭配单一高辨识度的建筑朱砂红作为微点缀，辅以三组低饱和工程语义色。
+### Obsidian Signature（深炭黑曜石主视觉表面）
+- **Obsidian `#111113`**：主视觉 Hero 卡、数字护照扉页、资金总账头、户型制图台底色、主操作按钮。
+- **Obsidian Elevated `#1A1A1E`**：黑曜石卡内次级单元、房间制图块、暗面微抬高表面。
+- **Obsidian Hover `#232328`**：主按钮悬停态、暗面交互悬停态。
+- **Obsidian Line `#2A2A2F`**：黑曜石表面内部 `1px` 极细分割线。
+- **Obsidian Ink `#F8F7F4`**：黑曜石表面主文字与核心数字（温润柔白，避免刺眼纯白）。
+- **Obsidian Muted `#A1A1AA`**：黑曜石表面次级标签与注释文字（对比度 ≥ 7.2:1）。
 
-### Primary（品牌主墨）
-- **Graphite Ink（瑞士石墨黑）** `#141416`：主按钮填充、一级标题、核心数值、当前激活态文字与芯片选中底色。
-- **Graphite Hover（石墨悬停）** `#27272A`：主按钮悬停态。
-- **Graphite Pressed（石墨按压）** `#09090B`：主按钮按下态。
+### Warm Gallery Paper（温润美术馆纸白画布）
+- **Canvas Paper `#F5F4F1`**：PC 主内容画布、微信小程序页面底色与顶部导航栏底色。
+- **Sidebar Stone `#EEEDE8`**：PC 侧边导航栏与表头温石底色。
+- **Surface White `#FFFFFF`**：纯白展板卡片、表格主体、抽屉与小程序 TabBar 底色。
+- **Surface Recessed `#EFECE6`**：凹陷输入框底色、分段器轨道底色、内嵌说明带。
+- **Row Hover `#FAF9F6`**：表格与清单行悬停态。
+- **Border Hairline `#E6E4DE`**：温润石膏 `1px` 细分割线。
+- **Border Strong `#D4D1C8`**：次级按钮与强交互边框。
 
-### Accent（唯一点缀色 · 严格限用 ≤ 5% 面积）
-- **Architectural Vermilion（建筑朱砂红）** `#C83E2B`：仅用于当前选中态图标/下划线、待客户确认数字、重要交互链接、微信小程序 Tab 选中态与高亮强调。
-- **Vermilion Hover（朱砂悬停）** `#A93222`：文字链接与朱砂操作悬停态。
-- **Vermilion Soft（朱砂极浅底）** `#FDF2F0`：待确认提示条、活跃行程节点与引用悬停底色。
-- **Vermilion Border（朱砂细边）** `#F3CCC6`：与 `Vermilion Soft` 成对使用的 1px 边框。
+### Ink & Architectural Vermilion Seal（墨阶与朱砂印章 · 严格 ≤ 3% 面积）
+- **Ink Primary `#111113`** / **Ink Secondary `#4A4A52`** / **Ink Muted `#787882`**
+- **Architectural Vermilion `#C83E2B`**（悬停 `#A93222` / 极浅底 `#FBF1EF` / 细边 `#F0CBC4`）：仅作画廊落款印章、待客户确认关键数字、当前激活导航与高亮选中提示。
 
-### Neutral（画布、表面与灰阶文字）
-- **Surface White（纯白纸面）** `#FFFFFF`：所有内容卡片、表格、弹窗、表单面板与小程序 TabBar 底色。
-- **Canvas Ash（极浅灰底）** `#F6F6F7`：PC 主内容画布、登录右侧背景、小程序页面底色与导航栏背景。
-- **Sidebar Fog（建筑雾灰）** `#F2F2F4`：PC 侧边导航栏、登录左侧扉页、表格表头底色。
-- **Surface Recessed（凹陷灰面）** `#F4F4F5`：输入框默认底色、无强调标签底色、内嵌只读信息块底色。
-- **Border Hairline（1px 制图细线）** `#E4E4E7`：卡片边框、表格分割线、侧栏右边界、账本列分割线。
-- **Border Strong（强调边框）** `#D4D4D8`：次级按钮边框、输入框默认边框、分割竖线。
-- **Ink Secondary（次级正文）** `#52525B`：常规段落说明、侧栏未选中导航文字、表格正文次要信息（对比度 ≥ 7.4:1）。
-- **Ink Muted（辅助注释）** `#71717A`：时间戳、字段标签、占位提示与页脚说明（在白底对比度 ≥ 4.8:1，满足 WCAG AA）。
-
-### Semantic（工程状态语义色 · 禁止高饱和彩虹标签）
-- **Success / 已完工・已确认・核验通过**：文字 `#1F6F4A` / 浅底 `#ECF7F1` / 边框 `#C3E5D3`
-- **Warning / 待核对・待确认・需关注**：文字 `#9A5B13` / 浅底 `#FEF6EC` / 边框 `#F3D9B6`
-- **Danger / 风险・停用・拒绝・删除**：文字 `#B42318` / 浅底 `#FEF2F2` / 边框 `#F5C2C0`
-
-### Named Rules
-- **The 95/5 Achromatic Rule（95/5 消色差铁律）**：任何完整屏幕内，建筑朱砂红（`#C83E2B`）可见面积不得超过 5%。大按钮一律用纯石墨黑（`#141416`），不用朱砂红铺满整行。
-- **The No-Rainbow-Tag Rule（禁彩虹标签铁律）**：严禁在列表或侧栏并排使用 Ant Design 默认的蓝/紫/青/金/橙/绿高饱和 `<Tag>`。角色、操作类型、文档可见性一律使用石墨黑、中性灰或极低饱和的语义浅底细线标签。
-- **The Content-Carries-Color Rule（作品承载色彩铁律）**：让 3D 沙盘、室内效果图、360° 全景与工地实拍照片成为页面色彩重心；UI 壳层绝不与用户作品抢色。
+### Semantic（无框语义状态色）
+- **Success（已完工 / 已支付 / 核验通过）**：`#1E6B47`（浅底 `#EEF6F1` / 细边 `#C6E2D2`）
+- **Warning（待核对 / 待验收 / 待复验）**：`#945714`（浅底 `#FCF5EB` / 细边 `#EED6B5`）
+- **Danger（风险 / 退回 / 不可逆删除）**：`#B42318`（浅底 `#FDF1F0` / 细边 `#F2C1BD`）
 
 ---
 
-## Typography
+## Elevation, Shapes & Typography
 
-**Primary Sans（全端主字体）**：`"Plus Jakarta Sans", Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif`（现代几何无衬线，干净克制，告别易显旧的衬线体大标题）。  
-**Data & Code Mono（等宽数据字体）**：`"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`（**仅用于** Trace ID、Token 数、耗时 `ms`、面积 `㎡`、档案编号与模型 ID，严禁拿等宽字体装点普通中文标题）。
-
-### Hierarchy（PC `px` ↔ 微信小程序 `rpx` 严格对照表）
-
-| 层级角色 | PC 字号 / 字重 / 行高 | 小程序字号 / 字重 / 行高 | 字距 (Tracking) | 适用场景 |
-|---|---|---|---|---|
-| **Display（封面主标题）** | `28px` / `700` / `1.25` | `40rpx` / `700` / `1.28` | `-0.03em` | 登录页主标、业主门户欢迎标题、小程序页首标题 |
-| **Page Title（页面主标题）** | `22px` / `700` / `1.30` | `34rpx` / `700` / `1.30` | `-0.025em` | PC `PageContainer` 标题、项目主名 |
-| **KPI Metric（核心大数字）** | `28–32px` / `700` / `1.15` | `48–52rpx` / `700` / `1.15` | `-0.03em` | 概览指标、完成百分比、观测 KPI（强制 `tabular-nums`） |
-| **Section Title（分区标题）** | `15px` / `600` / `1.40` | `30rpx` / `600` / `1.38` | `-0.01em` | 卡片主标题、抽屉标题、表单分区标题 |
-| **Body（标准正文）** | `14px` / `400` / `1.65` | `28rpx` / `400` / `1.65` | `0em` | 需求原文、AI 摘要、RAG 回答正文、表格主列 |
-| **Sub-Body / Control（控件文字）** | `13.5px` / `500` / `1.45` | `26rpx` / `500` / `1.45` | `0em` | 按钮文字、导航菜单、筛选项、表单标签 |
-| **Caption / Meta（辅助元信息）** | `12px` / `500` / `1.50` | `22–24rpx` / `400–500` / `1.50` | `0.01em` | 时间、联系方式、文档切片数、表头列名 |
-| **Mono Telemetry（观测数据）** | `11.5–12px` / `500` / `1.50` | `22rpx` / `500` / `1.50` | `0em` | `tr-xxxx`、Token 统计、模型名、档案 `#id` |
-
-### Named Rules
-- **The Zero-Kicker Rule（零眉标铁律）**：禁止在卡片或页面大标题上方堆叠小号全大写英文或彩色胶囊眉标（如 `当前装修项目`、`主动提交边界`）。直接用清晰的标题层级与留白建立秩序。
-- **The Tabular Numerals Rule（等宽数字铁律）**：所有 KPI、百分比、金额、日期时间与表格数字列必须声明 `font-variant-numeric: tabular-nums`。
+- **单重海拔声明（Declare Elevation Once）**：
+  - 亮面卡片在 `#F5F4F1` 纸白画布上优先采用 **纯净白面 + 柔和偏移微影**（`0 2px 14px rgba(17, 17, 19, 0.045)`，无需再叠重边框）或 **仅 `1px solid #E6E4DE` 细边（无阴影）**，二者选一，绝不双重堆叠。
+  - 黑曜石主视觉卡使用实心 `#111113` + 柔和落地影（`0 16px 36px -14px rgba(17, 17, 19, 0.34)`），形成雕塑般的画廊景深。
+- **几何倒角**：
+  - 卡片圆角升级为建筑流线大倒角：**PC `14–16px` / 小程序 `28–32rpx`**；
+  - 按钮与输入框：**PC `10–12px` / 小程序 `18–20rpx`**（小型辅助控件可用胶囊 `999px`）。
+- **数字与排版**：
+  - 所有金额、百分比、面积、编号强制 `font-variant-numeric: tabular-nums`；
+  - 中文与英文标题字距控制在 `-0.02em ~ -0.03em`，严禁 `< -0.04em`；
+  - 零 Emoji 充当功能图标，严禁在标题上方堆叠 Kicker 眉标。
 
 ---
 
-## Layout
+## 变更治理清单（双端同步唯一入口）
 
-### PC 端布局规范（`admin/`）
-- **全局壳层**：固定左栏 `228px`（`#F2F2F4` + 右侧 `1px solid #E4E4E7`），固定顶栏 `56px`（纯色 `#F6F6F7` + 底部 `1px solid #E4E4E7`，不做冗余毛玻璃）。
-- **内容容器**：最大宽度 `1400px` 居中，水平内边距 `32px`，垂直节奏 `20px–24px`。
-- **响应式断点**：`xl ≥ 1280px`、`lg ≥ 992px`（992px 以下侧栏自动折叠，4 列指标带转为 2×2）、`md ≥ 768px`、`sm < 640px`。
-- **信息密度**：统一账本带（`metric-grid` / `obs-metrics-grid`）内部零卡片间隙，仅用 `1px solid #E4E4E7` 竖向分割线区分列。
-
-### 微信小程序布局规范（`miniprogram/`）
-- **外边距与安全区**：页面左右统一 `32rpx`，顶部 `28rpx`，底部 `calc(56rpx + env(safe-area-inset-bottom))`。
-- **卡片内边距与节奏**：主卡片统一 `padding: 32rpx`，模块垂直间距 `24rpx`。
-- **列表优先**：移动端快捷入口与隐私条款优先采用原生微信/iOS 细线分组列表（单张白卡 + 内部 `1rpx solid #E4E4E7` 分隔线），严禁把桌面端 3 列/6 列小卡片硬塞进手机屏。
-
----
-
-## Elevation & Depth
-
-**Explicit Flat + Hairline Layering（纯平面 + 1px 制图细线层级）**
-
-- **默认内容表面（卡片、表格、账本、输入框）**：`box-shadow: none`，仅通过 `1px solid #E4E4E7` 与画布 `#F6F6F7` / 卡片 `#FFFFFF` 的明度差区分海拔。
-- **仅允许在浮层（Modal / Drawer / Dropdown / Popover / Tooltip）使用微弱投影**：
-  - `shadow-float`: `0 8px 28px -8px rgba(20, 20, 22, 0.12), 0 1px 3px rgba(20, 20, 22, 0.06)`
-- **禁止**：在已有 `1px` 实线边框的普通静态卡片上叠加弥散大阴影；禁止任何彩色发光阴影（`0 0 16px rgba(...)`）。
-
----
-
-## Shapes
-
-克制、利落的建筑几何倒角，告别 `999px` 泡泡感大按钮：
-
-| Token | PC (`px`) | 小程序 (`rpx`) | 适用对象 |
-|---|---|---|---|
-| `rounded.xs` | `4px` | `8rpx` | 状态徽章、引用脚注、计数角标、进度条 |
-| `rounded.sm` | `6px` | `10rpx` | 输入框、选项芯片、Trace 按钮、小型图标按钮 |
-| `rounded.md` | `8px` | `12rpx` | 主/次按钮、侧栏导航选中项、头像方块 |
-| `rounded.lg` | `10px` | `16rpx` | 内容卡片、数据表格容器、账本容器、登录卡片 |
-| `rounded.xl` | `12px` | `20rpx` | 模态对话框、底部抽屉顶角 |
-
----
-
-## Components
-
-### 1. Buttons（按钮）
-- **Primary（主操作）**：底色 `#141416`，文字 `#FFFFFF`，无阴影；Hover `#27272A`；Active `transform: scale(0.97)`（`120ms cubic-bezier(0.23, 1, 0.32, 1)`）；Disabled 透明度 `0.45`。
-- **Secondary（次级操作）**：底色 `#FFFFFF`，边框 `1px solid #D4D4D8`，文字 `#141416`；Hover 边框 `#141416`、底色 `#FAFAFA`。
-- **Danger（危险不可逆操作）**：白底 `#FFFFFF` + 边框 `#F5C2C0` + 文字 `#B42318`，严禁大面积血红实心填充（仅二次确认框内可用实心红）。
-
-### 2. Status & Role Badges（状态与角色徽章）
-- 统一为 `padding: 2px 8px`、`border-radius: 4px`、`font-size: 12px`、`font-weight: 500` 的细线矩形标签（**不加装饰圆点**）：
-  - 成功态：`#ECF7F1` 底 / `#C3E5D3` 边 / `#1F6F4A` 字
-  - 关注态：`#FEF6EC` 底 / `#F3D9B6` 边 / `#9A5B13` 字
-  - 警示/待确认态：`#FDF2F0` 底 / `#F3CCC6` 边 / `#C83E2B` 字
-  - 管理员角色：`#141416` 实心石墨底 / `#FFFFFF` 字；其余角色统一浅灰 `#F4F4F5` 或朱砂浅底 `#FDF2F0`。
-
-### 3. Cards & Hairline Ledgers（卡片与细线账本）
-- 单层白卡 `background: #FFFFFF; border: 1px solid #E4E4E7; border-radius: 10px; box-shadow: none;`。
-- 卡片内部子项（文档行、任务行、隐私条款、规格字段、指标列）一律用 `1px solid #E4E4E7` 细线分隔，**绝不在白卡内部再套带圆角和边框的二级小卡片**。
-
-### 4. Inputs & Selectable Chips（输入与筛选芯片）
-- 默认底色 `#F4F4F5`，边框 `1px solid #E4E4E7`；聚焦态切换白底 `#FFFFFF` + 边框 `#141416` + 单层 `0 0 0 2px rgba(20, 20, 22, 0.08)` 焦点环（不叠加双层外框）。
-- 筛选芯片默认 `#F4F4F5` / `#52525B`，选中态为纯石墨黑 `#141416` / `#FFFFFF`。
-
-### 5. Navigation & TabBar（导航与底栏）
-- **PC 侧栏**：`#F2F2F4` 底，未选中 `#52525B`，选中项纯白 `#FFFFFF` + `1px solid #E4E4E7` + 朱砂图标 `#C83E2B`。
-- **PC 顶栏**：单条内联元信息胶囊（`模型名 | 环境 | 角色`，竖线 `1px × 11px` 分隔），无多余边框 Tag。
-- **小程序 TabBar**：白底 `#FFFFFF` + 顶部原生细线（`borderStyle: "black"`），未选中 `#71717A` 线稿图标、选中 `#C83E2B` 实心/高亮图标（`81×81px` 透明底 PNG，`12px` 四周安全留白）。
-
-### 6. Motion & Accessibility（动效与无障碍）
-- 标准缓动：`--ease-out: cubic-bezier(0.23, 1, 0.32, 1)`；按压反馈 `120ms`，UI 状态切换 `160–180ms`，浮层 `220ms`。
-- 所有悬停效果包裹在 `@media (hover: hover) and (pointer: fine)` 中，防止移动端粘滞悬停。
-- 强制支持 `@media (prefers-reduced-motion: reduce)`（关闭位移缩放动效）与键盘 `:focus-visible` 焦点环。
-
----
-
-## Do's and Don'ts
-
-### Do:
-- **Do** 先改 `DESIGN.md` 再改代码：任何色值、字号、圆角或组件规范变更，先修订本文件 frontmatter 与对应章节，再同步至 `admin/config/config.ts`、`admin/config/defaultSettings.ts`、`admin/src/global.css`、`miniprogram/app.json` 与 `miniprogram/app.wxss`。
-- **Do** 严格遵守 95/5 消色差比例：让 3D 沙盘、效果图、全景图与工地实拍成为画面色彩中心。
-- **Do** 对表格操作列设置 `white-space: nowrap` 与固定宽度，避免中文动词竖向折行。
-- **Do** 每次 UI 改动交付前跑完四道门禁：`npm run build`、`unslop-anything detect`（0 findings）、`unslop-anything record --check`（零接线丢失）以及真实浏览器渲染审片。
-
-### Don't:
-- **Don't** 引入深海蓝黑侧栏（`#0F172A`）、高饱和科技蓝（`#2563EB`）、紫粉渐变或暖米黄背景（`#F7F5F0` / `#FAF7F2`）。
-- **Don't** 在卡片内部再嵌套圆角边框小卡片，或在标题上方添加装饰性彩色眉标胶囊（Kicker Pill）与无意义装饰圆点。
-- **Don't** 使用 `999px` / `999rpx` 泡泡胶囊样式作为主提交按钮，或在静态边框卡片上叠加虚浮阴影。
-- **Don't** 在代码里硬编码脱离本规范的新色值；所有颜色必须能在本文件 `colors` 表中找到唯一对应项。
-
----
-
-## 变更治理流程（后续迭代铁律）
-
-1. **改视觉先改 `DESIGN.md`**：需要调整主题色或字号体系时，只需先修改本文件顶部的 YAML `colors` / `typography` / `rounded` Token。
-2. **双端映射文件清单**（后续一键同步的唯一改动点）：
-   - PC 主题单一代码源：`admin/src/theme/tokens.ts`（由 `admin/config/config.ts`、`admin/config/defaultSettings.ts`、`Login.tsx`、`Customer.tsx` 及全站业务组件统一引用）
-   - PC 样式模块入口：`admin/src/styles/tokens.css`（CSS 变量唯一源）与 `admin/src/global.css`（12 个域样式模块清单）
-   - 小程序全局配置与样式：`miniprogram/app.json`、`miniprogram/utils/theme.ts`、`miniprogram/app.wxss`（4 个域样式模块清单）、`miniprogram/assets/tab/*.png`
-3. **验收门禁**：每次按本规范同步后，必须确保 `unslop-anything detect` 退出码 `0`、`record --check` 零丢失，并附带真实渲染截图复核。
+- PC 主题与样式：`admin/src/theme/tokens.ts`、`admin/src/styles/tokens.css`、`admin/src/styles/{base,shell,components,responsive}.css`、`admin/src/styles/pages/*.css`
+- 微信小程序配置与样式：`miniprogram/app.json`、`miniprogram/utils/theme.ts`、`miniprogram/styles/{base,home,intake,project,v2}.wxss`

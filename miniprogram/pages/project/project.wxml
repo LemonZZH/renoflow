@@ -1,6 +1,6 @@
 <view class="page">
-  <!-- Unified Project Summary Sheet + Attached VIP Strip (Stitch 02-project-detail) -->
-  <view class="sheet">
+  <!-- Sculptural Obsidian Project Summary Card + Attached Dark VIP Strip -->
+  <view class="obsidian-card">
     <view class="hero-sheet-top">
       <view class="row-start">
         <view class="flex-1">
@@ -10,9 +10,9 @@
         <view wx:if="{{summary}}" class="project-head-pct">{{summary.percent}}%</view>
       </view>
 
-      <view class="stepper compact" wx:if="{{steps.length}}">
+      <view class="stepper" wx:if="{{steps.length}}">
         <view class="stepper-item" wx:for="{{steps}}" wx:key="key">
-          <view class="stepper-dot {{item.state}}">{{item.mark}}</view>
+          <view class="stepper-dot {{item.state}}" />
           <view class="stepper-label {{item.state}}">{{item.label}}</view>
         </view>
       </view>
@@ -22,7 +22,7 @@
       </view>
     </view>
 
-    <!-- Edge-to-Edge 3-Column KPI Strip -->
+    <!-- Edge-to-Edge Dark KPI Strip -->
     <view wx:if="{{summary}}" class="kpi-strip">
       <view class="kpi-cell">
         <view class="kpi-label">剩余任务</view>
@@ -38,7 +38,7 @@
       </view>
     </view>
 
-    <!-- Attached VIP Daily Cloud Supervision Recessed Strip -->
+    <!-- Attached VIP Daily Cloud Supervision Strip -->
     <view wx:if="{{serviceBanner}}" class="vip-strip">
       <view class="vip-strip-head">
         <view class="vip-strip-title">{{serviceBanner.headline}}</view>
@@ -90,14 +90,14 @@
     <view class="callout-action">去核对 ›</view>
   </view>
 
-  <!-- 6-Room Architectural Hairline Floorplan Grid (Zero Nested Cards) -->
-  <view class="sheet" wx:if="{{spatialRooms.length}}">
-    <view class="sheet-head-stack">
+  <!-- Obsidian Architectural Blueprint Floorplan Grid (6 Rooms) -->
+  <view class="obsidian-card" wx:if="{{spatialRooms.length}}">
+    <view class="blueprint-head">
       <view class="row">
-        <view class="card-title">户型空间进度图</view>
+        <view class="obsidian-title" style="font-size: 32rpx;">户型空间制图台</view>
         <view class="pill pill-sage">{{spatialSourceLabel}}</view>
       </view>
-      <view class="spatial-mono-meta">
+      <view class="blueprint-meta">
         {{spatialPlan.total_area_sqm ? spatialPlan.total_area_sqm + ' ㎡' : ''}}{{spatialPlan.style ? ' / ' + spatialPlan.style : ''}}{{spatialBudgetLabel ? ' / 估算 ' + spatialBudgetLabel : ''}}
       </view>
       <view class="spatial-tags-row">
@@ -302,19 +302,6 @@
 
     <view wx:if="{{renders.length}}">
       <view class="render-list-item" wx:for="{{renders}}" wx:key="id">
-        <view class="row-start">
-          <view class="flex-1">
-            <view class="card-title">{{item.room_name}}</view>
-            <view class="muted" style="margin-top: 4rpx;">
-              {{item.style || '定制空间方案'}} · {{item.sourceLabel}}{{item.updatedLabel ? ' · ' + item.updatedLabel : ''}}
-            </view>
-          </view>
-          <view class="row" style="gap: 8rpx;">
-            <view wx:if="{{item.isPanorama}}" class="badge badge-terracotta">360°</view>
-            <view class="badge {{item.statusClass}}">{{item.statusLabel}}</view>
-          </view>
-        </view>
-
         <view class="render-media-box" data-id="{{item.id}}" bindtap="previewRender">
           <image
             wx:if="{{item.previewSrc}}"
@@ -333,51 +320,66 @@
           </view>
         </view>
 
-        <view class="render-highlights" wx:if="{{item.highlights.length}}">
-          <view class="highlight-chip" wx:for="{{item.highlights}}" wx:for-item="hl" wx:key="*this">{{hl}}</view>
-        </view>
+        <view class="render-item-body">
+          <view class="row-start">
+            <view class="flex-1">
+              <view class="card-title">{{item.room_name}}</view>
+              <view class="muted" style="margin-top: 4rpx;">
+                {{item.style || '定制空间方案'}} · {{item.sourceLabel}}{{item.updatedLabel ? ' · ' + item.updatedLabel : ''}}
+              </view>
+            </view>
+            <view class="row" style="gap: 14rpx;">
+              <view wx:if="{{item.isPanorama}}" class="badge badge-terracotta">360°</view>
+              <view class="badge {{item.statusClass}}">{{item.statusLabel}}</view>
+            </view>
+          </view>
 
-        <view class="render-feedback-box" wx:if="{{item.customer_feedback}}">
-          <text style="font-weight: 600;">您的调整意见：</text>
-          <text>{{item.customer_feedback}}</text>
-        </view>
+          <view class="render-highlights" wx:if="{{item.highlights.length}}">
+            <view class="highlight-chip" wx:for="{{item.highlights}}" wx:for-item="hl" wx:key="*this">{{hl}}</view>
+          </view>
 
-        <view class="render-actions">
-          <button
-            wx:if="{{item.canApprove}}"
-            class="render-btn-approve"
-            hover-class="button-hover"
-            data-id="{{item.id}}"
-            bindtap="approveRender"
-            disabled="{{reviewBusyId === item.id}}"
-          >确认满意</button>
-          <view wx:else class="render-approved-note">已确认满意</view>
-          <button
-            class="render-btn-revise"
-            hover-class="button-hover"
-            data-id="{{item.id}}"
-            bindtap="openRenderFeedback"
-            disabled="{{reviewBusyId === item.id}}"
-          >{{feedbackRenderId === item.id ? '收起意见栏' : '反馈调整意见'}}</button>
-        </view>
+          <view class="render-feedback-box" wx:if="{{item.customer_feedback}}">
+            <text style="font-weight: 600;">您的调整意见：</text>
+            <text>{{item.customer_feedback}}</text>
+          </view>
 
-        <view class="feedback-drawer" wx:if="{{feedbackRenderId === item.id}}">
-          <view class="label">请写下希望调整的颜色、材质或软装细节</view>
-          <textarea
-            class="feedback-textarea"
-            value="{{feedbackText}}"
-            bindinput="onFeedbackInput"
-            placeholder="例如：沙发希望换浅一点的米白色，窗帘建议加一层梦幻纱帘…"
-            placeholder-class="input-placeholder"
-            maxlength="400"
-          />
-          <view class="feedback-drawer-actions">
-            <button class="feedback-cancel-btn" bindtap="cancelRenderFeedback">取消</button>
+          <view class="render-actions">
             <button
-              class="feedback-submit-btn"
-              bindtap="submitRenderFeedback"
+              wx:if="{{item.canApprove}}"
+              class="render-btn-approve"
+              hover-class="button-hover"
+              data-id="{{item.id}}"
+              bindtap="approveRender"
               disabled="{{reviewBusyId === item.id}}"
-            >提交给设计师</button>
+            >确认满意</button>
+            <view wx:else class="render-approved-note">已确认满意</view>
+            <button
+              class="render-btn-revise"
+              hover-class="button-hover"
+              data-id="{{item.id}}"
+              bindtap="openRenderFeedback"
+              disabled="{{reviewBusyId === item.id}}"
+            >{{feedbackRenderId === item.id ? '收起意见栏' : '反馈调整意见'}}</button>
+          </view>
+
+          <view class="feedback-drawer" wx:if="{{feedbackRenderId === item.id}}">
+            <view class="label">请写下希望调整的颜色、材质或软装细节</view>
+            <textarea
+              class="feedback-textarea"
+              value="{{feedbackText}}"
+              bindinput="onFeedbackInput"
+              placeholder="例如：沙发希望换浅一点的米白色，窗帘建议加一层梦幻纱帘…"
+              placeholder-class="input-placeholder"
+              maxlength="400"
+            />
+            <view class="feedback-drawer-actions">
+              <button class="feedback-cancel-btn" bindtap="cancelRenderFeedback">取消</button>
+              <button
+                class="feedback-submit-btn"
+                bindtap="submitRenderFeedback"
+                disabled="{{reviewBusyId === item.id}}"
+              >提交给设计师</button>
+            </view>
           </view>
         </view>
       </view>

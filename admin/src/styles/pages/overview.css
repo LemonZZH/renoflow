@@ -485,15 +485,16 @@
   color: #FFFFFF;
 }
 
+/* Obsidian Executive Telemetry Band (Obsidian Gallery) */
 .metric-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0;
-  margin-bottom: 20px;
-  background: #FFFFFF;
-  border: 1px solid var(--line);
+  margin-bottom: 24px;
+  background: var(--obsidian);
+  border: none;
   border-radius: var(--radius-lg);
-  box-shadow: none;
+  box-shadow: var(--shadow-obsidian);
   overflow: hidden;
 }
 
@@ -502,17 +503,21 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 20px 22px;
+  padding: 26px 26px;
   background: transparent;
   border: none;
-  border-right: 1px solid var(--line);
+  border-right: 1px solid var(--obsidian-line);
   border-radius: 0;
-  color: var(--ink);
+  color: var(--obsidian-ink);
   text-decoration: none;
   overflow: hidden;
-  transition: background-color var(--duration-ui) var(--ease-out), color var(--duration-ui) var(--ease-out);
+  transition: background-color var(--duration-ui) var(--ease-out);
   box-shadow: none;
-  border-inline-end: 1px solid var(--line);
+  border-inline-end: 1px solid var(--obsidian-line);
+}
+
+.metric-card:hover {
+  background: var(--obsidian-elevated);
 }
 
 .metric-card:last-child {
@@ -520,8 +525,51 @@
   border-inline-end: none;
 }
 
+.metric-card .metric-icon,
+.metric-card.tone-blue .metric-icon,
+.metric-card.tone-indigo .metric-icon,
+.metric-card.tone-amber .metric-icon,
+.metric-card.tone-emerald .metric-icon {
+  background: var(--obsidian-elevated);
+  color: var(--obsidian-ink);
+  border: 1px solid var(--obsidian-line);
+}
+
+.metric-card .metric-arrow {
+  color: var(--obsidian-muted);
+}
+
+.metric-card:hover .metric-arrow {
+  color: var(--obsidian-ink);
+}
+
+.metric-card .ant-statistic-content,
+.metric-card .ant-statistic-content-value {
+  font-size: 36px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  color: var(--obsidian-ink);
+}
+
+.metric-card.is-zero .ant-statistic-content,
+.metric-card.is-zero .ant-statistic-content-value {
+  color: var(--obsidian-muted);
+}
+
+.metric-card .ant-statistic-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--obsidian-muted);
+}
+
+.metric-card .metric-note {
+  border-top: 1px solid var(--obsidian-line);
+  color: var(--obsidian-muted);
+}
+
 .metric-card.is-attention .ant-statistic-content-value {
-  color: var(--accent);
+  color: var(--accent-border);
 }
 
 .distribution-stacked-bar {

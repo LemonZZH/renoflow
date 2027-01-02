@@ -1,12 +1,12 @@
 <view class="page page-with-sticky">
-  <!-- Architectural Receipt Header Sheet (Stitch 05-result) -->
-  <view class="sheet">
+  <!-- Obsidian Architectural Receipt Header -->
+  <view class="obsidian-card">
     <view class="receipt-header-sheet">
       <view class="receipt-header-main">
         <view class="receipt-check-box">✓</view>
         <view class="flex-1">
           <view class="receipt-heading">{{detail ? '需求已存档' : '正在读取整理结果'}}</view>
-          <view class="receipt-id" style="margin-top: 4rpx;">{{id}}</view>
+          <view class="archive-code" style="margin-top: 6rpx;">{{id}}</view>
         </view>
       </view>
       <view class="badge badge-sage">已接收</view>

@@ -309,23 +309,23 @@
 }
 
 .rf-customer-nav-pill:hover {
-  color: #C83E2B;
-  background: #F4F4F5;
+  color: var(--ink);
+  background: var(--surface-recessed);
 }
 
 .rf-customer-portal .customer-greeting {
-  background: transparent;
+  background: var(--obsidian);
+  color: var(--obsidian-ink);
   border: none;
-  border-bottom: 1px solid var(--line);
-  box-shadow: none;
+  box-shadow: var(--shadow-obsidian);
 }
 
 .rf-customer-portal .customer-greeting .overline {
-  color: var(--muted);
+  color: var(--obsidian-muted);
 }
 
 .rf-customer-portal .customer-greeting p {
-  color: var(--ink-secondary);
+  color: var(--obsidian-muted);
 }
 
 .rf-journey-step {
@@ -520,86 +520,83 @@
 
 .rf-customer-portal .ant-pro-card, .rf-customer-portal .customer-project-card, .rf-customer-portal .rf-journey-stepper {
   background: var(--surface);
-  border: 1px solid var(--line);
-  box-shadow: none;
+  border: none;
+  box-shadow: var(--shadow-sm);
 }
 
 .rf-customer-portal .customer-greeting .ant-btn-primary {
-  background: var(--ink);
-  color: #FFFFFF;
-  border-color: var(--ink);
+  background: var(--surface);
+  color: var(--obsidian);
+  border-color: var(--surface);
+  font-weight: 600;
   box-shadow: none;
 }
 
 .rf-customer-portal .customer-greeting .ant-btn-primary:hover {
-  background: var(--brand-hover);
-  color: #FFFFFF;
-  border-color: var(--brand-hover);
+  background: var(--surface-recessed);
+  color: var(--obsidian);
+  border-color: var(--surface-recessed);
 }
 
 .rf-customer-portal .customer-project-card footer {
-  border-top-color: #F4F4F5;
+  border-top-color: var(--line);
   color: var(--ink);
   background: var(--surface-recessed);
-  border: 1px solid var(--line);
+  border: none;
 }
 
 .rf-customer-portal .customer-project-card:hover footer {
-  background: var(--accent-soft);
-  border-color: var(--accent-border);
-  color: var(--accent);
+  background: var(--obsidian);
+  color: var(--obsidian-ink);
 }
 
 .rf-customer-nav-pill {
   padding: 6px 14px;
-  border-radius: 7px;
+  border-radius: 8px;
   font-size: 13.5px;
   font-weight: 500;
   color: var(--ink-secondary);
   text-decoration: none;
-  border: 1px solid transparent;
-  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+  border: none;
+  transition: background-color 0.16s ease, color 0.16s ease;
 }
 
 .rf-customer-nav-pill.is-active {
   color: var(--ink);
-  background: #FFFFFF;
-  border-color: #F3CCC6;
+  background: var(--surface);
   font-weight: 600;
-  border: 1px solid var(--line);
-  box-shadow: none;
+  box-shadow: 0 2px 10px rgba(17, 17, 19, 0.05);
 }
 
+/* Sculptural Matte Obsidian Customer Hero Banner */
 .customer-greeting {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 18px;
-  padding: 10px 0 24px;
-  border-radius: 0;
-  background: transparent;
-  color: var(--ink);
-  background-image: none;
+  gap: 20px;
+  padding: 32px 36px;
+  border-radius: var(--radius-lg);
+  background: var(--obsidian);
+  color: var(--obsidian-ink);
   border: none;
-  border-bottom: 1px solid var(--line);
-  box-shadow: none;
-  margin-bottom: 24px;
+  box-shadow: var(--shadow-obsidian);
+  margin-bottom: 28px;
 }
 
 .customer-greeting h1 {
-  font-size: 28px;
-  font-weight: 700;
+  font-size: 30px;
+  font-weight: 600;
   letter-spacing: -0.03em;
-  color: var(--ink);
-  margin-bottom: 6px;
+  color: var(--obsidian-ink);
+  margin-bottom: 8px;
   font-family: var(--font-sans);
-  line-height: 1.25;
+  line-height: 1.22;
 }
 
 .customer-greeting p {
   margin: 0;
-  color: var(--ink-secondary);
+  color: var(--obsidian-muted);
   font-size: 14px;
   max-width: 60ch;
 }
@@ -611,27 +608,26 @@
   margin: 20px 0 22px;
   padding: 16px 20px;
   border-radius: var(--radius-lg);
-  background: #FFFFFF;
-  border: 1px solid var(--line);
-  box-shadow: none;
+  background: var(--surface);
+  border: none;
+  box-shadow: var(--shadow-sm);
 }
 
 .rf-journey-step.is-current {
   background: var(--accent-soft);
-  border: 1px solid #F3CCC6;
-  border-color: var(--accent-border);
+  border: none;
 }
 
 .rf-journey-step.is-current .rf-journey-marker {
   background: var(--accent);
   color: #FFFFFF;
-  border-color: #C83E2B;
+  border-color: var(--accent);
 }
 
 .rf-journey-step.is-done .rf-journey-marker {
-  background: #F6F6F7;
+  background: var(--surface-recessed);
   color: var(--success);
-  border-color: #C3E5D3;
+  border-color: transparent;
   font-size: 15px;
 }
 
@@ -641,12 +637,12 @@
   flex-direction: column;
   padding: 20px;
   border-radius: var(--radius-lg);
-  background: #FFFFFF;
-  border: 1px solid var(--line);
-  box-shadow: none;
+  background: var(--surface);
+  border: none;
+  box-shadow: var(--shadow-sm);
   color: var(--ink);
   text-decoration: none;
-  transition: border-color 0.16s ease, background-color 0.16s ease;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
 }
 
 .customer-project-card footer {

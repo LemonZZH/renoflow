@@ -1,14 +1,14 @@
 /* ==========================================================================
-   RenoFlow Mini Program · Base Styles (Synced to Stitch & root DESIGN.md)
-   Swiss Graphite (#141416) × Pure White (#FFFFFF / #F6F6F7) × Vermilion (#C83E2B)
+   RenoFlow Mini Program v2 · Base Styles (Obsidian Gallery · DESIGN.md v2)
+   Matte Obsidian (#111113) × Warm Gallery Paper (#F5F4F1) × Vermilion Seal (#C83E2B)
    ========================================================================== */
 
 page {
-  background: #F6F6F7;
-  color: #141416;
+  background: #F5F4F1;
+  color: #111113;
   font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Hiragino Sans GB", sans-serif;
   font-size: 28rpx;
-  line-height: 1.6;
+  line-height: 1.65;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -17,40 +17,40 @@ view, input, textarea, button, navigator {
 }
 
 .page {
-  padding: 28rpx 32rpx calc(56rpx + env(safe-area-inset-bottom));
+  padding: 32rpx 34rpx calc(64rpx + env(safe-area-inset-bottom));
 }
 
 .page-with-sticky {
-  padding-bottom: calc(168rpx + env(safe-area-inset-bottom));
+  padding-bottom: calc(184rpx + env(safe-area-inset-bottom));
 }
 
-/* Typography Hierarchy */
+/* Editorial Typography Scale */
 .heading {
-  font-size: 44rpx;
-  font-weight: 700;
-  line-height: 1.28;
+  font-size: 48rpx;
+  font-weight: 600;
+  line-height: 1.24;
   letter-spacing: -0.025em;
-  color: #141416;
-  margin: 0 0 8rpx;
+  color: #111113;
+  margin: 0 0 10rpx;
 }
 
 .project-heading {
-  font-size: 36rpx;
-  line-height: 1.32;
+  font-size: 38rpx;
+  line-height: 1.3;
   overflow-wrap: break-word;
 }
 
 .sub {
-  font-size: 24rpx;
-  line-height: 1.55;
-  color: #52525B;
-  margin: 0 0 28rpx;
+  font-size: 25rpx;
+  line-height: 1.6;
+  color: #4A4A52;
+  margin: 0 0 32rpx;
 }
 
 .muted {
   font-size: 24rpx;
-  line-height: 1.5;
-  color: #71717A;
+  line-height: 1.55;
+  color: #787882;
 }
 
 .mono {
@@ -63,17 +63,17 @@ view, input, textarea, button, navigator {
 }
 
 .card-title {
-  font-size: 30rpx;
+  font-size: 31rpx;
   font-weight: 600;
   line-height: 1.38;
-  letter-spacing: -0.01em;
-  color: #141416;
+  letter-spacing: -0.015em;
+  color: #111113;
 }
 
 .body {
   font-size: 27rpx;
-  line-height: 1.65;
-  color: #52525B;
+  line-height: 1.7;
+  color: #4A4A52;
   white-space: normal;
   overflow-wrap: anywhere;
   word-break: normal;
@@ -85,9 +85,9 @@ view, input, textarea, button, navigator {
 
 .fine {
   font-size: 22rpx;
-  line-height: 1.55;
-  color: #71717A;
-  margin-top: 20rpx;
+  line-height: 1.6;
+  color: #787882;
+  margin-top: 24rpx;
 }
 
 .center {
@@ -114,14 +114,14 @@ view, input, textarea, button, navigator {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16rpx;
+  gap: 18rpx;
 }
 
 .row-start {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 16rpx;
+  gap: 18rpx;
 }
 
 .row > view,
@@ -134,23 +134,93 @@ view, input, textarea, button, navigator {
   min-width: 0;
 }
 
-/* Single-Layer Architectural Hairline Sheet (Zero Card-in-Card) */
+/* ==========================================================================
+   Gallery Surfaces (Single Elevation: Soft Floating Shadow OR Matte Obsidian)
+   ========================================================================== */
 .sheet,
 .card {
   background: #FFFFFF;
-  border: 1rpx solid #E4E4E7;
-  border-radius: 20rpx;
+  border: none;
+  border-radius: 28rpx;
+  box-shadow: 0 4rpx 28rpx rgba(17, 17, 19, 0.045);
   overflow: hidden;
-  margin-bottom: 24rpx;
+  margin-bottom: 28rpx;
 }
 
-.card-padded {
-  padding: 32rpx;
+.obsidian-card {
+  background: #111113;
+  color: #F8F7F4;
+  border: none;
+  border-radius: 32rpx;
+  box-shadow: 0 24rpx 52rpx -20rpx rgba(17, 17, 19, 0.36);
+  overflow: hidden;
+  margin-bottom: 30rpx;
+}
+
+.obsidian-title {
+  font-size: 36rpx;
+  font-weight: 600;
+  line-height: 1.32;
+  letter-spacing: -0.02em;
+  color: #F8F7F4;
+  overflow-wrap: break-word;
+}
+
+.obsidian-sub {
+  font-size: 24rpx;
+  line-height: 1.55;
+  color: #A1A1AA;
+  margin-top: 8rpx;
+}
+
+.obsidian-seal {
+  width: 18rpx;
+  height: 18rpx;
+  background: #C83E2B;
+  border-radius: 4rpx;
+  flex-shrink: 0;
+  margin-top: 8rpx;
+}
+
+.obsidian-btn-light {
+  width: 100%;
+  height: 88rpx;
+  line-height: 88rpx;
+  padding: 0 32rpx;
+  margin: 0;
+  border-radius: 18rpx;
+  background: #F8F7F4;
+  color: #111113;
+  border: none;
+  font-size: 28rpx;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+}
+
+.obsidian-btn-ghost {
+  width: 100%;
+  height: 84rpx;
+  line-height: 82rpx;
+  padding: 0 32rpx;
+  margin: 0;
+  border-radius: 18rpx;
+  background: #1A1A1E;
+  color: #F8F7F4;
+  border: 1rpx solid #2A2A2F;
+  font-size: 27rpx;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
 }
 
 .sheet-head {
-  padding: 24rpx 32rpx;
-  border-bottom: 1rpx solid #E4E4E7;
+  padding: 30rpx 36rpx 24rpx;
+  border-bottom: 1rpx solid #E6E4DE;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -158,41 +228,30 @@ view, input, textarea, button, navigator {
 }
 
 .sheet-head-stack {
-  padding: 28rpx 32rpx 24rpx;
-  border-bottom: 1rpx solid #E4E4E7;
+  padding: 32rpx 36rpx 26rpx;
+  border-bottom: 1rpx solid #E6E4DE;
 }
 
 .sheet-body {
-  padding: 28rpx 32rpx;
+  padding: 32rpx 36rpx;
 }
 
 .sheet-foot {
-  padding: 24rpx 32rpx;
-  border-top: 1rpx solid #E4E4E7;
+  padding: 26rpx 36rpx 32rpx;
+  border-top: 1rpx solid #E6E4DE;
 }
 
 .sheet-band {
-  padding: 18rpx 32rpx;
-  background: #F4F4F5;
-  border-bottom: 1rpx solid #E4E4E7;
+  padding: 20rpx 36rpx;
+  background: #EFECE6;
   font-size: 24rpx;
-  line-height: 1.55;
-  color: #52525B;
-}
-
-.sheet-band-top {
-  border-bottom: none;
-  border-top: 1rpx solid #E4E4E7;
-}
-
-.sheet-divider-list {
-  display: flex;
-  flex-direction: column;
+  line-height: 1.6;
+  color: #4A4A52;
 }
 
 .sheet-divider-row {
-  padding: 24rpx 32rpx;
-  border-bottom: 1rpx solid #E4E4E7;
+  padding: 28rpx 36rpx;
+  border-bottom: 1rpx solid #E6E4DE;
 }
 
 .sheet-divider-row:last-child {
@@ -200,11 +259,12 @@ view, input, textarea, button, navigator {
 }
 
 .sheet-vermilion {
-  border-color: #F3CCC6;
+  box-shadow: 0 4rpx 28rpx rgba(200, 62, 43, 0.08);
 }
 
 .sheet-danger {
-  border-color: #F5C2C0;
+  border: 1rpx solid #F2C1BD;
+  box-shadow: none;
 }
 
 /* Section Heading Outside Sheet */
@@ -213,69 +273,80 @@ view, input, textarea, button, navigator {
   align-items: center;
   justify-content: space-between;
   gap: 16rpx;
-  margin: 32rpx 0 16rpx;
+  margin: 40rpx 0 18rpx;
 }
 
 .section-head-title {
-  font-size: 30rpx;
+  font-size: 31rpx;
   font-weight: 600;
-  color: #141416;
-  letter-spacing: -0.01em;
+  color: #111113;
+  letter-spacing: -0.015em;
 }
 
-/* Hairline Rectangular Badges (No Decorative Dots, No Rainbow Pills) */
+/* ==========================================================================
+   Borderless Editorial Status Typography (Zero Boxy Tag Clutter)
+   ========================================================================== */
 .badge,
 .pill {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
   flex-shrink: 0;
-  padding: 4rpx 14rpx;
-  border-radius: 8rpx;
-  font-size: 22rpx;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  font-size: 23rpx;
   font-weight: 500;
   line-height: 1.4;
   white-space: nowrap;
-  background: #F4F4F5;
-  color: #52525B;
-  border: 1rpx solid #E4E4E7;
+  color: #4A4A52;
+}
+
+.pill {
+  color: #787882;
 }
 
 .badge-sage,
 .pill-sage {
-  background: #ECF7F1;
-  color: #1F6F4A;
-  border-color: #C3E5D3;
+  color: #1E6B47;
 }
 
 .badge-amber,
 .pill-amber {
-  background: #FEF6EC;
-  color: #9A5B13;
-  border-color: #F3D9B6;
+  color: #945714;
 }
 
 .badge-terracotta,
 .pill-terracotta,
 .badge-vip {
-  background: #FDF2F0;
   color: #C83E2B;
-  border-color: #F3CCC6;
 }
 
 .badge-danger {
-  background: #FEF2F2;
   color: #B42318;
-  border-color: #F5C2C0;
 }
 
-/* Tactile Buttons (Swiss Graphite Primary / Crisp Hairline Secondary) */
+/* On Obsidian dark cards, keep status text luminous */
+.obsidian-card .badge {
+  color: #F8F7F4;
+}
+
+.obsidian-card .badge-terracotta,
+.obsidian-card .badge-vip {
+  color: #F0CBC4;
+}
+
+.obsidian-card .badge-sage {
+  color: #C6E2D2;
+}
+
+/* Tactile Obsidian & Gallery Buttons */
 button::after {
   border: none;
 }
 
 button[disabled] {
-  opacity: 0.45;
+  opacity: 0.42;
 }
 
 .primary,
@@ -283,12 +354,12 @@ button[disabled] {
 .soft-button,
 .danger-button {
   width: 100%;
-  height: 84rpx;
-  line-height: 84rpx;
-  padding: 0 28rpx;
+  height: 88rpx;
+  line-height: 88rpx;
+  padding: 0 32rpx;
   margin: 0;
-  border-radius: 14rpx;
-  font-size: 27rpx;
+  border-radius: 18rpx;
+  font-size: 28rpx;
   font-weight: 600;
   display: flex;
   align-items: center;
@@ -298,54 +369,55 @@ button[disabled] {
 }
 
 .primary {
-  background: #141416;
-  color: #FFFFFF;
+  background: #111113;
+  color: #F8F7F4;
   border: none;
 }
 
 .secondary {
   background: #FFFFFF;
-  color: #141416;
-  border: 1rpx solid #D4D4D8;
+  color: #111113;
+  border: 1rpx solid #D4D1C8;
   font-weight: 500;
 }
 
 .soft-button {
-  background: #F4F4F5;
-  color: #141416;
-  border: 1rpx solid #E4E4E7;
+  background: #EFECE6;
+  color: #111113;
+  border: none;
   font-weight: 500;
 }
 
 .danger-button {
   background: #FFFFFF;
   color: #B42318;
-  border: 1rpx solid #F5C2C0;
+  border: 1rpx solid #F2C1BD;
   font-weight: 500;
 }
 
 .btn-stack {
   display: flex;
   flex-direction: column;
-  gap: 16rpx;
+  gap: 18rpx;
 }
 
 .btn-gap-top {
-  margin-top: 20rpx;
+  margin-top: 24rpx;
 }
 
 .icon-square-btn {
-  width: 72rpx;
-  height: 72rpx;
-  min-width: 72rpx;
+  width: 76rpx;
+  height: 76rpx;
+  min-width: 76rpx;
   padding: 0;
   margin: 0;
-  border-radius: 14rpx;
+  border-radius: 50%;
   background: #FFFFFF;
-  border: 1rpx solid #D4D4D8;
-  color: #141416;
-  font-size: 26rpx;
-  font-weight: 600;
+  border: none;
+  box-shadow: 0 4rpx 20rpx rgba(17, 17, 19, 0.055);
+  color: #111113;
+  font-size: 28rpx;
+  font-weight: 500;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -353,14 +425,14 @@ button[disabled] {
 }
 
 .refresh-button {
-  height: 56rpx;
-  line-height: 54rpx;
-  padding: 0 20rpx;
+  height: 58rpx;
+  line-height: 58rpx;
+  padding: 0 22rpx;
   margin: 0;
-  border-radius: 10rpx;
-  background: #FFFFFF;
-  border: 1rpx solid #D4D4D8;
-  color: #141416;
+  border-radius: 999rpx;
+  background: #EFECE6;
+  border: none;
+  color: #111113;
   font-size: 23rpx;
   font-weight: 500;
 }
@@ -370,7 +442,7 @@ button[disabled] {
   transform: scale(0.985);
 }
 
-/* Sticky Bottom Action Bar */
+/* Sticky Bottom Gallery Action Bar */
 .sticky-footer {
   position: fixed;
   left: 0;
@@ -378,14 +450,14 @@ button[disabled] {
   bottom: 0;
   z-index: 30;
   background: #FFFFFF;
-  border-top: 1rpx solid #E4E4E7;
-  padding: 20rpx 32rpx calc(20rpx + env(safe-area-inset-bottom));
+  border-top: 1rpx solid #E6E4DE;
+  padding: 22rpx 34rpx calc(22rpx + env(safe-area-inset-bottom));
 }
 
 .sticky-footer-row {
   display: flex;
   align-items: center;
-  gap: 16rpx;
+  gap: 18rpx;
 }
 
 .sticky-footer-row .secondary {
@@ -396,86 +468,84 @@ button[disabled] {
   flex: 1.4;
 }
 
-/* Editorial Callout & Status Notice */
+/* Calm Stone Notice (No Decorative Left Bar per Craft Floor) */
 .editorial-bar {
-  border-left: 4rpx solid #141416;
-  background: #F4F4F5;
-  padding: 20rpx 24rpx;
+  background: #EFECE6;
+  border-radius: 20rpx;
+  padding: 24rpx 28rpx;
   font-size: 25rpx;
-  line-height: 1.55;
-  color: #52525B;
-  margin-bottom: 24rpx;
-  border-radius: 0 8rpx 8rpx 0;
+  line-height: 1.62;
+  color: #4A4A52;
+  margin-bottom: 28rpx;
 }
 
 .tip {
   font-size: 24rpx;
-  line-height: 1.55;
-  padding: 18rpx 22rpx;
-  border-radius: 12rpx;
-  background: #F4F4F5;
-  color: #52525B;
-  border: 1rpx solid #E4E4E7;
-  margin: 16rpx 0;
+  line-height: 1.6;
+  padding: 20rpx 24rpx;
+  border-radius: 16rpx;
+  background: #EFECE6;
+  color: #4A4A52;
+  margin: 18rpx 0;
 }
 
 .tip-amber {
-  background: #FEF6EC;
-  color: #9A5B13;
-  border-color: #F3D9B6;
+  background: #FCF5EB;
+  color: #945714;
 }
 
 .tip-sage {
-  background: #ECF7F1;
-  color: #1F6F4A;
-  border-color: #C3E5D3;
+  background: #EEF6F1;
+  color: #1E6B47;
 }
 
-/* Empty State Sheet */
+/* Empty State Gallery Sheet */
 .empty-card {
   background: #FFFFFF;
-  border: 1rpx solid #E4E4E7;
-  border-radius: 20rpx;
-  padding: 48rpx 32rpx;
+  border: none;
+  border-radius: 28rpx;
+  box-shadow: 0 4rpx 28rpx rgba(17, 17, 19, 0.045);
+  padding: 56rpx 36rpx;
   text-align: center;
-  margin-bottom: 24rpx;
+  margin-bottom: 28rpx;
 }
 
 .empty {
-  padding: 40rpx 32rpx;
+  padding: 44rpx 36rpx;
   text-align: center;
-  color: #71717A;
+  color: #787882;
   font-size: 25rpx;
-  line-height: 1.65;
+  line-height: 1.68;
 }
 
 .empty.compact {
-  padding: 28rpx 32rpx;
+  padding: 32rpx 36rpx;
 }
 
-/* Hairline Quick Ledger List & Privacy Clauses */
+/* Floating Gallery Quick Ledger List */
 .quick-list {
   background: #FFFFFF;
-  border: 1rpx solid #E4E4E7;
-  border-radius: 20rpx;
+  border: none;
+  border-radius: 28rpx;
+  box-shadow: 0 4rpx 28rpx rgba(17, 17, 19, 0.045);
   overflow: hidden;
-  margin-bottom: 24rpx;
+  margin-bottom: 28rpx;
 }
 
 .quick-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16rpx;
+  gap: 18rpx;
   width: 100%;
   margin: 0;
-  padding: 26rpx 32rpx;
+  padding: 30rpx 36rpx;
   background: #FFFFFF;
   border: none;
-  border-bottom: 1rpx solid #E4E4E7;
+  border-bottom: 1rpx solid #E6E4DE;
   border-radius: 0;
   text-align: left;
-  line-height: 1.4;
+  line-height: 1.45;
 }
 
 .quick-row:last-child {
@@ -485,20 +555,20 @@ button[disabled] {
 .quick-row-main {
   display: flex;
   flex-direction: column;
-  gap: 4rpx;
+  gap: 6rpx;
   flex: 1;
   min-width: 0;
 }
 
 .quick-title {
-  font-size: 28rpx;
+  font-size: 29rpx;
   font-weight: 600;
-  color: #141416;
+  color: #111113;
 }
 
 .quick-sub {
   font-size: 23rpx;
-  color: #71717A;
+  color: #787882;
 }
 
 .quick-row.is-alert .quick-sub {
@@ -509,99 +579,69 @@ button[disabled] {
 .quick-row-right {
   display: flex;
   align-items: center;
-  gap: 12rpx;
+  gap: 14rpx;
   flex-shrink: 0;
 }
 
 .quick-count {
-  min-width: 38rpx;
-  height: 38rpx;
-  line-height: 38rpx;
-  padding: 0 10rpx;
-  border-radius: 8rpx;
-  background: #FDF2F0;
-  border: 1rpx solid #F3CCC6;
-  color: #C83E2B;
-  font-size: 22rpx;
+  font-size: 23rpx;
   font-weight: 600;
-  text-align: center;
+  color: #C83E2B;
   font-variant-numeric: tabular-nums;
 }
 
 .quick-arrow {
   font-size: 32rpx;
-  color: #71717A;
+  color: #787882;
   line-height: 1;
 }
 
 /* Privacy Trust Ledger & Standalone Row */
 .trust-ledger-item {
-  padding: 28rpx 32rpx;
-  border-bottom: 1rpx solid #E4E4E7;
+  padding: 32rpx 36rpx;
+  border-bottom: 1rpx solid #E6E4DE;
 }
 
 .trust-ledger-item:last-child {
   border-bottom: none;
 }
 
-.trust-item-head {
-  display: flex;
-  align-items: center;
-  gap: 14rpx;
-  margin-bottom: 10rpx;
-}
-
-.trust-index {
-  width: 40rpx;
-  height: 40rpx;
-  border-radius: 8rpx;
-  background: #F4F4F5;
-  border: 1rpx solid #E4E4E7;
-  color: #141416;
-  font-size: 21rpx;
-  font-weight: 600;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
 .trust-item-title {
   font-size: 29rpx;
   font-weight: 600;
-  color: #141416;
+  color: #111113;
+  margin-bottom: 10rpx;
 }
 
 .trust-item-body {
   font-size: 25rpx;
-  line-height: 1.65;
-  color: #52525B;
-  padding-left: 54rpx;
+  line-height: 1.7;
+  color: #4A4A52;
 }
 
 .standalone-link-btn {
   width: 100%;
-  margin: 0 0 24rpx;
-  padding: 28rpx 32rpx;
+  margin: 0 0 28rpx;
+  padding: 30rpx 36rpx;
   background: #FFFFFF;
-  border: 1rpx solid #E4E4E7;
-  border-radius: 20rpx;
+  border: none;
+  border-radius: 28rpx;
+  box-shadow: 0 4rpx 28rpx rgba(17, 17, 19, 0.045);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 27rpx;
+  font-size: 28rpx;
   font-weight: 500;
-  color: #141416;
+  color: #111113;
   line-height: 1.4;
 }
 
 .service-note {
   text-align: center;
   font-size: 22rpx;
-  line-height: 1.6;
-  color: #71717A;
-  margin: 28rpx 0 8rpx;
+  line-height: 1.65;
+  color: #787882;
+  margin: 32rpx 0 10rpx;
 }
 
 @media (prefers-reduced-motion: reduce) {

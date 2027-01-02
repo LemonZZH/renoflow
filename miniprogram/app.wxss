@@ -1,6 +1,6 @@
 /* ==========================================================================
-   RenoFlow Mini Program Stylesheet Entry · Synced to root DESIGN.md
-   Swiss Graphite (#141416) × Pure White (#FFFFFF / #F6F6F7) × Vermilion (#C83E2B)
+   RenoFlow Mini Program Stylesheet Entry · Synced to root DESIGN.md v2
+   Obsidian Gallery (#111113) × Warm Paper (#FFFFFF / #F5F4F1) × Vermilion (#C83E2B)
    ========================================================================== */
 
 @import './styles/base.wxss';

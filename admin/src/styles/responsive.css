@@ -349,7 +349,7 @@ h1, h2, h3, .ant-page-header-heading-title, .login-story-copy h1, .login-card-he
 
 @media (hover: hover) and (pointer: fine) {
   .metric-card:hover {
-    background: var(--surface-subtle);
+    background: var(--obsidian-elevated);
   }
 
   .rf-trace-pill-btn:hover {
@@ -358,13 +358,13 @@ h1, h2, h3, .ant-page-header-heading-title, .login-story-copy h1, .login-card-he
   }
 
   .customer-project-card:hover {
-    border-color: var(--accent-border);
-    background: #FFFFFF;
+    background: var(--surface);
+    box-shadow: var(--shadow-md);
   }
 
   .customer-project-card:hover footer {
-    background: var(--accent-soft);
-    border-color: var(--accent-border);
+    background: var(--obsidian);
+    color: var(--obsidian-ink);
   }
 }
 
@@ -391,7 +391,7 @@ h1, h2, h3, .ant-page-header-heading-title, .login-story-copy h1, .login-card-he
   }
 
   .metric-card {
-    border-bottom: 1px solid var(--line);
+    border-bottom: 1px solid var(--obsidian-line);
   }
 
   .obs-metrics-grid {
@@ -399,7 +399,7 @@ h1, h2, h3, .ant-page-header-heading-title, .login-story-copy h1, .login-card-he
   }
 
   .obs-metric-tile {
-    border-bottom: 1px solid var(--line);
+    border-bottom: 1px solid var(--obsidian-line);
   }
 }
 

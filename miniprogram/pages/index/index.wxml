@@ -1,15 +1,18 @@
 <view class="page">
-  <!-- Top Brand Header (Stitch 01-home) -->
+  <!-- Top Editorial Brand Header (Obsidian Gallery) -->
   <view class="app-header">
     <view class="flex-1">
-      <view class="brand">RenoFlow · 我的家</view>
-      <view class="brand-sub">透明可查的装修交付档案</view>
+      <view class="brand-mark-row">
+        <view class="brand-seal-dot" />
+        <view class="brand">RenoFlow · 我的家</view>
+      </view>
+      <view class="brand-sub">透明可查的私宅交付档案</view>
     </view>
     <view class="profile-mark">家</view>
   </view>
 
-  <!-- Primary Project Hero Sheet -->
-  <view class="sheet">
+  <!-- Sculptural Matte Obsidian Residence Hero Card -->
+  <view class="obsidian-card">
     <view class="hero-sheet-top">
       <view wx:if="{{project}}">
         <view class="row-start">
@@ -26,15 +29,15 @@
         <view class="hero-address">支持文字描述、户型图与灵感参考，确认后为您建立专属装修档案。</view>
       </view>
 
-      <!-- 4-Stage Square-Badge Stepper -->
+      <!-- Minimalist Architectural 4-Stage Stepper -->
       <view class="stepper">
         <view class="stepper-item" wx:for="{{steps}}" wx:key="key">
-          <view class="stepper-dot {{item.state}}">{{item.mark}}</view>
+          <view class="stepper-dot {{item.state}}" />
           <view class="stepper-label {{item.state}}">{{item.label}}</view>
         </view>
       </view>
 
-      <!-- Big Tabular Progress & Graphite Track -->
+      <!-- Oversized Display Progress & Hairline Track -->
       <view wx:if="{{project && summary}}" class="progress-block">
         <view class="progress-heading">
           <view>
@@ -49,7 +52,7 @@
       </view>
     </view>
 
-    <!-- Edge-to-Edge 3-Column Hairline KPI Strip -->
+    <!-- Edge-to-Edge Dark Obsidian KPI Strip -->
     <view wx:if="{{project && summary}}" class="kpi-strip">
       <view class="kpi-cell">
         <view class="kpi-label">待推进</view>
@@ -65,19 +68,19 @@
       </view>
     </view>
 
-    <!-- Bottom Action Strip -->
-    <view class="sheet-body btn-stack">
+    <!-- Bottom Obsidian Action Strip (Luminous Paper Primary CTA) -->
+    <view class="obsidian-foot btn-stack">
       <block wx:if="{{project && summary}}">
-        <button class="primary" hover-class="button-hover" bindtap="openProject">
+        <button class="obsidian-btn-light" hover-class="button-hover" bindtap="openProject">
           <text>查看空间进度与详情</text>
           <text>→</text>
         </button>
-        <button class="secondary" hover-class="button-hover" bindtap="start" disabled="{{busy}}">
+        <button class="obsidian-btn-ghost" hover-class="button-hover" bindtap="start" disabled="{{busy}}">
           提交装修需求
         </button>
       </block>
       <block wx:else>
-        <button class="primary" hover-class="button-hover" bindtap="start" disabled="{{busy}}">
+        <button class="obsidian-btn-light" hover-class="button-hover" bindtap="start" disabled="{{busy}}">
           <text>提交装修需求</text>
           <text>→</text>
         </button>

@@ -28,29 +28,20 @@
     </button>
   </view>
 
-  <!-- Single-Sheet 3-Clause Hairline Trust Ledger -->
+  <!-- Single-Sheet 3-Clause Trust Ledger (No Decorative Numbers) -->
   <view class="sheet">
     <view class="trust-ledger-item">
-      <view class="trust-item-head">
-        <view class="trust-index">01</view>
-        <view class="trust-item-title">仅处理主动提交的资料</view>
-      </view>
+      <view class="trust-item-title">仅处理主动提交的资料</view>
       <view class="trust-item-body">仅接收您主动填写的文字、粘贴内容及选择的图片或聊天文件。绝不读取个人微信完整聊天记录，也不在页面加载时读取剪贴板。</view>
     </view>
 
     <view class="trust-ledger-item">
-      <view class="trust-item-head">
-        <view class="trust-index">02</view>
-        <view class="trust-item-title">AI 辅助整理与人工核对把关</view>
-      </view>
+      <view class="trust-item-title">AI 辅助整理与人工核对把关</view>
       <view class="trust-item-body">提交的文本与附件会经由部署方配置的 AI 服务做结构化整理，但所有立项、预算、工期与变更均须人工与您核对确认后生效。</view>
     </view>
 
     <view class="trust-ledger-item">
-      <view class="trust-item-head">
-        <view class="trust-index">03</view>
-        <view class="trust-item-title">营销与装修服务授权分离</view>
-      </view>
+      <view class="trust-item-title">营销与装修服务授权分离</view>
       <view class="trust-item-body">不授权营销不影响任何装修交付。即使曾授权生成脱敏案例草稿，您也可以在需求结果或项目详情中随时撤回并删除已有草稿。</view>
     </view>
   </view>

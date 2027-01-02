@@ -15,12 +15,12 @@ html, body {
 }
 
 .customer-shell ::selection, .login-page.is-customer ::selection {
-  background: rgba(20, 20, 22, 0.2);
-  color: #141416;
+  background: rgba(17, 17, 19, 0.16);
+  color: var(--ink);
 }
 
 .customer-shell, .login-page.is-customer {
-  caret-color: #C83E2B;
+  caret-color: var(--accent);
 }
 
 a {
@@ -97,10 +97,10 @@ h1, h2, h3, p {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #D4D4D8;
+  background: var(--line-strong);
   border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #71717A;
+  background: var(--muted);
 }

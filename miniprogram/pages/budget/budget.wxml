@@ -1,13 +1,14 @@
 <view class="page">
   <block wx:if="{{ledger}}">
-    <!-- Budget Hero Sheet (Stitch 09-budget) -->
-    <view class="sheet">
+    <!-- Obsidian Private-Banking Executive Ledger Card -->
+    <view class="obsidian-card">
       <view class="hero-sheet-top">
-        <view>
-          <view class="budget-total-num">{{totalLabel}}</view>
-          <view class="muted" style="margin-top: 6rpx;">
-            {{ledger.has_contract_budget ? '当前预估总价 · 含已确认变更' : '空间方案估算总价 · 签约后同步合同节点'}}
+        <view class="row-start">
+          <view class="flex-1">
+            <view class="muted">{{ledger.has_contract_budget ? '当前预估总价 · 含已确认变更' : '空间方案估算总价 · 签约后同步合同节点'}}</view>
+            <view class="budget-total-num" style="margin-top: 10rpx;">{{totalLabel}}</view>
           </view>
+          <view class="obsidian-seal" />
         </view>
 
         <view class="progress-block">
@@ -21,7 +22,7 @@
         </view>
       </view>
 
-      <!-- Edge-to-Edge 3-Column Hairline KPI Strip -->
+      <!-- Edge-to-Edge Dark Obsidian KPI Strip -->
       <view class="kpi-strip" style="border-bottom: none;">
         <view class="kpi-cell">
           <view class="kpi-label">{{ledger.has_contract_budget ? '合同基价' : '方案估算'}}</view>

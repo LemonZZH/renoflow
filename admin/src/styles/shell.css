@@ -654,15 +654,15 @@
 
 .ant-pro-card, .ant-pro-table-search, .ant-card {
   border-radius: var(--radius-lg);
-  border: 1px solid var(--line);
-  box-shadow: none;
+  border: none;
+  box-shadow: var(--shadow-sm);
   background: var(--surface);
 }
 
 .ant-pro-page-container .ant-page-header-heading-title {
-  font-size: 22px !important;
-  font-weight: 700 !important;
-  letter-spacing: -0.03em !important;
+  font-size: 24px !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.025em !important;
   color: var(--ink) !important;
 }
 
@@ -678,6 +678,7 @@
 
 .ant-btn {
   box-shadow: none;
+  border-radius: var(--radius-sm);
   transition: background-color var(--duration-ui) var(--ease-out), border-color var(--duration-ui) var(--ease-out), color var(--duration-ui) var(--ease-out), transform var(--duration-press) var(--ease-out);
 }
 
@@ -692,86 +693,81 @@
   color: var(--accent);
 }
 
+/* Borderless Editorial Status Typography (Zero Boxy Borders, Zero Decorative Dots) */
 .rf-status-badge {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
-  border-radius: 4px;
-  font-size: 12px;
+  padding: 0;
+  border-radius: 0;
+  font-size: 12.5px;
   font-weight: 500;
   line-height: 1.45;
   color: var(--ink-secondary);
-  background: var(--surface-recessed);
-  border: 1px solid var(--line);
+  background: transparent;
+  border: none;
   white-space: nowrap;
 }
 
 .rf-status-badge.is-success {
   color: var(--success);
-  background: var(--success-soft);
-  border-color: #C3E5D3;
+  background: transparent;
+  border: none;
 }
 
 .rf-status-badge.is-warning {
   color: var(--warning);
-  background: var(--warning-soft);
-  border-color: #F3D9B6;
+  background: transparent;
+  border: none;
 }
 
 .rf-status-badge.is-danger {
   color: var(--danger);
-  background: var(--danger-soft);
-  border-color: #F5C2C0;
+  background: transparent;
+  border: none;
 }
 
 .rf-role-badge, .rf-audit-action, .rf-meta-chip, .rf-verdict-chip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 2px 8px;
-  border-radius: 5px;
+  gap: 6px;
+  padding: 2px 9px;
+  border-radius: 6px;
   font-size: 12px;
   font-weight: 500;
   line-height: 1.5;
   background: var(--surface-recessed);
-  border: 1px solid var(--line);
+  border: none;
   color: var(--ink-secondary);
   white-space: nowrap;
 }
 
 .rf-role-badge.is-admin {
-  background: #141416;
-  border-color: #141416;
-  color: #FFFFFF;
+  background: var(--obsidian);
+  color: var(--obsidian-ink);
 }
 
 .rf-role-badge.is-pm, .rf-role-badge.is-designer {
   background: var(--accent-soft);
-  border-color: var(--accent-border);
   color: var(--accent);
 }
 
 .rf-audit-action.is-accent, .rf-meta-chip.is-accent {
   background: var(--accent-soft);
-  border-color: var(--accent-border);
   color: var(--accent);
 }
 
 .rf-audit-action.is-success, .rf-verdict-chip.is-verified {
   background: var(--success-soft);
-  border-color: #C3E5D3;
   color: var(--success);
 }
 
 .rf-meta-chip.is-warn, .rf-verdict-chip.is-warn {
   background: var(--warning-soft);
-  border-color: #F3D9B6;
   color: var(--warning);
 }
 
 .rf-audit-action.is-danger, .rf-meta-chip.is-danger, .rf-verdict-chip.is-danger {
   background: var(--danger-soft);
-  border-color: #F5C2C0;
   color: var(--danger);
 }
 
@@ -803,35 +799,31 @@
 }
 
 .ant-tag {
-  border-radius: 5px;
+  border-radius: 6px;
   font-size: 12px;
   font-weight: 500;
-  border-color: var(--line);
+  border: none;
   background: var(--surface-recessed);
   color: var(--ink-secondary);
 }
 
 .ant-tag-blue, .ant-tag-geekblue, .ant-tag-cyan, .ant-tag-purple, .ant-tag-processing, .ant-tag-orange, .ant-tag-gold {
   background: var(--accent-soft);
-  border-color: var(--accent-border);
   color: var(--accent);
 }
 
 .ant-tag-green, .ant-tag-success {
   background: var(--success-soft);
-  border-color: #C3E5D3;
   color: var(--success);
 }
 
 .ant-tag-warning {
   background: var(--warning-soft);
-  border-color: #F3D9B6;
   color: var(--warning);
 }
 
 .ant-tag-red, .ant-tag-error {
   background: var(--danger-soft);
-  border-color: #F5C2C0;
   color: var(--danger);
 }
 
