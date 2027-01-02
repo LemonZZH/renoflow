@@ -10,7 +10,8 @@
 
 | 维度 | 已验证指标 | 证据与复现入口 |
 | --- | --- | --- |
-| **自动化测试与 CI** | **139 / 139** 后端 `pytest`（9 领域 / **75 条路由**零冲突，含空间 Copilot 双轨、户型图识图建 3D、A/B 方案、MCP 7 工具 RBAC）+ 微信小程序 7 页编译与 5 组业务单测 + 前端 Biome / TypeScript / `unslop-anything` 0 findings | [`scripts/verify-local.sh`](scripts/verify-local.sh) · [`.github/workflows/ci.yml`](.github/workflows/ci.yml) |
+| **自动化测试与 CI** | **142 / 142** 后端 `pytest`（**11 领域 / 85 条路由**零冲突，含预算资金台账、整改闭环 RBAC、空间 Copilot 双轨、户型图建 3D、A/B 方案、MCP 7 工具）+ **微信小程序 11 页编译与 6 组业务/语音单测** + 前端 Biome / TypeScript / `unslop-anything` 0 findings | [`scripts/verify-local.sh`](scripts/verify-local.sh) · [`.github/workflows/ci.yml`](.github/workflows/ci.yml) |
+| **微信小程序全周期闭环（11 页 · 4 Tab）** | 基于 Gemini 深度竞品调研与 **Google Stitch 11 屏统一设计**（`DESIGN.md` 瑞士石墨黑单层细线账本），覆盖：**AI 装修避坑与工艺顾问**（混合 RAG + `[文档 p.页码]` 引用核验）、**预算与资金台账**（合同基价 + 变更自动滚入 + 分期里程碑）、**验收与整改闭环 Snag List**（复验销项 / 退回重改 / 自拍上报）、**新家数字护照**（10 年隐蔽维保 + 6 规则校核 + 一键复制摘要） | [`miniprogram/app.json`](miniprogram/app.json) · [`docs/research/miniprogram-deep-research-20270102.md`](docs/research/miniprogram-deep-research-20270102.md) |
 | **3D/2D 空间孪生与 6 规则校核** | **23 款程序化 PBR 家具** + 第一人称漫游 & 06:00–18:00 日照/夜景灯光 + **6 种实时 PBR 地材（含 5% 损耗算量）** + **2D/3D 拆改隔墙（承重外墙保护）** + 2D 毫米拖拽调尺寸/测距 + 标准 **`.GLB` 3D 导出** & **BOQ CSV 报价表导出** + **6 规则确定性安全校核** + 多方案 **A/B 快照对比** | [`admin/src/components/SpatialTwin3D.tsx`](admin/src/components/SpatialTwin3D.tsx) · [`server/app/services/spatial_validator.py`](server/app/services/spatial_validator.py) |
 | **Spatial Copilot & 户型图建 3D** | **自然语言 3D 空间 Copilot**（`POST /spatial-plan/ai-command`，4 复合指令快路径 **`2.37 ms`** + 复杂口语 LLM 1-shot 修复兜底 + 6 规则安全闸门）；**户型图上传建 3D**（`POST /spatial-plan/import-floorplan`，VLM + 图幅比例模板双轨，防碰撞 SKU 装配评测 **5/5 均达 100 分**、面积误差 `0.0%–0.2%`） | [`server/app/services/spatial_copilot.py`](server/app/services/spatial_copilot.py) · [`docs/eval/floorplan-import-eval-20261229.md`](docs/eval/floorplan-import-eval-20261229.md) |
 | **效果图、甘特图与交付手册** | 效果图工作室支持 **3D 底图 ↔ 实景卷帘对比滑块** + **360° 全景环视**；任务页内置 **52 天标准施工工序甘特图与关键路径**；**《新家竣工交付与 10 年隐蔽工程维保手册》**（`GET /handover-dossier`）员工/业主双端可用 | [`admin/src/components/studio/BeforeAfterCompare.tsx`](admin/src/components/studio/BeforeAfterCompare.tsx) · [`admin/src/components/studio/ConstructionGantt.tsx`](admin/src/components/studio/ConstructionGantt.tsx) |
@@ -29,16 +30,16 @@
 ```mermaid
 flowchart TB
   subgraph Clients["端侧与生态入口"]
-    MP["原生微信小程序 (7 页客户端 · wx.login)"]
+    MP["原生微信小程序 (11 页 4-Tab · AI顾问/预算/整改/维保护照 · wx.login)"]
     ADMIN["Ant Design Pro v6 / Umi Max (公司后台 · 客户体验工作台)"]
     MCPCLIENT["外部 AI 客户端 (Claude / Cursor · MCP 2025-03-26 HTTP/stdio)"]
   end
 
   NGINX["Nginx 同源反向代理 (/api 转发 · 静态托管 · SSE 禁缓冲)"]
 
-  subgraph API["FastAPI 应用层 (8 领域路由 + 全链路 Trace + 预算/护栏)"]
+  subgraph API["FastAPI 应用层 (11 领域 85 路由 + 全链路 Trace + 预算/护栏)"]
     TRACE["X-Trace-Id 中间件 (ContextVar 传播 · 结构化 JSON 日志)"]
-    ROUTERS["8 领域路由 (system / auth / intakes / projects / marketing / knowledge / observability / mcp)"]
+    ROUTERS["11 领域路由 (system / auth / intakes / projects / budget / snags / marketing / knowledge / observability / mcp / studio)"]
     GUARD["安全护栏 & 组织预算 (Prompt Injection 拦截 · RBAC 输出脱敏 · 日 Token 硬限额)"]
   end
 
@@ -91,11 +92,15 @@ PC 员工端（**RenoFlow Pro Studio**）遵循 [`DESIGN.md`](DESIGN.md) **瑞�
 | **主卧（1.8m 原木床 + 通顶衣柜）** | **生活阳台（洗烘一体塔 + 实木摇椅）** |
 | ![主卧效果图样板](docs/assets/renders/bedroom-render.jpg) | ![生活阳台效果图样板](docs/assets/renders/balcony-render.jpg) |
 
-### 2. 业主端温暖交付门户 & 3D 新家进度漫游（`/customer/projects/:id`）
+### 2. 业主端交付门户 & 原生微信小程序（11 页 · 4 Tab · Stitch 高定）
 
-PC 业主端与微信小程序（**RenoFlow · 我的家**）采用完全独立的温暖亚麻米白 + 赤陶 + 森绿居住视觉体系，提供 4 阶段装修旅程条、3D 日光户型漫游与待确认变更透明审批：
+PC 业主门户（`/customer/projects/:id`）与原生微信小程序（**RenoFlow · 我的家**）与员工端共享 [`DESIGN.md`](DESIGN.md) **瑞士石墨黑（`#141416`）× 极净白浅灰（`#FFFFFF`/`#F6F6F7`）× 建筑朱砂红（`#C83E2B` ≤ 5%）** 单一设计源，采用单层 `1px` 建筑细线账本与零嵌套卡片布局，覆盖 **4 阶段装修旅程、6 房间平面细线网格、A/B 预算对比、效果图 360° 全景、AI 避坑顾问（RAG 引用溯源）、预算与分期资金台账、验收整改闭环（Snag List）与新家 10 年隐蔽维保护照**：
 
-![业主端温暖门户与 3D 施工沙盘](docs/assets/customer-home-3d-portal.png)
+![业主端门户与 3D 施工沙盘](docs/assets/customer-home-3d-portal.png)
+
+| 小程序核心交付（首页 / 项目空间总览 / 需求登记） | 小程序 v2 扩容（AI 顾问 / 资金台账 / 验收整改 / 数字护照） |
+| :---: | :---: |
+| ![微信小程序核心交付 3 屏](docs/assets/miniprogram-core-screens.jpg) | ![微信小程序 v2 四大核心模块](docs/assets/miniprogram-v2-screens.jpg) |
 
 ### 3. 知识库 RAG 多轮对话、工具轨迹与原文引用溯源（`/knowledge`）
 
@@ -168,7 +173,7 @@ npm test  # 任务进度与今日待办的纯逻辑检查
 npm run check:wechat
 ```
 
-在微信开发者工具中导入 `miniprogram/`（其中 `project.config.json` 指向 `dist/`）。七个页面均已实现：我的家、需求表单、提交结果、我的项目、项目详情、变更申请、资料与隐私。构建会检查每页 TS/WXML/JSON 与 JS 输出是否存在。
+在微信开发者工具中导入 `miniprogram/`（其中 `project.config.json` 指向 `dist/`）。**11 个页面（底部 4 Tab：`我的家 / 装修项目 / AI 顾问 / 我的`）** 均已实现并按 Google Stitch + [`DESIGN.md`](DESIGN.md) 完成统一重设计：我的家、需求表单（含 Whisper 语音转写）、提交结果、我的项目、项目详情（6 房间平面细线网格 / A/B 方案对比 / 3 分段空间检查器 / 效果图与 360° 全景 / 52 天甘特图 / 工地巡检）、工程变更、**AI 装修避坑顾问（RAG 引用溯源）**、**预算与资金台账**、**验收与整改闭环（Snag List）**、**新家数字护照（10 年隐蔽维保）**、我的与隐私边界。构建会检查每页 TS/WXML/JSON、TabBar 图标与 JS 输出是否存在。
 
 - 编辑 `utils/config.ts` 的 `API_BASE`：本次后端为 `http://localhost:8011`，也可通过后台同源地址 `http://localhost:4188` 访问。修改后重新构建。该值是源码配置，不读取根目录 `.env`。
 - 模拟器的 localhost 指电脑；真机的 localhost 指手机。局域网调试须使用电脑 LAN IP、同一网络、开放端口，并仅在开发工具调试设置中关闭合法域名校验。发布必须使用配置过的 HTTPS request / uploadFile / downloadFile 域名。
@@ -263,7 +268,9 @@ make help            # 查看全部快捷命令
 - **[家装业务规划与领域模型](docs/BUSINESS_DOMAIN.md)**（16 实体 ERD、审批与变更状态机、5 角色 RBAC 矩阵、3D 空间沙盘业务设计）
 - **[3D 拍板→效果图、隐蔽工程 X-Ray 与 AI 工地巡检架构](docs/RENDER_AND_INSPECTION_ARCHITECTURE.md)**（31 SKU 产品库 BOM、多房间风格一致性、6 大隐蔽系统 5–10 年维保档案、VIP 云监理分层与隐私脱敏）
 - **[开源 Fork 与垂直行业二开指南](docs/FORK_AND_CUSTOMIZE.md)**（6 步改造成齿科/律所/定制家具/工程监理等高信任 AI 协作系统）
-- **[双端 UI 设计系统与 3D 空间交互规范](docs/UI_DESIGN_SYSTEM.md)**（员工精密工程蓝 vs 业主温暖居住米白赤陶 + Three.js 3D 沙盘与 WebGL 降级）
+- **[统一设计系统规范（SSoT）](DESIGN.md)**（Swiss Graphite 瑞士石墨黑 × 极净白 × 建筑朱砂红 ≤ 5%，PC 与微信小程序共享单一 Token 源）
+- **[微信小程序竞品深度调研与功能演进方案](docs/research/miniprogram-deep-research-20270102.md)**（国内头部家装小程序 × 海外业主门户对标、4 大 P0 闭环架构、API 契约与 Stitch 设计简报）
+- **[双端 UI 设计系统与 3D 空间交互规范](docs/UI_DESIGN_SYSTEM.md)**（双端信息架构 + Three.js 3D 沙盘交互与 WebGL 降级）
 - [工程故障复盘与可观测性说明](docs/POSTMORTEM.md)（6 起真实故障闭环 + 已验证指标口径）
 - [LangGraph 1.x HITL 审批流对比实验](docs/LANGGRAPH_COMPARISON.md)（原生状态机 vs LangGraph 100 轮基准与选型矩阵）
 - [Agent、RAG 与多模态评测基线](docs/eval/README.md)（[Agent 基线](docs/eval/agent-eval-20261201.md) / [RAG 检索](docs/eval/rag-eval-20261216.md) / [RAG 生成](docs/eval/rag-gen-eval-20261216.md) / [图文 VLM](docs/eval/vision-eval-20261216.md) / [工地视觉巡检](docs/eval/site-vision-eval-20261217.md) / [Whisper ASR](docs/eval/asr-eval-20261217.md) / [二阶段语义护栏](docs/eval/semantic-guardrail-eval-20261217.md) / [50 并发压测](docs/eval/concurrency-bench-20261217.md)）
