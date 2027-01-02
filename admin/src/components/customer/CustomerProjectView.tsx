@@ -36,6 +36,9 @@ import {
 } from './CustomerPrimitives';
 
 const SpatialTwin3D = lazy(() => import('@/components/SpatialTwin3D'));
+const SmartProposalPanel = lazy(
+  () => import('@/components/studio/SmartProposalPanel'),
+);
 const RenderStudioPanel = lazy(
   () => import('@/components/studio/RenderStudioPanel'),
 );
@@ -167,6 +170,24 @@ export default function CustomerProjectView({ id }: { id: string }) {
             editable={false}
             token={token}
             detail={d}
+          />
+        </Suspense>
+      </section>
+
+      <section
+        className="rf-customer-studio-section"
+        id="customer-proposals-section"
+      >
+        <Suspense
+          fallback={
+            <CustomerStudioFallback text="正在加载您的专属落地与工艺平替方案…" />
+          }
+        >
+          <SmartProposalPanel
+            projectId={id}
+            token={token}
+            theme="customer"
+            userRole="customer"
           />
         </Suspense>
       </section>

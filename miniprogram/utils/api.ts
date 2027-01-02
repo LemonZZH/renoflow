@@ -962,3 +962,57 @@ export function getHandoverDossier(
     "GET",
   );
 }
+
+export type ProposalCraftInterception = {
+  craft_code: string;
+  original_element: string;
+  verdict: string;
+  verdict_label: string;
+  reason: string;
+  fallback_title: string;
+  surcharge_yuan: number;
+  extra_days: number;
+  citation: string;
+};
+
+export type ProposalClientPriceView = {
+  price_visible: boolean;
+  price_mode: string;
+  display_price_yuan: number | null;
+  display_range_min_yuan: number | null;
+  display_range_max_yuan: number | null;
+  display_price_label: string;
+  boq_visible: boolean;
+  disclaimer: string;
+  validity_days: number;
+};
+
+export type DesignProposalItem = {
+  id: string;
+  variant_key: string;
+  title: string;
+  summary: string;
+  style_name: string;
+  budget_tier: string;
+  price_release_status: string;
+  client_price_view: ProposalClientPriceView;
+  craft_interceptions: ProposalCraftInterception[];
+  citations: { citation: string; title?: string }[];
+  compliance_score: number;
+  status: string;
+};
+
+export type ProjectProposalsResponse = {
+  project_id: string;
+  price_display_mode: string;
+  proposals: DesignProposalItem[];
+};
+
+export function getProjectProposals(
+  projectId: string,
+): Promise<ProjectProposalsResponse> {
+  return request<ProjectProposalsResponse>(
+    `/projects/${projectId}/proposals`,
+    "GET",
+  );
+}

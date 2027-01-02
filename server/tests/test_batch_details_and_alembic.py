@@ -53,12 +53,21 @@ def test_alembic_head_includes_projection_mode_migration(tmp_path):
     cfg.set_main_option("script_location", str(server_dir / "alembic"))
     cfg.set_main_option("sqlalchemy.url", f"sqlite:///{db_file}")
 
-    # Run all Alembic migrations from scratch to head (20261225_0005)
+    # Run all Alembic migrations from scratch to head (20270102_0007)
     command.upgrade(cfg, "head")
 
     engine = create_engine(f"sqlite:///{db_file}")
     insp = inspect(engine)
-    assert "room_renders" in insp.get_table_names()
+    tables = set(insp.get_table_names())
+    assert "room_renders" in tables
+    for tbl in (
+        "company_stylebooks",
+        "craft_capabilities",
+        "organization_pricing_policies",
+        "design_proposals",
+        "render_audit_logs",
+    ):
+        assert tbl in tables, f"Missing migrated table {tbl}"
     cols = {c["name"] for c in insp.get_columns("room_renders")}
     assert "projection_mode" in cols
     engine.dispose()

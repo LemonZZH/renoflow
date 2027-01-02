@@ -991,3 +991,123 @@
   gap: 10rpx;
   flex: 1;
 }
+
+/* KB-Grounded Smart Proposals & Policy-Governed Pricing (Apple Liquid Glass) */
+.mp-proposal-list {
+  padding: 20rpx 28rpx 28rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
+}
+
+.mp-proposal-card {
+  padding: 24rpx;
+  border-radius: 28rpx;
+  background: #F5F5F7;
+  border: 1rpx solid #E8E8ED;
+}
+
+.mp-proposal-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14rpx;
+}
+
+.mp-proposal-title {
+  flex: 1;
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #1D1D1F;
+  line-height: 1.38;
+}
+
+.mp-proposal-summary {
+  margin-top: 12rpx;
+  font-size: 24rpx;
+  color: #6E6E73;
+  line-height: 1.6;
+}
+
+.mp-proposal-crafts {
+  margin-top: 16rpx;
+  padding: 18rpx 20rpx;
+  border-radius: 20rpx;
+  background: #FFFFFF;
+  border: 1rpx solid #E8E8ED;
+}
+
+.mp-proposal-crafts-title {
+  font-size: 23rpx;
+  font-weight: 600;
+  color: #1D1D1F;
+  margin-bottom: 12rpx;
+}
+
+.mp-proposal-craft-row {
+  padding-top: 12rpx;
+  margin-top: 12rpx;
+  border-top: 1rpx solid #E8E8ED;
+}
+
+.mp-proposal-craft-row:first-of-type {
+  padding-top: 0;
+  margin-top: 0;
+  border-top: none;
+}
+
+.mp-proposal-craft-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+
+.mp-proposal-craft-name {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #1D1D1F;
+}
+
+.mp-proposal-craft-tag {
+  font-size: 21rpx;
+  font-weight: 500;
+  color: #B86200;
+  background: #FFF5E5;
+  padding: 4rpx 12rpx;
+  border-radius: 999rpx;
+}
+
+.mp-proposal-craft-tag.is-blocked {
+  color: #D92D20;
+  background: #FDECEC;
+}
+
+.mp-proposal-craft-fallback {
+  margin-top: 6rpx;
+  font-size: 23rpx;
+  color: #424245;
+  line-height: 1.5;
+}
+
+.mp-proposal-price-box {
+  margin-top: 16rpx;
+  padding: 18rpx 20rpx;
+  border-radius: 20rpx;
+  background: #FFFFFF;
+  border: 1rpx solid #E8E8ED;
+}
+
+.mp-proposal-price-val {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #0071E3;
+}
+
+.mp-proposal-price-note {
+  margin-top: 6rpx;
+  font-size: 22rpx;
+  color: #6E6E73;
+  line-height: 1.55;
+}
+

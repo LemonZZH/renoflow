@@ -17,6 +17,7 @@ import {
 } from 'antd';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  auditProjectRoomRender,
   type Detail,
   generateRoomRender,
   getProjectRenders,
@@ -263,6 +264,29 @@ export default function RenderStudioPanel({
     }
   };
 
+  const handleAuditRender = async (render: RoomRender) => {
+    setBusyRenderId(render.id);
+    try {
+      const report = await auditProjectRoomRender(token, projectId, render.id);
+      setRenders((prev) =>
+        prev.map((r) =>
+          r.id === render.id
+            ? { ...r, spec_json: { ...(r.spec_json || {}), latest_audit: report } }
+            : r,
+        ),
+      );
+      message.success(
+        `「${render.room_name}」质检完成：综合 ${report.overall_score} 分（${report.audit_status}）`,
+      );
+    } catch (err) {
+      message.error(
+        err instanceof Error ? err.message : '效果图一致性质检失败，请重试。',
+      );
+    } finally {
+      setBusyRenderId('');
+    }
+  };
+
   const handleCustomerApprove = async (render: RoomRender) => {
     setBusyRenderId(render.id);
     try {
@@ -439,6 +463,7 @@ export default function RenderStudioPanel({
                 copyText={copyText}
                 setPanoramaRender={setPanoramaRender}
                 handlePublish={handlePublish}
+                handleAudit={handleAuditRender}
                 handleCustomerApprove={handleCustomerApprove}
                 setFeedbackModal={setFeedbackModal}
                 setFeedbackText={setFeedbackText}

@@ -35,6 +35,9 @@ import {
 } from '@/services/api';
 
 const SpatialTwin3D = lazy(() => import('@/components/SpatialTwin3D'));
+const SmartProposalPanel = lazy(
+  () => import('@/components/studio/SmartProposalPanel'),
+);
 const RenderStudioPanel = lazy(
   () => import('@/components/studio/RenderStudioPanel'),
 );
@@ -75,6 +78,7 @@ function StudioPanelFallback({ text }: { text: string }) {
 const tabs = [
   { key: 'overview', tab: '项目概览' },
   { key: 'spatial', tab: '3D 空间沙盘' },
+  { key: 'proposals', tab: '智能方案与转译' },
   { key: 'renders', tab: '效果图方案' },
   { key: 'inspections', tab: '工地巡检' },
   { key: 'materials', tab: '沟通与资料' },
@@ -194,6 +198,19 @@ export default function ProjectWorkspace() {
               setPendingRenderCapture(payload);
               go('renders');
             }}
+          />
+        </Suspense>
+      )}
+      {section === 'proposals' && (
+        <Suspense
+          fallback={<StudioPanelFallback text="正在加载知识库方案与灵感转译工作台…" />}
+        >
+          <SmartProposalPanel
+            projectId={id || d.project.id}
+            token={initialState?.token || ''}
+            theme="staff"
+            userRole={initialState?.currentUser?.role || 'designer'}
+            onAppliedToSpatial={() => reload()}
           />
         </Suspense>
       )}

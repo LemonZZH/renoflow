@@ -358,6 +358,15 @@ Page({
       ),
     });
   },
+  toggleInspiration(e: WechatMiniprogram.TouchEvent) {
+    const idx = Number(e.currentTarget.dataset.index);
+    const next = this.data.files.map((item, i) =>
+      i === idx
+        ? { ...item, isInspiration: !(item as SelectedFile & { isInspiration?: boolean }).isInspiration }
+        : item,
+    );
+    this.setData({ files: next });
+  },
   async submit() {
     if (this.data.busy) return;
     if (this.data.recording) {
@@ -377,24 +386,32 @@ Page({
       return;
     }
     const d = this.data;
-    const composedText = d.projectId
-      ? d.text.trim()
-      : buildStructuredIntakeText({
-          text: d.text,
-          address: d.address,
-          renovationType: d.renovationType,
-          layoutType: d.layoutType,
-          area: d.area,
-          budget: d.budget,
-          timeline: d.timeline,
-          style: d.style,
-          household: d.householdItems
-            .filter((i) => i.selected)
-            .map((i) => i.label),
-          priorities: d.priorityItems
-            .filter((i) => i.selected)
-            .map((i) => i.label),
-        });
+    const inspirationNames = d.files
+      .filter((f) => Boolean((f as SelectedFile & { isInspiration?: boolean }).isInspiration))
+      .map((f) => f.name);
+    const inspirationSuffix = inspirationNames.length
+      ? `\n[业主风格灵感参考图] ${inspirationNames.join("、")}（请按公司工艺边界矩阵提取风格基因并平替）`
+      : "";
+    const composedText = (
+      d.projectId
+        ? d.text.trim()
+        : buildStructuredIntakeText({
+            text: d.text,
+            address: d.address,
+            renovationType: d.renovationType,
+            layoutType: d.layoutType,
+            area: d.area,
+            budget: d.budget,
+            timeline: d.timeline,
+            style: d.style,
+            household: d.householdItems
+              .filter((i) => i.selected)
+              .map((i) => i.label),
+            priorities: d.priorityItems
+              .filter((i) => i.selected)
+              .map((i) => i.label),
+          })
+    ) + inspirationSuffix;
     if (
       !d.consent ||
       (!composedText && !d.files.length) ||

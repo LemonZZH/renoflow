@@ -2,6 +2,7 @@ import {
   downloadAuthedImage,
   ensureLogin,
   getProjectInspections,
+  getProjectProposals,
   getProjectRenders,
   getProjectSnags,
   getServicePackage,
@@ -11,6 +12,7 @@ import {
   showError,
   statusBadgeClass,
   statusLabel,
+  type DesignProposalItem,
   type ProjectDetail,
   type RoomRender,
   type ServicePackage,
@@ -66,6 +68,7 @@ Page({
     spatialBudgetLabel: "",
     demolishedWallCount: 0,
     designSchemes: [] as MiniProgramSchemeCard[],
+    proposals: [] as DesignProposalItem[],
     ganttStages: [] as MiniProgramGanttStage[],
     concealedSummary: { verified: 0, total: 0, issues: 0 },
     selectedRoomId: "",
@@ -96,16 +99,23 @@ Page({
       await ensureLogin();
       const d = await request<ProjectDetail>("/projects/" + this.data.id);
 
-      const [fetchedPlan, fetchedRenders, fetchedInspections, fetchedPkg, fetchedSnags] =
-        await Promise.all([
-          getSpatialPlan(this.data.id).catch(() => null),
-          getProjectRenders(this.data.id).catch(() => [] as RoomRender[]),
-          getProjectInspections(this.data.id).catch(
-            () => [] as SiteInspection[],
-          ),
-          getServicePackage(this.data.id).catch(() => null),
-          getProjectSnags(this.data.id).catch(() => null),
-        ]);
+      const [
+        fetchedPlan,
+        fetchedRenders,
+        fetchedInspections,
+        fetchedPkg,
+        fetchedSnags,
+        fetchedProposals,
+      ] = await Promise.all([
+        getSpatialPlan(this.data.id).catch(() => null),
+        getProjectRenders(this.data.id).catch(() => [] as RoomRender[]),
+        getProjectInspections(this.data.id).catch(
+          () => [] as SiteInspection[],
+        ),
+        getServicePackage(this.data.id).catch(() => null),
+        getProjectSnags(this.data.id).catch(() => null),
+        getProjectProposals(this.data.id).catch(() => null),
+      ]);
 
       const rawPlan: SpatialPlan =
         fetchedPlan &&
@@ -159,6 +169,7 @@ Page({
           ? rawPlan.demolished_walls.length
           : 0,
         designSchemes: decorateDesignSchemes(rawPlan),
+        proposals: fetchedProposals?.proposals || [],
         ganttStages: buildMiniProgramGanttStages(d.tasks),
         concealedSummary: decorated.concealedSummary,
         selectedRoomId: selectedRoom ? selectedRoom.id : "",

@@ -102,20 +102,20 @@ _VALID_ROOM_TYPES = {"living", "kitchen", "bathroom", "bedroom", "balcony", "stu
 
 
 _HARD_FINISH_PRESET_BY_TYPE: dict[str, str] = {
-    "living": "hf-cream-wood",
-    "kitchen": "hf-wet-microcement",
-    "bathroom": "hf-wet-microcement",
-    "bedroom": "hf-cream-wood",
-    "study": "hf-cream-wood",
-    "balcony": "hf-wet-microcement",
+    "living": "finish-warm-wood-cream",
+    "kitchen": "finish-wet-microcement",
+    "bathroom": "finish-wet-microcement",
+    "bedroom": "finish-warm-wood-cream",
+    "study": "finish-warm-wood-cream",
+    "balcony": "finish-wet-microcement",
 }
 
 _DEFAULT_SKUS_BY_TYPE: dict[str, tuple[tuple[str, float, float], ...]] = {
     "living": (("sofa-3seat", 0.0, 0.34), ("coffee-table-slate", 0.0, 0.0), ("tv-cabinet-oak", 0.0, -0.38)),
     "kitchen": (("fridge-double", -0.30, -0.28), ("gas-stove-set", 0.28, -0.28)),
-    "bathroom": (("smart-toilet", -0.26, -0.26), ("cab-bath-vanity", 0.26, -0.26)),
-    "bedroom": (("bed-queen-180", 0.14, 0.06), ("cab-wardrobe-full", -0.34, -0.28)),
-    "study": (("desk-study", 0.20, -0.26), ("bookcase-tall", -0.32, -0.26)),
+    "bathroom": (("smart-toilet", -0.26, -0.26), ("cab-vanity", 0.26, -0.26)),
+    "bedroom": (("bed-180", 0.14, 0.06), ("cab-wardrobe-full", -0.34, -0.28)),
+    "study": (("study-desk", 0.20, -0.26), ("cab-bookcase-full", -0.32, -0.26)),
     "balcony": (("washer-tower", -0.36, 0.0), ("plant-fiddle", 0.36, 0.0)),
 }
 
@@ -212,7 +212,7 @@ def _hydrate_rooms(raw_rooms: list[dict[str, Any]], style: str) -> list[s.Spatia
         area = round(w * d, 1)
         name = str(base.get("name") or f"空间 {idx + 1}")[:48]
 
-        hf = _build_hard_finish_dict(_HARD_FINISH_PRESET_BY_TYPE.get(rtype, "hf-cream-wood"))
+        hf = _build_hard_finish_dict(_HARD_FINISH_PRESET_BY_TYPE.get(rtype, "finish-warm-wood-cream"))
         hf["style_palette"] = style
         cat_items = _place_non_overlapping_skus(rid, rtype, x, z, w, d)
         concealed = _default_concealed_for_room(rid, rtype)

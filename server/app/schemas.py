@@ -493,6 +493,9 @@ class ServicePackageUpdate(Input):
 class RoomRenderGenerateRequest(Input):
     room_id: str = Field(min_length=1, max_length=64)
     style: str | None = Field(default=None, max_length=80)
+    style_code: str | None = Field(default=None, max_length=64)
+    budget_tier: str | None = Field(default=None, max_length=32)
+    extra_negative_prompts: list[str] = Field(default_factory=list, max_length=16)
     extra_notes: str = Field(default="", max_length=1000)
     snapshot_b64: str | None = Field(default=None, max_length=12_000_000)
     reference_render_id: str | None = Field(default=None, max_length=64)

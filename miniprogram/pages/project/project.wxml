@@ -162,6 +162,46 @@
     </view>
   </view>
 
+  <!-- KB-Grounded Smart Proposals & Craft Translation (Strictly Policy-Governed Pricing) -->
+  <view class="sheet" wx:if="{{proposals.length}}">
+    <view class="sheet-head">
+      <view class="card-title">专属落地与工艺平替方案</view>
+      <view class="muted tabular">{{proposals.length}} 套方案</view>
+    </view>
+    <view class="mp-proposal-list">
+      <view class="mp-proposal-card" wx:for="{{proposals}}" wx:key="id">
+        <view class="mp-proposal-top">
+          <view class="mp-proposal-title">{{item.title}}</view>
+          <view class="badge {{item.status === 'applied' ? 'badge-sage' : ''}}">
+            {{item.status === 'applied' ? '已同步 3D' : '规范 ' + item.compliance_score + ' 分'}}
+          </view>
+        </view>
+        <view class="mp-proposal-summary">{{item.summary}}</view>
+
+        <view class="mp-proposal-crafts" wx:if="{{item.craft_interceptions.length}}">
+          <view class="mp-proposal-crafts-title">灵感图工艺边界审查与平替说明</view>
+          <view
+            class="mp-proposal-craft-row"
+            wx:for="{{item.craft_interceptions}}"
+            wx:for-item="craft"
+            wx:key="craft_code"
+          >
+            <view class="mp-proposal-craft-head">
+              <text class="mp-proposal-craft-name">{{craft.original_element}}</text>
+              <text class="mp-proposal-craft-tag {{craft.verdict === 'blocked_translated' ? 'is-blocked' : ''}}">{{craft.verdict_label}}</text>
+            </view>
+            <view class="mp-proposal-craft-fallback">落地方案：{{craft.fallback_title}}</view>
+          </view>
+        </view>
+
+        <view class="mp-proposal-price-box">
+          <view class="mp-proposal-price-val tabular">{{item.client_price_view.display_price_label}}</view>
+          <view class="mp-proposal-price-note">{{item.client_price_view.disclaimer}}</view>
+        </view>
+      </view>
+    </view>
+  </view>
+
   <!-- Selected Room Inspector Sheet (3-Tab Segmented Bar + Hairline Ledger) -->
   <view class="sheet" wx:if="{{selectedRoom}}">
     <view class="inspector-head-block">

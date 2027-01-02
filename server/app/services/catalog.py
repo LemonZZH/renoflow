@@ -505,7 +505,45 @@ _CATALOG_ITEMS: tuple[dict[str, Any], ...] = (
     },
 )
 
-_CATALOG_INDEX: dict[str, dict[str, Any]] = {item["sku_id"]: item for item in _CATALOG_ITEMS}
+_SKU_SUPPLY_META: dict[str, dict[str, Any]] = {
+    "fridge-double": {"tier": "standard", "brand": "卡萨帝 / 海尔零嵌系列", "cost_ratio": 0.72, "lead_time_days": 7},
+    "fridge-single": {"tier": "lite", "brand": "美的 / 容声纤薄系列", "cost_ratio": 0.74, "lead_time_days": 5},
+    "washer-tower": {"tier": "standard", "brand": "小天鹅 / 海尔热泵套装", "cost_ratio": 0.70, "lead_time_days": 7},
+    "gas-stove-set": {"tier": "standard", "brand": "方太 / 老板烟灶套装", "cost_ratio": 0.68, "lead_time_days": 5, "craft_dependencies": ["gas_exposed_pipe"]},
+    "dishwasher-builtin": {"tier": "standard", "brand": "西门子 / 方太嵌入式", "cost_ratio": 0.70, "lead_time_days": 7},
+    "smart-toilet": {"tier": "standard", "brand": "九牧 / 箭牌智能卫浴", "cost_ratio": 0.65, "lead_time_days": 5},
+    "bathtub-set": {"tier": "bespoke", "brand": "科勒 / 汉斯格雅合作款", "cost_ratio": 0.66, "lead_time_days": 14, "craft_dependencies": ["wet_zone_waterproof_1800"]},
+    "cab-kitchen-l": {"tier": "standard", "brand": "欧派 / 索菲亚 ENF 定制", "cost_ratio": 0.62, "lead_time_days": 38, "craft_dependencies": ["custom_cabinet_enf"]},
+    "cab-kitchen-sink": {"tier": "standard", "brand": "欧派 / 悍高石英石台盆", "cost_ratio": 0.64, "lead_time_days": 35},
+    "cab-wardrobe-full": {"tier": "standard", "brand": "索菲亚 / 兔宝宝 ENF 实木多层", "cost_ratio": 0.62, "lead_time_days": 38, "craft_dependencies": ["custom_cabinet_enf"]},
+    "cab-bookcase-full": {"tier": "standard", "brand": "索菲亚 / 整墙书柜定制", "cost_ratio": 0.63, "lead_time_days": 35, "craft_dependencies": ["custom_cabinet_enf"]},
+    "cab-vanity": {"tier": "standard", "brand": "九牧 / 实木多层防潮浴室柜", "cost_ratio": 0.64, "lead_time_days": 14},
+    "finish-warm-wood-cream": {"tier": "standard", "brand": "大自然橡木 + 立邦净味", "cost_ratio": 0.64, "waste_rate_pct": 5.0, "lead_time_days": 10},
+    "finish-italian-minimal": {"tier": "bespoke", "brand": "东鹏 900×1800 大板 + 科定木饰面", "cost_ratio": 0.62, "waste_rate_pct": 6.5, "lead_time_days": 15, "craft_dependencies": ["large_tile_900x1800"]},
+    "finish-nordic-oak": {"tier": "lite", "brand": "圣象实木复合 + 多乐士", "cost_ratio": 0.66, "waste_rate_pct": 5.0, "lead_time_days": 8},
+    "finish-wet-microcement": {"tier": "standard", "brand": "马可波罗 R11 防滑微水泥砖 + 东方雨虹", "cost_ratio": 0.64, "waste_rate_pct": 6.0, "lead_time_days": 10, "craft_dependencies": ["wet_zone_waterproof_1800"]},
+}
+
+
+def _enrich_sku(raw: dict[str, Any]) -> dict[str, Any]:
+    item = deepcopy(raw)
+    sid = item["sku_id"]
+    cat = item.get("category") or "furniture"
+    meta = _SKU_SUPPLY_META.get(sid, {})
+    price = int(item.get("unit_price_yuan") or item.get("unit_price_per_sqm") or 0)
+    cost_ratio = float(meta.get("cost_ratio") or (0.63 if cat in ("fixed_cabinetry", "hard_finish") else 0.68))
+    default_tier = "bespoke" if price >= 10000 and cat != "fixed_cabinetry" else ("lite" if 0 < price <= 2200 and cat == "furniture" else "standard")
+    item["tier"] = str(meta.get("tier") or default_tier)
+    item["brand"] = str(meta.get("brand") or ("深圳合作定制工厂" if cat == "fixed_cabinetry" else "严选合作软装品牌"))
+    item["cost_price_yuan"] = int(round((price * cost_ratio) / 10.0) * 10)
+    item["waste_rate_pct"] = float(meta.get("waste_rate_pct") if "waste_rate_pct" in meta else (5.0 if cat == "hard_finish" else 0.0))
+    item["lead_time_days"] = int(meta.get("lead_time_days") or (38 if cat == "fixed_cabinetry" else (10 if cat == "hard_finish" else 7)))
+    item["craft_dependencies"] = list(meta.get("craft_dependencies") or [])
+    return item
+
+
+_CATALOG_INDEX: dict[str, dict[str, Any]] = {item["sku_id"]: _enrich_sku(item) for item in _CATALOG_ITEMS}
+CATALOG_SKU_IDS: frozenset[str] = frozenset(_CATALOG_INDEX.keys())
 
 
 def get_catalog_item(sku_id: str) -> dict[str, Any] | None:
@@ -518,17 +556,21 @@ def list_catalog(
     category: str | None = None,
     room_type: str | None = None,
     query: str | None = None,
+    tier: str | None = None,
 ) -> list[dict[str, Any]]:
-    """Filter curated renovation SKUs by category, target room_type, or free-text query."""
+    """Filter curated renovation SKUs by category, target room_type, tier, or free-text query."""
     cat = (category or "").strip().lower()
     rtype = (room_type or "").strip().lower()
     q = (query or "").strip().lower()
+    t = (tier or "").strip().lower()
 
     results: list[dict[str, Any]] = []
-    for item in _CATALOG_ITEMS:
+    for item in _CATALOG_INDEX.values():
         if cat and item["category"] != cat:
             continue
         if rtype and rtype not in item["room_types"]:
+            continue
+        if t and item.get("tier") != t:
             continue
         if q:
             haystack = " ".join(
@@ -537,6 +579,8 @@ def list_catalog(
                     "sku_id",
                     "name",
                     "category",
+                    "brand",
+                    "tier",
                     "variant",
                     "material_desc",
                     "floor_material",
@@ -551,4 +595,4 @@ def list_catalog(
     return results
 
 
-__all__ = ["CATALOG_CATEGORIES", "get_catalog_item", "list_catalog"]
+__all__ = ["CATALOG_CATEGORIES", "CATALOG_SKU_IDS", "get_catalog_item", "list_catalog"]

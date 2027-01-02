@@ -1405,3 +1405,456 @@
   cursor: ew-resize;
 }
 
+/* ============================================================
+   Smart Proposal Studio, Craft Translation & Pricing Governance
+   ============================================================ */
+.proposal-studio-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.proposal-header-bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+}
+
+.proposal-header-bar h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.proposal-header-bar p {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.proposal-generator-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 16px;
+}
+
+@media (max-width: 1024px) {
+  .proposal-generator-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .proposal-generator-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.proposal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.proposal-field > span {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.proposal-generator-actions {
+  margin-top: 14px;
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.proposal-dna-strip {
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.proposal-dna-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.proposal-dna-strip p {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--ink);
+}
+
+.proposal-swatch-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.proposal-swatch-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.proposal-swatch-pill i {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  display: inline-block;
+}
+
+.proposal-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 16px;
+}
+
+.proposal-card {
+  padding: 18px 20px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.proposal-card.is-applied {
+  border-color: var(--accent);
+}
+
+.proposal-card-head h4 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+
+.proposal-card-summary {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--muted);
+}
+
+.proposal-craft-table {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.proposal-sub-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.proposal-craft-row {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.proposal-craft-row:first-of-type {
+  padding-top: 0;
+  border-top: none;
+}
+
+.proposal-craft-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.proposal-craft-fallback {
+  font-size: 12.5px;
+  color: var(--ink);
+}
+
+.proposal-craft-reason {
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.proposal-cite-inline {
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.proposal-pricing-staff-box,
+.proposal-pricing-customer-box {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+}
+
+.proposal-price-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.proposal-price-metrics > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.proposal-price-metrics span {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.proposal-price-metrics strong {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.proposal-price-metrics strong.is-healthy {
+  color: #1D8A3E;
+}
+
+.proposal-price-metrics strong.is-danger {
+  color: #D92D20;
+}
+
+.proposal-boq-mini {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.proposal-customer-price-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.proposal-customer-price-val {
+  display: block;
+  margin-top: 6px;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.proposal-customer-price-note {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.proposal-citations-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.proposal-card-actions {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.proposal-policy-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.proposal-policy-section h4 {
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.proposal-mode-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.proposal-mode-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 14px;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.proposal-mode-card.is-selected {
+  border-color: var(--accent);
+  background: var(--surface-subtle);
+}
+
+.proposal-mode-copy {
+  flex: 1;
+}
+
+.proposal-mode-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.proposal-mode-head strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.4;
+}
+
+.proposal-mode-copy p {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.proposal-policy-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 14px;
+}
+
+.proposal-cap-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.proposal-cap-card {
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.proposal-cap-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.proposal-cap-card p {
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.proposal-cap-banned,
+.proposal-cap-fallback {
+  margin-top: 6px;
+  font-size: 12.5px;
+  color: var(--ink);
+}
+
+.proposal-release-stats {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.render-audit-strip {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+}
+
+.render-audit-strip.status-pass {
+  border-color: #C3E5D3;
+}
+
+.render-audit-strip.status-warning {
+  border-color: #F3D9B6;
+}
+
+.render-audit-strip.status-fail {
+  border-color: #F5C2C0;
+}
+
+.render-audit-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.render-audit-scores {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.render-audit-strip p {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--ink);
+}
+
+

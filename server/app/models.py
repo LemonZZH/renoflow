@@ -353,3 +353,128 @@ class SnagItem(Base):
     verified_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+
+
+class CompanyStylebook(Base):
+    """Organization-curated design style DNA used by smart proposals & render studio."""
+    __tablename__ = "company_stylebooks"
+    __table_args__ = (Index("ix_company_stylebooks_org_code", "organization_id", "style_code", unique=True),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    style_code: Mapped[str] = mapped_column(String(64))
+    name: Mapped[str] = mapped_column(String(120))
+    summary: Mapped[str] = mapped_column(Text, default="")
+    applicable_tiers_json: Mapped[list] = mapped_column(JSON, default=list)
+    color_palette_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    default_hard_finish_map_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    banned_elements_json: Mapped[list] = mapped_column(JSON, default=list)
+    prompt_template_en: Mapped[str] = mapped_column(Text, default="")
+    negative_prompt_en: Mapped[str] = mapped_column(Text, default="")
+    kb_citation_hint: Mapped[str | None] = mapped_column(String(240), nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+
+
+class CraftCapability(Base):
+    """Organization construction craft capability matrix & automatic fallback translation."""
+    __tablename__ = "craft_capabilities"
+    __table_args__ = (Index("ix_craft_capabilities_org_code", "organization_id", "craft_code", unique=True),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    craft_code: Mapped[str] = mapped_column(String(64))
+    name: Mapped[str] = mapped_column(String(120))
+    capability_level: Mapped[str] = mapped_column(String(32), default="supported")
+    rule_expr_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    surcharge_per_sqm_yuan: Mapped[int] = mapped_column(Integer, default=0)
+    flat_surcharge_yuan: Mapped[int] = mapped_column(Integer, default=0)
+    extra_days: Mapped[int] = mapped_column(Integer, default=0)
+    fallback_craft_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    fallback_title: Mapped[str] = mapped_column(String(160), default="")
+    fallback_explanation: Mapped[str] = mapped_column(Text, default="")
+    negative_prompt_en: Mapped[str] = mapped_column(Text, default="")
+    kb_citation_hint: Mapped[str | None] = mapped_column(String(240), nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+
+
+class OrganizationPricingPolicy(Base):
+    """Enterprise pricing governance: zero-LLM pricing, 3 visibility modes, floor & margin redlines."""
+    __tablename__ = "organization_pricing_policies"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), unique=True, index=True)
+    price_display_mode: Mapped[str] = mapped_column(String(36), default="manual_approval_only")
+    floor_lite_yuan_sqm: Mapped[int] = mapped_column(Integer, default=1600)
+    floor_standard_yuan_sqm: Mapped[int] = mapped_column(Integer, default=2200)
+    floor_bespoke_yuan_sqm: Mapped[int] = mapped_column(Integer, default=3200)
+    old_house_surcharge_yuan_sqm: Mapped[int] = mapped_column(Integer, default=220)
+    concealed_base_yuan_sqm: Mapped[int] = mapped_column(Integer, default=260)
+    management_fee_pct: Mapped[float] = mapped_column(Float, default=8.0)
+    tax_pct: Mapped[float] = mapped_column(Float, default=3.3)
+    min_gross_margin_pct: Mapped[float] = mapped_column(Float, default=28.0)
+    range_buffer_min_pct: Mapped[float] = mapped_column(Float, default=0.0)
+    range_buffer_max_pct: Mapped[float] = mapped_column(Float, default=15.0)
+    validity_days: Mapped[int] = mapped_column(Integer, default=7)
+    disclaimer_text: Mapped[str] = mapped_column(
+        String(400),
+        default="按公司现行标准价目表确定性测算，仅供意向参考，最终以现场量房复尺与人工审核正式报价单为准。",
+    )
+    updated_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+
+
+class DesignProposal(Base):
+    """KB-grounded, capability-checked renovation design proposal with strict pricing governance."""
+    __tablename__ = "design_proposals"
+    __table_args__ = (Index("ix_design_proposals_proj_created", "project_id", "created_at"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id"), index=True)
+    variant_key: Mapped[str] = mapped_column(String(48), default="budget_faithful")
+    title: Mapped[str] = mapped_column(String(180))
+    summary: Mapped[str] = mapped_column(Text, default="")
+    style_code: Mapped[str] = mapped_column(String(64), default="warm_cream_wood")
+    style_name: Mapped[str] = mapped_column(String(120), default="现代原木奶油风")
+    budget_tier: Mapped[str] = mapped_column(String(24), default="standard")
+    target_budget_yuan: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    estimated_total_yuan: Mapped[int] = mapped_column(Integer, default=0)
+    internal_cost_yuan: Mapped[int] = mapped_column(Integer, default=0)
+    estimated_margin_pct: Mapped[float] = mapped_column(Float, default=30.0)
+    floor_guard_triggered: Mapped[bool] = mapped_column(Boolean, default=False)
+    margin_escalation_required: Mapped[bool] = mapped_column(Boolean, default=False)
+    price_release_status: Mapped[str] = mapped_column(String(32), default="unreleased")
+    released_price_yuan: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    price_released_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    price_released_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    price_release_note: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    reference_asset_ids_json: Mapped[list] = mapped_column(JSON, default=list)
+    reference_dna_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    craft_interceptions_json: Mapped[list] = mapped_column(JSON, default=list)
+    boq_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    spatial_patch_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    citations_json: Mapped[list] = mapped_column(JSON, default=list)
+    citation_status: Mapped[str] = mapped_column(String(32), default="verified")
+    compliance_score: Mapped[int] = mapped_column(Integer, default=100)
+    status: Mapped[str] = mapped_column(String(32), default="pending_review")
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    reviewed_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+
+
+class RenderAuditLog(Base):
+    """VLM Render-to-BOM consistency & craft redline audit record."""
+    __tablename__ = "render_audit_logs"
+    __table_args__ = (Index("ix_render_audit_logs_render_created", "render_id", "created_at"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    render_id: Mapped[str] = mapped_column(ForeignKey("room_renders.id"), index=True)
+    geometry_score: Mapped[int] = mapped_column(Integer, default=80)
+    bom_coverage_score: Mapped[int] = mapped_column(Integer, default=80)
+    craft_compliance_score: Mapped[int] = mapped_column(Integer, default=100)
+    overall_score: Mapped[int] = mapped_column(Integer, default=85)
+    redline_violations_json: Mapped[list] = mapped_column(JSON, default=list)
+    missing_skus_json: Mapped[list] = mapped_column(JSON, default=list)
+    summary: Mapped[str] = mapped_column(Text, default="")
+    audit_status: Mapped[str] = mapped_column(String(24), default="passed")
+    model: Mapped[str] = mapped_column(String(80), default="deterministic-guard")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)

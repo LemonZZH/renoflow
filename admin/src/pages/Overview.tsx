@@ -2,6 +2,7 @@ import {
   BookOutlined,
   ExperimentOutlined,
   NodeIndexOutlined,
+  SafetyCertificateOutlined,
   TeamOutlined,
 } from '@ant-design/icons';
 import { PageContainer, ProCard, ProTable } from '@ant-design/pro-components';
@@ -10,6 +11,7 @@ import { App, Avatar, Button, Statistic } from 'antd';
 import { useEffect, useState } from 'react';
 import { Blank, LoadError, SectionTitle, Status } from '@/components/common';
 import IntakeModal from '@/components/IntakeModal';
+import PricingPolicyDrawer from '@/components/studio/PricingPolicyDrawer';
 import { date, type Lead, seedShowcaseProject } from '@/services/api';
 const SHOWCASE_TOAST =
   '已就绪：108㎡ 旗舰样板项目（含 3D 沙盘、6 份效果图含 360° 全景与 3 条巡检记录）';
@@ -18,6 +20,7 @@ export default function Overview() {
   const { initialState } = useModel('@@initialState');
   const { message } = App.useApp();
   const [seeding, setSeeding] = useState(false);
+  const [policyOpen, setPolicyOpen] = useState(false);
   useEffect(() => {
     void w.ensureDetails();
     void w.ensureDrafts();
@@ -64,6 +67,14 @@ export default function Overview() {
     <PageContainer
       title="工作概览"
       extra={[
+        <Button
+          key="pricing-policy"
+          data-testid="overview-pricing-policy-btn"
+          icon={<SafetyCertificateOutlined aria-hidden="true" />}
+          onClick={() => setPolicyOpen(true)}
+        >
+          报价风控与工艺矩阵
+        </Button>,
         <Button
           key="showcase"
           icon={<ExperimentOutlined aria-hidden="true" />}
@@ -322,6 +333,11 @@ export default function Overview() {
           }}
         />
       </ProCard>
+      <PricingPolicyDrawer
+        open={policyOpen}
+        onClose={() => setPolicyOpen(false)}
+        token={initialState?.token || ''}
+      />
     </PageContainer>
   );
 }

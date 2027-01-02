@@ -4,6 +4,7 @@ import {
   CopyOutlined,
   EditOutlined,
   RobotOutlined,
+  SafetyCertificateOutlined,
   SendOutlined,
 } from '@ant-design/icons';
 import { Alert, Button, Segmented, Space, Tag } from 'antd';
@@ -68,6 +69,7 @@ export interface RenderCardProps {
   copyText: (text: string, labelName: string) => Promise<void>;
   setPanoramaRender: (r: RoomRender | null) => void;
   handlePublish: (r: RoomRender) => Promise<void>;
+  handleAudit?: (r: RoomRender) => Promise<void>;
   handleCustomerApprove: (r: RoomRender) => Promise<void>;
   setFeedbackModal: (v: { renderId: string; roomName: string } | null) => void;
   setFeedbackText: (v: string) => void;
@@ -83,6 +85,7 @@ export default function RenderCard({
   copyText,
   setPanoramaRender,
   handlePublish,
+  handleAudit,
   handleCustomerApprove,
   setFeedbackModal,
   setFeedbackText,
@@ -102,6 +105,23 @@ export default function RenderCard({
   const isImageToImage = render.spec_json?.generation_mode === 'image_to_image';
   const isPanorama = render.projection_mode === 'equirectangular_360';
   const styleRefLabel = getStyleReferenceLabel(render.spec_json);
+  const geoLockStatus =
+    typeof render.spec_json?.geometry_lock_status === 'string'
+      ? render.spec_json.geometry_lock_status
+      : null;
+  const latestAudit =
+    render.spec_json?.latest_audit &&
+    typeof render.spec_json.latest_audit === 'object'
+      ? (render.spec_json.latest_audit as {
+          overall_score?: number;
+          geometry_score?: number;
+          bom_coverage_score?: number;
+          craft_compliance_score?: number;
+          audit_status?: string;
+          notes?: string;
+          redline_violations?: string[];
+        })
+      : null;
 
   return (
     <article className={`studio-render-card status-${render.status}`}>
@@ -122,7 +142,9 @@ export default function RenderCard({
           <Tag color={SOURCE_TAG_COLORS[render.source] || 'default'}>
             {label(render.source)}
           </Tag>
-          {isImageToImage ? (
+          {geoLockStatus === 'unverified_t2i_fallback' ? (
+            <Tag color="warning">文生图回退·未锁定 3D 几何</Tag>
+          ) : isImageToImage || geoLockStatus === 'snapshot_edits_locked' ? (
             <Tag color="geekblue">图生图 3D 构图锁定</Tag>
           ) : render.source === 'ai_generated' ? (
             <Tag color="blue">文生图</Tag>
@@ -260,6 +282,34 @@ export default function RenderCard({
         </div>
       )}
 
+      {isStaff && latestAudit && (
+        <div className={`render-audit-strip status-${latestAudit.audit_status || 'pass'}`}>
+          <div className="render-audit-head">
+            <Space size={6} wrap>
+              <SafetyCertificateOutlined />
+              <strong>Render-to-BOM 一致性质检</strong>
+              <Tag
+                color={
+                  latestAudit.audit_status === 'pass'
+                    ? 'success'
+                    : latestAudit.audit_status === 'warning'
+                      ? 'warning'
+                      : 'error'
+                }
+              >
+                综合 {latestAudit.overall_score ?? '--'} 分
+              </Tag>
+            </Space>
+            <span className="render-audit-scores tabular-nums">
+              几何 {latestAudit.geometry_score ?? '--'} · 清单{' '}
+              {latestAudit.bom_coverage_score ?? '--'} · 工艺{' '}
+              {latestAudit.craft_compliance_score ?? '--'}
+            </span>
+          </div>
+          {latestAudit.notes && <p>{latestAudit.notes}</p>}
+        </div>
+      )}
+
       {render.customer_feedback && (
         <Alert
           style={{ marginTop: 10 }}
@@ -285,6 +335,16 @@ export default function RenderCard({
                 onClick={() => setPanoramaRender(render)}
               >
                 {isPanorama ? '360° 全景查看' : '广角沉浸查看'}
+              </Button>
+            )}
+            {handleAudit && (
+              <Button
+                size="small"
+                loading={isBusy}
+                icon={<SafetyCertificateOutlined aria-hidden="true" />}
+                onClick={() => void handleAudit(render)}
+              >
+                {latestAudit ? '复检一致性' : 'AI 一致性质检'}
               </Button>
             )}
             {render.status !== 'published' && render.status !== 'approved' && (

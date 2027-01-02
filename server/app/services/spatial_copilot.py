@@ -44,7 +44,7 @@ _SKU_SYNONYMS: tuple[tuple[tuple[str, ...], str], ...] = (
     (("燃气灶", "油烟机", "灶具"), "gas-stove-set"),
     (("洗碗机",), "dishwasher-builtin"),
     (("智能马桶", "马桶"), "smart-toilet"),
-    (("浴缸",), "bathtub-soaking"),
+    (("浴缸",), "bathtub-set"),
     (("三人沙发", "布艺沙发", "大沙发"), "sofa-3seat"),
     (("单人沙发", "休闲椅"), "sofa-single"),
     (("摇椅",), "rocking-chair"),
@@ -53,14 +53,57 @@ _SKU_SYNONYMS: tuple[tuple[tuple[str, ...], str], ...] = (
     (("电视柜",), "tv-cabinet-oak"),
     (("电视", "65吋", "65寸"), "tv-65inch"),
     (("餐桌",), "dining-table-oak"),
-    (("大床", "双人床", "床"), "bed-queen-180"),
-    (("书桌", "办公桌", "电脑桌"), "desk-study"),
-    (("书柜", "书架"), "bookcase-tall"),
+    (("大床", "双人床", "床"), "bed-180"),
+    (("书桌", "办公桌", "电脑桌"), "study-desk"),
+    (("书柜", "书架"), "cab-bookcase-full"),
     (("衣柜", "通顶衣柜"), "cab-wardrobe-full"),
-    (("浴室柜",), "cab-bath-vanity"),
+    (("浴室柜",), "cab-vanity"),
     (("绿植", "琴叶榕", "植物", "盆栽"), "plant-fiddle"),
-    (("落地灯", "台灯", "灯"), "floor-lamp-warm"),
+    (("落地灯", "台灯", "灯"), "floor-lamp-arc"),
 )
+
+
+def _apply_floor_material_with_price(room: dict[str, Any], mat_label: str, floor_unit_price: int) -> None:
+    """Update room floor_material AND adjust hard_finish.unit_price_per_sqm proportionally."""
+    hf = dict(room.get("hard_finish") or {})
+    prev_floor_price = int(hf.get("floor_unit_price_yuan") or 280)
+    base_unit = int(hf.get("unit_price_per_sqm") or 1380)
+    hf["floor_material"] = mat_label
+    hf["floor_unit_price_yuan"] = int(floor_unit_price)
+    hf["unit_price_per_sqm"] = max(780, base_unit + (int(floor_unit_price) - prev_floor_price))
+    room["hard_finish"] = hf
+
+
+def _find_free_spot_in_room(target: dict[str, Any], sku: dict[str, Any]) -> tuple[float, float]:
+    """Find a non-overlapping (x, z) position strictly inside target room bounds."""
+    rx, rz = float(target["x"]), float(target["z"])
+    rw, rd = float(target["width"]), float(target["depth"])
+    iw = float(sku.get("width_m") or 0.6)
+    id_ = float(sku.get("depth_m") or 0.6)
+    max_dx = max(0.0, rw / 2 - iw / 2 - 0.14)
+    max_dz = max(0.0, rd / 2 - id_ / 2 - 0.14)
+
+    existing: list[tuple[float, float, float, float]] = []
+    for it in target.get("catalog_items") or []:
+        ex, ez = float(it.get("x") or rx), float(it.get("z") or rz)
+        ew, ed = float(it.get("width_m") or 0.6), float(it.get("depth_m") or 0.6)
+        existing.append((ex - ew / 2, ex + ew / 2, ez - ed / 2, ez + ed / 2))
+
+    # Try 5x5 normalized grid candidates around the room before falling back to center
+    fractions = (0.0, -0.32, 0.32, -0.16, 0.16, -0.42, 0.42)
+    for fz in fractions:
+        for fx in fractions:
+            px = round(rx + max(-max_dx, min(max_dx, fx * rw)), 2)
+            pz = round(rz + max(-max_dz, min(max_dz, fz * rd)), 2)
+            x0, x1 = px - iw / 2, px + iw / 2
+            z0, z1 = pz - id_ / 2, pz + id_ / 2
+            overlaps = any(
+                min(x1, bx1) - max(x0, bx0) > 0.04 and min(z1, bz1) - max(z0, bz0) > 0.04
+                for bx0, bx1, bz0, bz1 in existing
+            )
+            if not overlaps:
+                return px, pz
+    return round(rx, 2), round(rz, 2)
 
 
 def _rooms_are_adjacent(a: dict[str, Any], b: dict[str, Any]) -> bool:
@@ -298,15 +341,13 @@ def execute_spatial_ai_command(
                 ):
                     targets = matched_rooms or ([rooms[0]] if rooms else [])
                     for room in targets:
-                        hf = dict(room.get("hard_finish") or {})
-                        hf["floor_material"] = mat_label
-                        room["hard_finish"] = hf
+                        _apply_floor_material_with_price(room, mat_label, unit_price)
                         _recompute_room_budget(room)
                         actions.append({
                             "op": "set_floor_material",
                             "room_id": room["id"],
                             "room_name": room["name"],
-                            "description": f"「{room['name']}」地材已切换为 {mat_label}（约 ¥{unit_price}/㎡）",
+                            "description": f"「{room['name']}」地材已切换为 {mat_label}（约 ¥{unit_price}/㎡，已联动重算预算）",
                         })
                     handled = True
                     break
@@ -361,6 +402,7 @@ def execute_spatial_ai_command(
                         else:
                             warnings.append(f"「{target['name']}」中当前未摆放「{sku['name']}」。")
                     else:
+                        px, pz = _find_free_spot_in_room(target, sku)
                         new_item = {
                             "id": f"ci-ai-{uuid4().hex[:8]}",
                             "sku_id": sku["sku_id"],
@@ -373,8 +415,8 @@ def execute_spatial_ai_command(
                             "width_m": sku.get("width_m"),
                             "depth_m": sku.get("depth_m"),
                             "height_m": sku.get("height_m"),
-                            "x": round(float(target["x"]), 2),
-                            "z": round(float(target["z"]), 2),
+                            "x": px,
+                            "z": pz,
                             "rotation_y": 0.0,
                         }
                         items.append(new_item)
@@ -417,11 +459,9 @@ def execute_spatial_ai_command(
                 target = room_by_id.get(str(op_obj.get("room_id") or ""))
                 mat = str(op_obj.get("floor_material") or "")
                 if target and mat in valid_floors:
-                    hf = dict(target.get("hard_finish") or {})
-                    hf["floor_material"] = mat
-                    target["hard_finish"] = hf
+                    _apply_floor_material_with_price(target, mat, valid_floors[mat])
                     _recompute_room_budget(target)
-                    actions.append({"op": op, "room_id": target["id"], "room_name": target["name"], "description": f"AI 规划：「{target['name']}」地材切换为 {mat}"})
+                    actions.append({"op": op, "room_id": target["id"], "room_name": target["name"], "description": f"AI 规划：「{target['name']}」地材切换为 {mat}（已联动重算预算）"})
                     llm_applied_count += 1
             elif op in {"add_item", "remove_item"}:
                 target = room_by_id.get(str(op_obj.get("room_id") or ""))
@@ -436,6 +476,7 @@ def execute_spatial_ai_command(
                             actions.append({"op": op, "room_id": target["id"], "room_name": target["name"], "description": f"AI 规划：从「{target['name']}」移除 {sku['name']}"})
                             llm_applied_count += 1
                     else:
+                        px, pz = _find_free_spot_in_room(target, sku)
                         items.append({
                             "id": f"ci-ai-{uuid4().hex[:8]}",
                             "sku_id": sku["sku_id"],
@@ -448,8 +489,8 @@ def execute_spatial_ai_command(
                             "width_m": sku.get("width_m"),
                             "depth_m": sku.get("depth_m"),
                             "height_m": sku.get("height_m"),
-                            "x": round(float(target["x"]), 2),
-                            "z": round(float(target["z"]), 2),
+                            "x": px,
+                            "z": pz,
                             "rotation_y": 0.0,
                         })
                         target["catalog_items"] = items

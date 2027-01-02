@@ -246,9 +246,16 @@
     <view class="attach-list" wx:if="{{files.length}}">
       <view class="attach-row" wx:for="{{files}}" wx:key="path">
         <view class="file-info">
-          <view class="file-name">{{item.name}}</view>
+          <view class="file-name">{{item.isInspiration ? '[风格灵感图] ' : ''}}{{item.name}}</view>
           <view class="muted" wx:if="{{item.asset && item.asset.parse_note}}">{{item.asset.parse_note}}</view>
         </view>
+        <button
+          class="file-remove"
+          size="mini"
+          disabled="{{busy}}"
+          data-index="{{index}}"
+          bindtap="toggleInspiration"
+        >{{item.isInspiration ? '取消灵感标记' : '标记为灵感图'}}</button>
         <button class="file-remove" size="mini" disabled="{{busy}}" data-index="{{index}}" bindtap="remove">移除</button>
       </view>
     </view>

@@ -250,6 +250,9 @@ def create_ai_room_render(
         reference_render=reference_render,
         projection_mode=body.projection_mode,
         publish_to_customer=body.publish_to_customer,
+        style_code=body.style_code,
+        budget_tier=body.budget_tier,
+        extra_negative_prompts=body.extra_negative_prompts,
     )
     audit(
         db,

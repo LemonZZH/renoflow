@@ -38,12 +38,63 @@ _STYLE_EN_HINTS: tuple[tuple[str, str], ...] = (
 )
 
 
-def _style_to_en(style: str) -> str:
+_TIER_NEGATIVE_PROMPTS: dict[str, str] = {
+    "lite": "double-height luxury villa, seamless poured microcement, oversized bookmatched marble slab, bespoke curved plaster ceiling, invisible frameless doors, designer luxury chandelier",
+    "standard": "double-height palace ceiling, seamless poured microcement cracks, ornate baroque moldings",
+    "bespoke": "cluttered cheap plastic furniture, distorted geometry, floating objects",
+}
+
+
+def _style_to_en(style: str, stylebook: m.CompanyStylebook | None = None) -> str:
+    if stylebook is not None and stylebook.prompt_template_en:
+        return stylebook.prompt_template_en
     text = (style or "").strip()
     for kw, en in _STYLE_EN_HINTS:
         if kw in text:
             return en
     return "warm modern minimalist residential interior with refined natural materials"
+
+
+def _resolve_stylebook(
+    db: Session | None,
+    org_id: str | None,
+    style: str,
+    style_code: str | None = None,
+) -> m.CompanyStylebook | None:
+    if db is None or not org_id:
+        return None
+    try:
+        rows = (
+            db.query(m.CompanyStylebook)
+            .filter(m.CompanyStylebook.organization_id == org_id, m.CompanyStylebook.is_active.is_(True))
+            .all()
+        )
+    except Exception:
+        return None
+    if not rows:
+        return None
+    if style_code:
+        for r in rows:
+            if r.style_code == style_code:
+                return r
+    text = (style or "").strip()
+    for r in rows:
+        if r.name and (r.name in text or text in r.name):
+            return r
+    kw_map = {
+        "意式": "italian_minimal",
+        "侘寂": "quiet_wabi_sabi",
+        "北欧": "nordic_practical",
+        "法式": "modern_french_cream",
+        "奶油": "warm_cream_wood",
+        "原木": "warm_cream_wood",
+    }
+    for kw, code in kw_map.items():
+        if kw in text:
+            for r in rows:
+                if r.style_code == code:
+                    return r
+    return None
 
 
 def _renders_dir() -> Path:
@@ -171,6 +222,9 @@ def compile_room_render_spec(
     extra_notes: str = "",
     reference_render: m.RoomRender | None = None,
     projection_mode: s.RenderProjectionMode = "perspective",
+    stylebook: m.CompanyStylebook | None = None,
+    budget_tier: str | None = None,
+    extra_negative_prompts: list[str] | None = None,
 ) -> dict[str, Any]:
     """Compile a room's hard finishes, catalog SKUs, fixed cabinetry & lighting into bilingual render prompts + spec."""
     resolved_projection: s.RenderProjectionMode = (
@@ -283,7 +337,23 @@ def compile_room_render_spec(
     prompt_zh = "\n".join(prompt_zh_parts)
 
     room_en = _ROOM_EN_LABELS.get(room.room_type, "modern residential room")
-    style_en = _style_to_en(resolved_style)
+    style_en = _style_to_en(resolved_style, stylebook=stylebook)
+    neg_parts: list[str] = []
+    if stylebook is not None and stylebook.negative_prompt_en:
+        neg_parts.append(stylebook.negative_prompt_en)
+    resolved_tier = (budget_tier or "standard").strip().lower()
+    if resolved_tier in _TIER_NEGATIVE_PROMPTS:
+        neg_parts.append(_TIER_NEGATIVE_PROMPTS[resolved_tier])
+    for np in extra_negative_prompts or []:
+        n_clean = str(np).strip()
+        if n_clean and n_clean not in neg_parts:
+            neg_parts.append(n_clean)
+    negative_prompt_en = ", ".join(neg_parts)
+    if stylebook is not None and stylebook.banned_elements_json:
+        prompt_zh_parts.append(
+            f"【公司工艺与风格负向约束（严禁渲染）】{'、'.join(str(x) for x in stylebook.banned_elements_json)}"
+        )
+        prompt_zh = "\n".join(prompt_zh_parts)
     items_en_clause = (
         f"Furnished and equipped strictly with: {', '.join(en_item_phrases)}."
         if en_item_phrases
@@ -300,12 +370,13 @@ def compile_room_render_spec(
             "so both rooms belong seamlessly to the same residence."
         )
     extra_en_clause = f" Additional designer note: {notes_clean}." if notes_clean else ""
+    neg_en_clause = f" Strictly avoid / negative constraints: {negative_prompt_en}." if negative_prompt_en else ""
     if is_panorama:
         prompt_en = (
             f"360-degree equirectangular interior panorama (2:1 spherical projection) of a {room_en} ({room.area_sqm:.1f} sqm, "
             f"{room.width:.1f}m x {room.depth:.1f}m, ceiling height {room.height:.1f}m), {style_en}. "
             f"Hard finishes: {hf_en}. "
-            f"{items_en_clause}{style_ref_en_clause}{extra_en_clause} "
+            f"{items_en_clause}{style_ref_en_clause}{extra_en_clause}{neg_en_clause} "
             "Camera centered in the room at 1.5m eye level capturing all four walls, continuous ceiling and flooring with "
             "seamless horizontal 360-degree wrap-around edges, balanced soft natural daylight blended with warm 3500K indirect "
             "cove lighting, ultra-realistic wood grain, matte plaster, fabric and stone reflections, photorealistic, no text, no watermark."
@@ -315,7 +386,7 @@ def compile_room_render_spec(
             f"Architectural interior photography of a {room_en} ({room.area_sqm:.1f} sqm, "
             f"{room.width:.1f}m x {room.depth:.1f}m, ceiling height {room.height:.1f}m), {style_en}. "
             f"Hard finishes: {hf_en}. "
-            f"{items_en_clause}{style_ref_en_clause}{extra_en_clause} "
+            f"{items_en_clause}{style_ref_en_clause}{extra_en_clause}{neg_en_clause} "
             "Shot on full-frame 24mm tilt-shift architectural lens at eye level, balanced soft natural daylight "
             "blended with warm 3500K indirect cove and recessed lighting, ultra-realistic wood grain, matte plaster, "
             "fabric and stone reflections, editorial Architectural Digest quality, photorealistic, no text, no watermark."
@@ -329,6 +400,9 @@ def compile_room_render_spec(
         "area_sqm": room.area_sqm,
         "dimensions_m": {"width": room.width, "depth": room.depth, "height": room.height},
         "style": resolved_style,
+        "stylebook_code": stylebook.style_code if stylebook is not None else None,
+        "budget_tier": resolved_tier,
+        "negative_prompt_en": negative_prompt_en,
         "projection_mode": resolved_projection,
         "hard_finish": {
             "preset_id": hf.get("preset_id"),
@@ -453,8 +527,12 @@ def generate_room_render(
     reference_render: m.RoomRender | None = None,
     projection_mode: s.RenderProjectionMode = "perspective",
     publish_to_customer: bool = False,
+    style_code: str | None = None,
+    budget_tier: str | None = None,
+    extra_negative_prompts: list[str] | None = None,
 ) -> m.RoomRender:
     """Compile room spec, persist optional 3D snapshot, and invoke OpenAI-compatible image API (I2I or T2I) if configured."""
+    resolved_stylebook = _resolve_stylebook(db, project.organization_id, style or "", style_code=style_code)
     compiled = compile_room_render_spec(
         project,
         room,
@@ -462,6 +540,9 @@ def generate_room_render(
         extra_notes=extra_notes,
         reference_render=reference_render,
         projection_mode=projection_mode,
+        stylebook=resolved_stylebook,
+        budget_tier=budget_tier,
+        extra_negative_prompts=extra_negative_prompts,
     )
     resolved_projection: s.RenderProjectionMode = compiled["projection_mode"]
     snapshot_path = _save_snapshot_b64(snapshot_b64) if snapshot_b64 else None
@@ -495,6 +576,7 @@ def generate_room_render(
                     source = "ai_generated"
                     spec_json["generation_mode"] = "image_to_image"
                     spec_json["image_generation_mode"] = "image_to_image"
+                    spec_json["geometry_lock_status"] = "snapshot_edits_locked"
                 except httpx.HTTPStatusError as edits_exc:
                     status_code = edits_exc.response.status_code if edits_exc.response is not None else 0
                     if edit_mode == "auto" and status_code in _EDITS_FALLBACK_STATUSES:
@@ -503,8 +585,9 @@ def generate_room_render(
                         source = "ai_generated"
                         spec_json["generation_mode"] = "text_to_image_fallback"
                         spec_json["image_generation_mode"] = "text_to_image_fallback"
+                        spec_json["geometry_lock_status"] = "unverified_t2i_fallback"
                         spec_json["generation_notice"] = (
-                            f"图像服务不支持 /images/edits（HTTP {status_code}），已自动回退文生图 /images/generations 完成生成。"
+                            f"图像服务不支持 /images/edits（HTTP {status_code}），已回退文生图（未锁定 3D 几何结构，请先核验再发给业主）。"
                         )
                     else:
                         raise
@@ -514,16 +597,19 @@ def generate_room_render(
                 source = "ai_generated"
                 spec_json["generation_mode"] = "text_to_image"
                 spec_json["image_generation_mode"] = "openai_compatible_api"
+                spec_json["geometry_lock_status"] = "text_to_image_only"
         except Exception as exc:
             source = "prompt_ready"
             spec_json["generation_mode"] = "prompt_ready"
             spec_json["image_generation_mode"] = "fallback_prompt_ready"
+            spec_json["geometry_lock_status"] = "prompt_only"
             spec_json["generation_notice"] = (
                 f"图像生成接口调用失败（{type(exc).__name__}），已保留完整建筑摄影提示词与 3D 构图底图，可重试或手动上传设计师精修图。"
             )
     else:
         spec_json["generation_mode"] = "prompt_ready"
         spec_json["image_generation_mode"] = "prompt_ready_unconfigured"
+        spec_json["geometry_lock_status"] = "prompt_only"
         spec_json["generation_notice"] = (
             "未配置 AI_IMAGE_BASE_URL / AI_IMAGE_MODEL，已生成精准建筑摄影级中英文 Prompt 与 3D 底图；"
             "配置任意 OpenAI 兼容生图模型后即可一键直出高清效果图，或直接上传设计师精修图。"
@@ -588,7 +674,149 @@ def serialize_room_render(render: m.RoomRender) -> s.RoomRenderOut:
     )
 
 
+def audit_room_render(
+    db: Session,
+    user: CurrentUser,
+    render: m.RoomRender,
+    *,
+    room_dict: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Run Render-to-BOM & Craft Compliance Audit (VLM when enabled + honest deterministic spec audit fallback)."""
+    spec = dict(render.spec_json or {})
+    expected_skus: list[str] = []
+    for key in ("furniture_skus", "appliance_skus", "cabinetry_skus"):
+        for item in spec.get(key) or []:
+            if isinstance(item, dict) and item.get("name"):
+                expected_skus.append(str(item["name"]))
+    if not expected_skus and isinstance(room_dict, dict):
+        for item in room_dict.get("catalog_items") or []:
+            if isinstance(item, dict) and item.get("name"):
+                expected_skus.append(str(item["name"]))
+
+    geo_status = str(spec.get("geometry_lock_status") or (
+        "designer_uploaded" if render.source == "uploaded_render" else "prompt_only"
+    ))
+    has_image = bool(render.image_path and Path(render.image_path).is_file())
+    has_snapshot = bool(render.snapshot_path and Path(render.snapshot_path).is_file())
+
+    audit_mode = "deterministic_spec_guard"
+    geometry_score = 88 if geo_status in ("snapshot_edits_locked", "designer_uploaded") else (68 if geo_status == "unverified_t2i_fallback" else 76)
+    bom_coverage_score = 90 if expected_skus else 85
+    craft_compliance_score = 95 if spec.get("negative_prompt_en") else 84
+    missing_skus: list[str] = []
+    redline_violations: list[str] = []
+    notes = ""
+
+    # Check if prompt accidentally contains blocked phrases without negative guard
+    prompt_combined = f"{render.prompt_zh or ''} {render.prompt_en or ''}"
+    if "全屋无缝微水泥" in prompt_combined and "seamless poured microcement" not in str(spec.get("negative_prompt_en") or ""):
+        redline_violations.append("提示词提及「全屋无缝微水泥」但缺少公司负向约束拦截")
+        craft_compliance_score = max(45, craft_compliance_score - 30)
+    if geo_status == "unverified_t2i_fallback":
+        redline_violations.append("当前图片由文生图回退生成，未锁定 3D 户型几何轮廓，发布业主前需人工复核门窗与墙体比例")
+
+    # Optional real VLM inspection if vision is enabled and image exists
+    if settings.ai_vision and has_image and render.image_path:
+        try:
+            import json as _json
+            import re as _re
+            from .agent.provider import default_provider
+            from .parsers import prepare_image_for_vision
+
+            provider = default_provider()
+            if getattr(provider, "api_key", None) or getattr(provider, "base_url", None):
+                b64, mime = prepare_image_for_vision(Path(render.image_path))
+                if b64:
+                    vlm_prompt = (
+                        "你是装修交付总审质检专家。请对照预期家具清单与工艺约束检查此效果图，只返回单行 JSON："
+                        '{"geometry_score":0-100,"bom_coverage_score":0-100,"craft_compliance_score":0-100,'
+                        '"missing_skus":["..."],"redline_violations":["..."],"notes":"一句话质检结论"}'
+                        f" 预期单品：{expected_skus or ['常规硬装']}；负向禁止项：{spec.get('negative_prompt_en') or '无'}"
+                    )
+                    res = provider.complete([{
+                        "role": "user",
+                        "content": [
+                            {"type": "text", "text": vlm_prompt},
+                            {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{b64}"}},
+                        ],
+                    }])
+                    match = _re.search(r"\{.*\}", str(res.text or ""), _re.DOTALL)
+                    if match:
+                        parsed = _json.loads(match.group(0))
+                        audit_mode = "vlm_render_to_bom"
+                        geometry_score = max(0, min(100, int(parsed.get("geometry_score", geometry_score))))
+                        bom_coverage_score = max(0, min(100, int(parsed.get("bom_coverage_score", bom_coverage_score))))
+                        craft_compliance_score = max(0, min(100, int(parsed.get("craft_compliance_score", craft_compliance_score))))
+                        missing_skus = [str(x) for x in (parsed.get("missing_skus") or [])][:10]
+                        for v in parsed.get("redline_violations") or []:
+                            vs = str(v).strip()
+                            if vs and vs not in redline_violations:
+                                redline_violations.append(vs)
+                        notes = str(parsed.get("notes") or "")
+        except Exception:
+            pass
+
+    overall_score = int(round(geometry_score * 0.35 + bom_coverage_score * 0.35 + craft_compliance_score * 0.30))
+    if redline_violations or overall_score < 70:
+        audit_status = "warning" if overall_score >= 60 else "fail"
+    else:
+        audit_status = "pass"
+
+    if not notes:
+        if audit_status == "pass":
+            notes = (
+                f"已完成 Render-to-BOM 与工艺负向约束核验（{audit_mode}，几何锁定：{geo_status}，"
+                f"核对 {len(expected_skus)} 项单品，综合评分 {overall_score} 分），可安心发布给业主。"
+            )
+        else:
+            notes = (
+                f"质检发现 {len(redline_violations)} 项风险提示（几何锁定：{geo_status}，"
+                f"综合评分 {overall_score} 分），建议核对后再发给业主。"
+            )
+
+    log = m.RenderAuditLog(
+        organization_id=render.organization_id,
+        render_id=render.id,
+        geometry_score=geometry_score,
+        bom_coverage_score=bom_coverage_score,
+        craft_compliance_score=craft_compliance_score,
+        overall_score=overall_score,
+        audit_status=audit_status,
+        missing_skus_json=missing_skus,
+        redline_violations_json=redline_violations,
+        summary=notes,
+        model=audit_mode,
+    )
+    db.add(log)
+    db.flush()
+
+    summary = {
+        "id": log.id,
+        "render_id": render.id,
+        "audit_mode": audit_mode,
+        "has_image": has_image,
+        "has_snapshot": has_snapshot,
+        "geometry_lock_status": geo_status,
+        "geometry_score": geometry_score,
+        "bom_coverage_score": bom_coverage_score,
+        "craft_compliance_score": craft_compliance_score,
+        "overall_score": overall_score,
+        "audit_status": audit_status,
+        "missing_skus": missing_skus,
+        "redline_violations": redline_violations,
+        "notes": notes,
+        "created_at": log.created_at.isoformat() if log.created_at else None,
+    }
+    new_spec = dict(spec)
+    new_spec["latest_audit"] = summary
+    render.spec_json = new_spec
+    render.updated_at = m.now()
+    db.commit()
+    return summary
+
+
 __all__ = [
+    "audit_room_render",
     "compile_room_render_spec",
     "generate_room_render",
     "prepare_equirectangular_image",

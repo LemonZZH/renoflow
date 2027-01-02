@@ -94,7 +94,18 @@ def ensure_compat_schema() -> None:
                     )
         if "projects" in tables and hasattr(engine, "_run_ddl_visitor"):
             missing_studio = [
-                name for name in ("room_renders", "site_inspections", "budget_milestones", "snag_items")
+                name
+                for name in (
+                    "room_renders",
+                    "site_inspections",
+                    "budget_milestones",
+                    "snag_items",
+                    "company_stylebooks",
+                    "craft_capabilities",
+                    "organization_pricing_policies",
+                    "design_proposals",
+                    "render_audit_logs",
+                )
                 if name not in tables
             ]
             if missing_studio:
