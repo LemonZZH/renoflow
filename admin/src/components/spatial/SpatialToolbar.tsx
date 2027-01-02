@@ -34,6 +34,7 @@ export interface SpatialToolbarProps {
   sunHour: number;
   nightMode: boolean;
   showLabels?: boolean;
+  showControls?: boolean;
   roomIssueCount: (roomId: string) => number;
   setViewLayer: (v: ViewLayerMode) => void;
   setLayerFilter: (v: LayerFilter) => void;
@@ -56,6 +57,7 @@ export default function SpatialToolbar({
   sunHour,
   nightMode,
   showLabels = true,
+  showControls = true,
   roomIssueCount,
   setViewLayer,
   setLayerFilter,
@@ -66,7 +68,8 @@ export default function SpatialToolbar({
   selectRoomWithFocus,
 }: SpatialToolbarProps) {
   return (
-    <div className="spatial-twin-toolbar">
+    <div className={`spatial-twin-toolbar ${showControls ? '' : 'is-compact'}`}>
+      {showControls && (
       <div className="spatial-toolbar-controls">
         <div className="spatial-layer-filter">
           <span className="spatial-toolbar-label">
@@ -154,6 +157,7 @@ export default function SpatialToolbar({
           </>
         )}
       </div>
+      )}
       <div
         className="spatial-room-pills"
         role="tablist"

@@ -30,8 +30,8 @@ const settings: ProLayoutProps = {
       colorMenuItemDivider: COLORS.borderHairline,
     },
     pageContainer: {
-      paddingInlinePageContainerContent: 32,
-      paddingBlockPageContainerContent: 24,
+      paddingInlinePageContainerContent: 24,
+      paddingBlockPageContainerContent: 16,
     },
   },
 };

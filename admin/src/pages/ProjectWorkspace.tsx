@@ -8,7 +8,7 @@ import {
 import { PageContainer, ProCard } from '@ant-design/pro-components';
 import { history, useModel, useParams } from '@umijs/max';
 import { Alert, Button, Select, Skeleton, Space, Spin, Tag } from 'antd';
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import {
   Blank,
   LoadError,
@@ -97,6 +97,9 @@ export default function ProjectWorkspace() {
       useState<SpatialSnapshotPayload | null>(null),
     [dossierOpen, setDossierOpen] = useState(false);
   const go = (part: string) => history.push('/projects/' + id + '/' + part);
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+  }, [id, section]);
   if (!tabs.some((t) => t.key === section))
     return (
       <ProCard>
@@ -116,8 +119,11 @@ export default function ProjectWorkspace() {
     <PageContainer
       title={d.project.name}
       subTitle={d.project.address || '地址待双方确认'}
-      className="project-workspace"
-      header={{ onBack: () => history.push('/projects') }}
+      className={`project-workspace ${section === 'spatial' ? 'is-spatial-section' : ''}`}
+      header={{
+        onBack: () => history.push('/projects'),
+        breadcrumb: {},
+      }}
       extra={[
         <Status key="status" value={d.project.status} />,
         <Button

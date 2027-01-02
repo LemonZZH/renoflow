@@ -85,18 +85,61 @@
   flex: 1 0 auto;
 }
 
+/* Sticky PageContainer header pinned cleanly beneath the 56px global header */
+.ant-pro-page-container-warp-page-header {
+  position: sticky !important;
+  top: 56px !important;
+  z-index: 18 !important;
+  background: #F5F5F7 !important;
+  border-bottom: 1px solid var(--line);
+  padding-block-start: 12px !important;
+  padding-block-end: 0 !important;
+}
+
 .ant-pro-page-container-children-container {
-  margin-block-start: 18px;
-  max-width: 1420px;
+  margin-block-start: 16px;
+  max-width: none;
   width: 100%;
-  margin-inline: auto;
+  padding-inline: 24px !important;
+  padding-block-end: 28px !important;
 }
 
 .ant-pro-page-container .ant-page-header {
-  padding-inline: 28px;
-  max-width: 1420px;
+  padding-inline: 24px !important;
+  padding-block: 4px 10px !important;
+  max-width: none;
   width: 100%;
-  margin-inline: auto;
+}
+
+.project-workspace .ant-pro-page-container-warp-page-header {
+  padding-block-start: 8px !important;
+}
+
+.project-workspace .ant-page-header {
+  padding-block: 2px 4px !important;
+}
+
+.project-workspace .ant-page-header-heading-title {
+  font-size: 20px !important;
+  line-height: 1.3 !important;
+}
+
+.project-workspace .ant-page-header-content {
+  padding-block-start: 4px !important;
+}
+
+.project-workspace .ant-page-header-footer {
+  margin-block-start: 4px !important;
+}
+
+.project-workspace .ant-tabs-nav {
+  margin-bottom: 0 !important;
+}
+
+.project-workspace.is-spatial-section .ant-pro-page-container-children-container {
+  margin-block-start: 10px;
+  padding-inline: 16px !important;
+  padding-block-end: 16px !important;
 }
 
 .ant-pro-page-container .ant-page-header-heading {
@@ -650,10 +693,10 @@
 }
 
 .app-footer {
-  max-width: 1420px;
+  max-width: none;
   width: 100%;
-  margin: auto auto 0;
-  padding: 14px 32px;
+  margin: auto 0 0;
+  padding: 12px 24px;
   font-size: 12px;
   color: var(--muted);
   display: flex;

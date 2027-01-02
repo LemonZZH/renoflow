@@ -36,9 +36,8 @@
 }
 
 .rag-side-column > .ant-pro-card {
-  height: calc(100vh - 185px);
-  min-height: 580px;
-  max-height: 860px;
+  height: calc(100vh - 172px);
+  min-height: 520px;
   display: flex;
   flex-direction: column;
 }
@@ -53,9 +52,8 @@
 .rag-chat-shell {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 185px);
-  min-height: 580px;
-  max-height: 860px;
+  height: calc(100vh - 172px);
+  min-height: 520px;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);

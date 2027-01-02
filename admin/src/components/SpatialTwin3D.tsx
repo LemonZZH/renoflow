@@ -23,6 +23,7 @@ import {
   RotateLeftOutlined,
   RotateRightOutlined,
   SafetyCertificateOutlined,
+  SlidersOutlined,
   SwapOutlined,
   UndoOutlined,
   WarningOutlined,
@@ -157,6 +158,7 @@ export default function SpatialTwin3D({
   const [activeFloor, setActiveFloor] = useState<number | 'all'>('all');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [inspectorOpen, setInspectorOpen] = useState(true);
+  const [controlsOpen, setControlsOpen] = useState(false);
   const [copilotOpen, setCopilotOpen] = useState(false);
   const [schemesOpen, setSchemesOpen] = useState(false);
 
@@ -191,16 +193,21 @@ export default function SpatialTwin3D({
   const activeFloorRef = useRef<number | 'all'>(activeFloor);
   activeFloorRef.current = activeFloor;
 
-  // Esc exits Fullscreen Theater mode cleanly
+  // Esc exits Fullscreen Theater mode cleanly & locks background body scroll
   useEffect(() => {
     if (!isFullscreen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const onEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && interactionMode !== 'walk') {
         setIsFullscreen(false);
       }
     };
     window.addEventListener('keydown', onEsc);
-    return () => window.removeEventListener('keydown', onEsc);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onEsc);
+    };
   }, [isFullscreen, interactionMode]);
 
   const handleApplyTemplate = useCallback(
@@ -1093,6 +1100,15 @@ export default function SpatialTwin3D({
               { label: '2D 平面图', value: '2d' },
             ]}
           />
+          <Button
+            size="small"
+            data-testid="toggle-controls-btn"
+            type={controlsOpen ? 'primary' : 'default'}
+            icon={<SlidersOutlined aria-hidden="true" />}
+            onClick={() => setControlsOpen((v) => !v)}
+          >
+            图层与采光
+          </Button>
           {editable && isStaff && (
             <>
               <Button
@@ -1248,6 +1264,7 @@ export default function SpatialTwin3D({
         sunHour={sunHour}
         nightMode={nightMode}
         showLabels={showLabels}
+        showControls={controlsOpen}
         roomIssueCount={roomIssueCount}
         setViewLayer={setViewLayer}
         setLayerFilter={setLayerFilter}

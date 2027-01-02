@@ -19,8 +19,8 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 12px 16px;
-  padding: 16px 20px;
+  gap: 8px 12px;
+  padding: 10px 16px;
   border-bottom: 1px solid var(--line);
   background: var(--surface-subtle);
 }
@@ -80,10 +80,14 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 10px 16px;
-  padding: 11px 20px;
+  gap: 8px 14px;
+  padding: 8px 16px;
   border-bottom: 1px solid var(--line);
   background: var(--surface);
+}
+
+.spatial-twin-toolbar.is-compact {
+  padding: 6px 16px;
 }
 
 .spatial-layer-filter {
@@ -105,8 +109,15 @@
 .spatial-room-pills {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 6px;
+  width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.spatial-room-pills::-webkit-scrollbar {
+  display: none;
 }
 
 .spatial-room-pill {
@@ -171,12 +182,13 @@
 
 .spatial-twin-shell.is-fullscreen {
   position: fixed;
-  inset: 14px;
-  z-index: 1050;
+  inset: 0;
+  z-index: 1200;
   display: flex;
   flex-direction: column;
-  border-radius: 18px;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.22);
+  border-radius: 0;
+  border: none;
+  box-shadow: none;
 }
 
 .spatial-twin-shell.is-fullscreen .spatial-twin-body {
@@ -198,8 +210,8 @@
 
 .spatial-twin-body {
   display: grid;
-  grid-template-columns: minmax(0, 1.85fr) minmax(290px, 348px);
-  min-height: 580px;
+  grid-template-columns: minmax(0, 1fr) 336px;
+  min-height: 600px;
 }
 
 .spatial-twin-body.is-inspector-collapsed {
@@ -220,7 +232,7 @@
 
 .spatial-canvas-host {
   width: 100%;
-  height: clamp(560px, 68vh, 760px);
+  height: clamp(600px, calc(100vh - 236px), 940px);
   position: relative;
   overflow: hidden;
 }
@@ -265,7 +277,7 @@
 
 .spatial-svg-stage {
   width: 100%;
-  height: clamp(560px, 68vh, 760px);
+  height: clamp(600px, calc(100vh - 236px), 940px);
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -327,13 +339,15 @@
 }
 
 .spatial-inspector-card {
-  padding: 18px 20px;
+  padding: 16px 18px;
   border-left: 1px solid var(--line);
   background: var(--surface);
   display: flex;
   flex-direction: column;
   gap: 14px;
   min-width: 0;
+  max-height: clamp(640px, calc(100vh - 196px), 980px);
+  overflow-y: auto;
 }
 
 .spatial-inspector-head {

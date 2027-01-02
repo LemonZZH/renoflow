@@ -271,6 +271,7 @@ export const layout: RunTimeLayoutConfig = ({
   ),
   noFound: <div>页面不存在</div>,
   onPageChange: () => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
     if (!initialState?.currentUser)
       history.replace(
         '/login?redirect=' + encodeURIComponent(history.location.pathname),
