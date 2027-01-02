@@ -1,14 +1,17 @@
 /* ==========================================================================
-   RenoFlow Mini Program v2 · Base Styles (Obsidian Gallery · DESIGN.md v2)
-   Matte Obsidian (#111113) × Warm Gallery Paper (#F5F4F1) × Vermilion Seal (#C83E2B)
+   RenoFlow Mini Program v3 · Base Styles (Apple Liquid Glass · DESIGN.md v3)
+   Daylight Canvas (#F5F5F7) × Frosted Liquid Glass (#FFFFFF) × Apple Blue (#0071E3)
    ========================================================================== */
 
 page {
-  background: #F5F4F1;
-  color: #111113;
-  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Hiragino Sans GB", sans-serif;
+  background:
+    radial-gradient(circle at 18% 6%, rgba(255, 255, 255, 0.92) 0%, rgba(245, 245, 247, 0) 48%),
+    radial-gradient(circle at 86% 18%, rgba(232, 243, 255, 0.58) 0%, rgba(245, 245, 247, 0) 44%),
+    #F5F5F7;
+  color: #1D1D1F;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Noto Sans SC", sans-serif;
   font-size: 28rpx;
-  line-height: 1.65;
+  line-height: 1.62;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -24,37 +27,37 @@ view, input, textarea, button, navigator {
   padding-bottom: calc(188rpx + env(safe-area-inset-bottom));
 }
 
-/* Editorial Typography Scale */
+/* Apple SF Pro Optical Typography Scale */
 .heading {
   font-size: 48rpx;
   font-weight: 600;
-  line-height: 1.24;
+  line-height: 1.22;
   letter-spacing: -0.025em;
-  color: #111113;
+  color: #1D1D1F;
   margin: 0 0 10rpx;
 }
 
 .project-heading {
   font-size: 38rpx;
-  line-height: 1.3;
+  line-height: 1.28;
   overflow-wrap: break-word;
 }
 
 .sub {
   font-size: 25rpx;
-  line-height: 1.6;
-  color: #4A4A52;
+  line-height: 1.58;
+  color: #6E6E73;
   margin: 0 0 32rpx;
 }
 
 .muted {
   font-size: 24rpx;
   line-height: 1.55;
-  color: #787882;
+  color: #6E6E73;
 }
 
 .mono {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-variant-numeric: tabular-nums;
 }
 
@@ -65,15 +68,15 @@ view, input, textarea, button, navigator {
 .card-title {
   font-size: 31rpx;
   font-weight: 600;
-  line-height: 1.38;
+  line-height: 1.36;
   letter-spacing: -0.015em;
-  color: #111113;
+  color: #1D1D1F;
 }
 
 .body {
   font-size: 27rpx;
-  line-height: 1.7;
-  color: #4A4A52;
+  line-height: 1.68;
+  color: #424245;
   white-space: normal;
   overflow-wrap: anywhere;
   word-break: normal;
@@ -86,7 +89,7 @@ view, input, textarea, button, navigator {
 .fine {
   font-size: 22rpx;
   line-height: 1.6;
-  color: #787882;
+  color: #86868B;
   margin-top: 24rpx;
 }
 
@@ -95,11 +98,11 @@ view, input, textarea, button, navigator {
 }
 
 .danger-text {
-  color: #B42318;
+  color: #D92D20;
 }
 
 .vermilion-text {
-  color: #C83E2B;
+  color: #0071E3;
 }
 
 .clamp-text {
@@ -135,24 +138,31 @@ view, input, textarea, button, navigator {
 }
 
 /* ==========================================================================
-   Gallery Surfaces (Single Elevation: Soft Floating Shadow OR Matte Obsidian)
+   Apple Liquid Glass Surfaces (Frosted Specular Squircle Cards)
    ========================================================================== */
 .sheet,
 .card {
-  background: #FFFFFF;
-  border: none;
-  border-radius: 28rpx;
-  box-shadow: 0 4rpx 28rpx rgba(17, 17, 19, 0.045);
+  background: rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border: 1rpx solid rgba(255, 255, 255, 0.94);
+  border-radius: 34rpx;
+  box-shadow: 0 12rpx 34rpx rgba(0, 0, 0, 0.05), inset 0 1rpx 0 rgba(255, 255, 255, 0.96);
   overflow: hidden;
   margin-bottom: 28rpx;
 }
 
+/* Luminous Apple Liquid Glass Hero Card (Preserves `.obsidian-card` Class Contract) */
 .obsidian-card {
-  background: #111113;
-  color: #F8F7F4;
-  border: none;
-  border-radius: 32rpx;
-  box-shadow: 0 24rpx 52rpx -20rpx rgba(17, 17, 19, 0.36);
+  background:
+    radial-gradient(circle at 88% 12%, rgba(0, 113, 227, 0.1) 0%, rgba(255, 255, 255, 0) 56%),
+    rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(26px) saturate(180%);
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
+  color: #1D1D1F;
+  border: 1rpx solid rgba(255, 255, 255, 0.96);
+  border-radius: 38rpx;
+  box-shadow: 0 18rpx 44rpx -10rpx rgba(0, 0, 0, 0.075), inset 0 1rpx 0 rgba(255, 255, 255, 0.98);
   overflow: hidden;
   margin-bottom: 30rpx;
 }
@@ -160,37 +170,37 @@ view, input, textarea, button, navigator {
 .obsidian-title {
   font-size: 36rpx;
   font-weight: 600;
-  line-height: 1.32;
+  line-height: 1.3;
   letter-spacing: -0.02em;
-  color: #F8F7F4;
+  color: #1D1D1F;
   overflow-wrap: break-word;
 }
 
 .obsidian-sub {
   font-size: 24rpx;
   line-height: 1.55;
-  color: #A1A1AA;
+  color: #6E6E73;
   margin-top: 8rpx;
 }
 
 .obsidian-seal {
-  width: 18rpx;
-  height: 18rpx;
-  background: #C83E2B;
-  border-radius: 4rpx;
+  width: 16rpx;
+  height: 16rpx;
+  background: #0071E3;
+  border-radius: 50%;
   flex-shrink: 0;
-  margin-top: 8rpx;
+  margin-top: 10rpx;
 }
 
 .obsidian-btn-light {
   width: 100%;
   height: 88rpx;
   line-height: 88rpx;
-  padding: 0 32rpx;
+  padding: 0 36rpx;
   margin: 0;
-  border-radius: 18rpx;
-  background: #F8F7F4;
-  color: #111113;
+  border-radius: 999rpx;
+  background: #0071E3;
+  color: #FFFFFF;
   border: none;
   font-size: 28rpx;
   font-weight: 600;
@@ -198,18 +208,19 @@ view, input, textarea, button, navigator {
   align-items: center;
   justify-content: center;
   gap: 10rpx;
+  box-shadow: 0 8rpx 22rpx rgba(0, 113, 227, 0.24);
 }
 
 .obsidian-btn-ghost {
   width: 100%;
   height: 84rpx;
   line-height: 82rpx;
-  padding: 0 32rpx;
+  padding: 0 36rpx;
   margin: 0;
-  border-radius: 18rpx;
-  background: #1A1A1E;
-  color: #F8F7F4;
-  border: 1rpx solid #2A2A2F;
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, 0.88);
+  color: #0071E3;
+  border: 1rpx solid #D2D2D7;
   font-size: 27rpx;
   font-weight: 500;
   display: flex;
@@ -220,7 +231,7 @@ view, input, textarea, button, navigator {
 
 .sheet-head {
   padding: 30rpx 36rpx 24rpx;
-  border-bottom: 1rpx solid #E6E4DE;
+  border-bottom: 1rpx solid #E8E8ED;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -229,7 +240,7 @@ view, input, textarea, button, navigator {
 
 .sheet-head-stack {
   padding: 32rpx 36rpx 26rpx;
-  border-bottom: 1rpx solid #E6E4DE;
+  border-bottom: 1rpx solid #E8E8ED;
 }
 
 .sheet-body {
@@ -238,20 +249,20 @@ view, input, textarea, button, navigator {
 
 .sheet-foot {
   padding: 26rpx 36rpx 32rpx;
-  border-top: 1rpx solid #E6E4DE;
+  border-top: 1rpx solid #E8E8ED;
 }
 
 .sheet-band {
   padding: 20rpx 36rpx;
-  background: #EFECE6;
+  background: #F5F5F7;
   font-size: 24rpx;
   line-height: 1.6;
-  color: #4A4A52;
+  color: #424245;
 }
 
 .sheet-divider-row {
   padding: 28rpx 36rpx;
-  border-bottom: 1rpx solid #E6E4DE;
+  border-bottom: 1rpx solid #E8E8ED;
 }
 
 .sheet-divider-row:last-child {
@@ -259,12 +270,12 @@ view, input, textarea, button, navigator {
 }
 
 .sheet-vermilion {
-  box-shadow: 0 4rpx 28rpx rgba(200, 62, 43, 0.08);
+  box-shadow: 0 12rpx 34rpx rgba(0, 113, 227, 0.09);
 }
 
 .sheet-danger {
-  border: 1rpx solid #F2C1BD;
-  box-shadow: none;
+  border: 1rpx solid #FFC5C0;
+  box-shadow: 0 8rpx 26rpx rgba(217, 45, 32, 0.06);
 }
 
 /* Section Heading Outside Sheet */
@@ -279,68 +290,88 @@ view, input, textarea, button, navigator {
 .section-head-title {
   font-size: 31rpx;
   font-weight: 600;
-  color: #111113;
+  color: #1D1D1F;
   letter-spacing: -0.015em;
 }
 
 /* ==========================================================================
-   Borderless Editorial Status Typography (Zero Boxy Tag Clutter)
+   Clean Apple Semantic Typography (Zero Heavy Borders, Zero Status-Dots)
    ========================================================================== */
 .badge,
 .pill {
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
-  padding: 0;
+  padding: 4rpx 16rpx;
   border: none;
-  border-radius: 0;
-  background: transparent;
-  font-size: 23rpx;
+  border-radius: 999rpx;
+  background: #EBEBF0;
+  font-size: 22rpx;
   font-weight: 500;
   line-height: 1.4;
   white-space: nowrap;
-  color: #4A4A52;
+  color: #424245;
 }
 
 .pill {
-  color: #787882;
+  background: transparent;
+  padding: 0;
+  color: #6E6E73;
 }
 
 .badge-sage,
 .pill-sage {
-  color: #1E6B47;
+  color: #1D8A3E;
+  background: #EAF9EE;
+}
+
+.pill-sage {
+  background: transparent;
 }
 
 .badge-amber,
 .pill-amber {
-  color: #945714;
+  color: #B86200;
+  background: #FFF5E5;
+}
+
+.pill-amber {
+  background: transparent;
 }
 
 .badge-terracotta,
 .pill-terracotta,
 .badge-vip {
-  color: #C83E2B;
+  color: #0071E3;
+  background: #E8F3FF;
+}
+
+.pill-terracotta {
+  background: transparent;
 }
 
 .badge-danger {
-  color: #B42318;
+  color: #D92D20;
+  background: #FFF0EF;
 }
 
-/* On Obsidian dark cards, keep status text luminous */
 .obsidian-card .badge {
-  color: #F8F7F4;
+  color: #0071E3;
+  background: #E8F3FF;
 }
 
 .obsidian-card .badge-terracotta,
 .obsidian-card .badge-vip {
-  color: #F0CBC4;
+  color: #0071E3;
+  background: #E8F3FF;
 }
 
 .obsidian-card .badge-sage {
-  color: #C6E2D2;
+  color: #1D8A3E;
+  background: #EAF9EE;
 }
 
-/* Tactile Obsidian & Gallery Buttons */
+/* Apple Tactile Full-Pill Buttons */
 button::after {
   border: none;
 }
@@ -356,9 +387,9 @@ button[disabled] {
   width: 100%;
   height: 88rpx;
   line-height: 88rpx;
-  padding: 0 32rpx;
+  padding: 0 36rpx;
   margin: 0;
-  border-radius: 18rpx;
+  border-radius: 999rpx;
   font-size: 28rpx;
   font-weight: 600;
   display: flex;
@@ -369,30 +400,31 @@ button[disabled] {
 }
 
 .primary {
-  background: #111113;
-  color: #F8F7F4;
+  background: #0071E3;
+  color: #FFFFFF;
   border: none;
+  box-shadow: 0 8rpx 22rpx rgba(0, 113, 227, 0.22);
 }
 
 .secondary {
-  background: #FFFFFF;
-  color: #111113;
-  border: 1rpx solid #D4D1C8;
+  background: rgba(255, 255, 255, 0.9);
+  color: #1D1D1F;
+  border: 1rpx solid #D2D2D7;
   font-weight: 500;
 }
 
 .soft-button {
-  background: #EFECE6;
-  color: #111113;
+  background: #E8F3FF;
+  color: #0071E3;
   border: none;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .danger-button {
-  background: #FFFFFF;
-  color: #B42318;
-  border: 1rpx solid #F2C1BD;
-  font-weight: 500;
+  background: #FFF0EF;
+  color: #D92D20;
+  border: none;
+  font-weight: 600;
 }
 
 .btn-stack {
@@ -412,10 +444,10 @@ button[disabled] {
   padding: 0;
   margin: 0;
   border-radius: 50%;
-  background: #FFFFFF;
-  border: none;
-  box-shadow: 0 4rpx 20rpx rgba(17, 17, 19, 0.055);
-  color: #111113;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1rpx solid rgba(255, 255, 255, 0.94);
+  box-shadow: 0 6rpx 20rpx rgba(0, 0, 0, 0.06);
+  color: #1D1D1F;
   font-size: 28rpx;
   font-weight: 500;
   display: flex;
@@ -427,30 +459,32 @@ button[disabled] {
 .refresh-button {
   height: 58rpx;
   line-height: 58rpx;
-  padding: 0 22rpx;
+  padding: 0 24rpx;
   margin: 0;
   border-radius: 999rpx;
-  background: #EFECE6;
+  background: #E8F3FF;
   border: none;
-  color: #111113;
+  color: #0071E3;
   font-size: 23rpx;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .button-hover {
-  opacity: 0.88;
-  transform: scale(0.985);
+  opacity: 0.86;
+  transform: scale(0.975);
 }
 
-/* Sticky Bottom Gallery Action Bar */
+/* Sticky Bottom Frosted Glass Action Bar */
 .sticky-footer {
   position: fixed;
   left: 0;
   right: 0;
   bottom: 0;
   z-index: 30;
-  background: #FFFFFF;
-  border-top: 1rpx solid #E6E4DE;
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border-top: 1rpx solid rgba(232, 232, 237, 0.85);
   padding: 24rpx 36rpx calc(24rpx + env(safe-area-inset-bottom));
 }
 
@@ -468,14 +502,15 @@ button[disabled] {
   flex: 1.4;
 }
 
-/* Calm Stone Notice (No Decorative Left Bar per Craft Floor) */
+/* Calm iOS Notice Well */
 .editorial-bar {
-  background: #EFECE6;
-  border-radius: 20rpx;
+  background: rgba(232, 243, 255, 0.72);
+  border: 1rpx solid rgba(255, 255, 255, 0.9);
+  border-radius: 24rpx;
   padding: 24rpx 28rpx;
   font-size: 25rpx;
   line-height: 1.62;
-  color: #4A4A52;
+  color: #424245;
   margin-bottom: 28rpx;
 }
 
@@ -483,28 +518,30 @@ button[disabled] {
   font-size: 24rpx;
   line-height: 1.6;
   padding: 20rpx 24rpx;
-  border-radius: 16rpx;
-  background: #EFECE6;
-  color: #4A4A52;
+  border-radius: 20rpx;
+  background: #EBEBF0;
+  color: #424245;
   margin: 18rpx 0;
 }
 
 .tip-amber {
-  background: #FCF5EB;
-  color: #945714;
+  background: #FFF5E5;
+  color: #B86200;
 }
 
 .tip-sage {
-  background: #EEF6F1;
-  color: #1E6B47;
+  background: #EAF9EE;
+  color: #1D8A3E;
 }
 
-/* Empty State Gallery Sheet */
+/* Empty State Frosted Sheet */
 .empty-card {
-  background: #FFFFFF;
-  border: none;
-  border-radius: 28rpx;
-  box-shadow: 0 4rpx 28rpx rgba(17, 17, 19, 0.045);
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border: 1rpx solid rgba(255, 255, 255, 0.94);
+  border-radius: 34rpx;
+  box-shadow: 0 12rpx 34rpx rgba(0, 0, 0, 0.05);
   padding: 56rpx 36rpx;
   text-align: center;
   margin-bottom: 28rpx;
@@ -513,7 +550,7 @@ button[disabled] {
 .empty {
   padding: 44rpx 36rpx;
   text-align: center;
-  color: #787882;
+  color: #6E6E73;
   font-size: 25rpx;
   line-height: 1.68;
 }
@@ -522,12 +559,14 @@ button[disabled] {
   padding: 32rpx 36rpx;
 }
 
-/* Floating Gallery Quick Ledger List */
+/* iOS Inset-Grouped Quick Service List */
 .quick-list {
-  background: #FFFFFF;
-  border: none;
-  border-radius: 28rpx;
-  box-shadow: 0 4rpx 28rpx rgba(17, 17, 19, 0.045);
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border: 1rpx solid rgba(255, 255, 255, 0.94);
+  border-radius: 34rpx;
+  box-shadow: 0 10rpx 30rpx rgba(0, 0, 0, 0.045);
   overflow: hidden;
   margin-bottom: 28rpx;
 }
@@ -540,9 +579,9 @@ button[disabled] {
   width: 100%;
   margin: 0;
   padding: 30rpx 36rpx;
-  background: #FFFFFF;
+  background: transparent;
   border: none;
-  border-bottom: 1rpx solid #E6E4DE;
+  border-bottom: 1rpx solid #E8E8ED;
   border-radius: 0;
   text-align: left;
   line-height: 1.45;
@@ -563,16 +602,16 @@ button[disabled] {
 .quick-title {
   font-size: 29rpx;
   font-weight: 600;
-  color: #111113;
+  color: #1D1D1F;
 }
 
 .quick-sub {
   font-size: 23rpx;
-  color: #787882;
+  color: #6E6E73;
 }
 
 .quick-row.is-alert .quick-sub {
-  color: #C83E2B;
+  color: #B86200;
   font-weight: 500;
 }
 
@@ -584,22 +623,25 @@ button[disabled] {
 }
 
 .quick-count {
-  font-size: 23rpx;
+  font-size: 22rpx;
   font-weight: 600;
-  color: #C83E2B;
+  color: #FFFFFF;
+  background: #FF9500;
+  padding: 2rpx 14rpx;
+  border-radius: 999rpx;
   font-variant-numeric: tabular-nums;
 }
 
 .quick-arrow {
   font-size: 32rpx;
-  color: #787882;
+  color: #86868B;
   line-height: 1;
 }
 
 /* Privacy Trust Ledger & Standalone Row */
 .trust-ledger-item {
   padding: 32rpx 36rpx;
-  border-bottom: 1rpx solid #E6E4DE;
+  border-bottom: 1rpx solid #E8E8ED;
 }
 
 .trust-ledger-item:last-child {
@@ -609,30 +651,30 @@ button[disabled] {
 .trust-item-title {
   font-size: 29rpx;
   font-weight: 600;
-  color: #111113;
+  color: #1D1D1F;
   margin-bottom: 10rpx;
 }
 
 .trust-item-body {
   font-size: 25rpx;
   line-height: 1.7;
-  color: #4A4A52;
+  color: #424245;
 }
 
 .standalone-link-btn {
   width: 100%;
   margin: 0 0 28rpx;
   padding: 30rpx 36rpx;
-  background: #FFFFFF;
-  border: none;
-  border-radius: 28rpx;
-  box-shadow: 0 4rpx 28rpx rgba(17, 17, 19, 0.045);
+  background: rgba(255, 255, 255, 0.86);
+  border: 1rpx solid rgba(255, 255, 255, 0.94);
+  border-radius: 34rpx;
+  box-shadow: 0 10rpx 30rpx rgba(0, 0, 0, 0.045);
   display: flex;
   align-items: center;
   justify-content: space-between;
   font-size: 28rpx;
   font-weight: 500;
-  color: #111113;
+  color: #0071E3;
   line-height: 1.4;
 }
 
@@ -640,7 +682,7 @@ button[disabled] {
   text-align: center;
   font-size: 22rpx;
   line-height: 1.65;
-  color: #787882;
+  color: #86868B;
   margin: 32rpx 0 10rpx;
 }
 

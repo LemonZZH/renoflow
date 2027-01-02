@@ -1,5 +1,5 @@
 /* ==========================================================================
-   RenoFlow Mini Program v2 · Project Detail (Obsidian Gallery & Blueprint Stage)
+   RenoFlow Mini Program v3 · Project Detail (Apple Liquid Glass & HomeKit Grid)
    ========================================================================== */
 
 .project-head-pct {
@@ -7,14 +7,14 @@
   font-weight: 600;
   line-height: 1;
   letter-spacing: -0.03em;
-  color: #F8F7F4;
+  color: #0071E3;
   font-variant-numeric: tabular-nums;
   flex-shrink: 0;
 }
 
 .vip-strip {
-  border-top: 1rpx solid #2A2A2F;
-  background: #1A1A1E;
+  border-top: 1rpx solid #E8E8ED;
+  background: rgba(232, 243, 255, 0.52);
   padding: 26rpx 36rpx;
 }
 
@@ -28,37 +28,37 @@
 .vip-strip-title {
   font-size: 25rpx;
   font-weight: 600;
-  color: #F8F7F4;
+  color: #1D1D1F;
 }
 
 .vip-strip-sub {
   font-size: 23rpx;
-  color: #A1A1AA;
+  color: #6E6E73;
   margin-top: 6rpx;
   line-height: 1.55;
 }
 
 .vip-strip-meta {
   font-size: 22rpx;
-  color: #A1A1AA;
+  color: #6E6E73;
   margin-top: 12rpx;
   padding-top: 12rpx;
-  border-top: 1rpx solid #2A2A2F;
+  border-top: 1rpx solid #E8E8ED;
   line-height: 1.5;
 }
 
 /* ==========================================================================
-   Obsidian Architectural Blueprint Floorplan Grid (6 Rooms)
+   Apple HomeKit Frosted Glass Spatial Floorplan Grid (6 Rooms)
    ========================================================================== */
 .blueprint-head {
   padding: 36rpx 36rpx 28rpx;
-  border-bottom: 1rpx solid #2A2A2F;
+  border-bottom: 1rpx solid #E8E8ED;
 }
 
 .blueprint-meta {
   font-size: 22rpx;
-  color: #A1A1AA;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color: #6E6E73;
+  font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-variant-numeric: tabular-nums;
   margin-top: 8rpx;
 }
@@ -71,25 +71,25 @@
 }
 
 .obsidian-card .pill {
-  color: #A1A1AA;
+  color: #6E6E73;
 }
 
 .obsidian-card .pill-sage {
-  color: #C6E2D2;
+  color: #1D8A3E;
 }
 
 .floorplan-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  background: #111113;
+  background: rgba(245, 245, 247, 0.72);
 }
 
 .room-cell {
   min-height: 180rpx;
   padding: 24rpx 24rpx;
-  background: #1A1A1E;
-  border-right: 1rpx solid #2A2A2F;
-  border-bottom: 1rpx solid #2A2A2F;
+  background: rgba(255, 255, 255, 0.86);
+  border-right: 1rpx solid #E8E8ED;
+  border-bottom: 1rpx solid #E8E8ED;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -106,7 +106,7 @@
 }
 
 .room-cell.selected {
-  background: #F8F7F4;
+  background: #0071E3;
   z-index: 1;
 }
 
@@ -120,34 +120,33 @@
 .room-cell-name {
   font-size: 24rpx;
   font-weight: 600;
-  color: #F8F7F4;
+  color: #1D1D1F;
   line-height: 1.3;
 }
 
 .room-cell.selected .room-cell-name {
-  color: #111113;
+  color: #FFFFFF;
 }
 
 .room-cell-pct {
   font-size: 21rpx;
-  font-weight: 500;
-  color: #A1A1AA;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-weight: 600;
+  color: #6E6E73;
+  font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-variant-numeric: tabular-nums;
   flex-shrink: 0;
 }
 
 .room-cell.selected .room-cell-pct {
-  color: #C83E2B;
-  font-weight: 600;
+  color: #FFFFFF;
 }
 
 .room-cell.tone-done .room-cell-pct {
-  color: #C6E2D2;
+  color: #1D8A3E;
 }
 
 .room-cell.selected.tone-done .room-cell-pct {
-  color: #C83E2B;
+  color: #FFFFFF;
 }
 
 .room-cell-foot {
@@ -166,13 +165,13 @@
 
 .room-cell-area {
   font-size: 21rpx;
-  color: #A1A1AA;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color: #6E6E73;
+  font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-variant-numeric: tabular-nums;
 }
 
 .room-cell.selected .room-cell-area {
-  color: #4A4A52;
+  color: rgba(255, 255, 255, 0.85);
 }
 
 .room-cell-dot {
@@ -183,48 +182,48 @@
 }
 
 .room-cell-dot.warn {
-  background: #EED6B5;
+  background: #FF9500;
 }
 
 .room-cell-dot.critical {
-  background: #C83E2B;
+  background: #FF3B30;
 }
 
 .room-cell-bar {
   width: 100%;
-  height: 4rpx;
-  background: #2A2A2F;
+  height: 6rpx;
+  background: #EBEBF0;
   border-radius: 999rpx;
   overflow: hidden;
 }
 
 .room-cell.selected .room-cell-bar {
-  background: #E6E4DE;
+  background: rgba(255, 255, 255, 0.32);
 }
 
 .room-cell-bar-fill {
   height: 100%;
-  background: #F8F7F4;
+  background: #0071E3;
   border-radius: 999rpx;
 }
 
 .room-cell-bar-fill.done {
-  background: #C6E2D2;
+  background: #34C759;
 }
 
 .room-cell.selected .room-cell-bar-fill {
-  background: #C83E2B;
+  background: #FFFFFF;
 }
 
 .floorplan-caption {
   padding: 20rpx 36rpx;
-  background: #111113;
-  border-top: 1rpx solid #2A2A2F;
+  background: rgba(245, 245, 247, 0.72);
+  border-top: 1rpx solid #E8E8ED;
   display: flex;
   align-items: center;
   justify-content: space-between;
   font-size: 22rpx;
-  color: #A1A1AA;
+  color: #6E6E73;
 }
 
 /* Multi-Scheme A/B Budget Comparison */
@@ -235,13 +234,13 @@
 
 .scheme-col {
   padding: 30rpx 32rpx;
-  border-right: 1rpx solid #E6E4DE;
-  border-bottom: 1rpx solid #E6E4DE;
+  border-right: 1rpx solid #E8E8ED;
+  border-bottom: 1rpx solid #E8E8ED;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   gap: 18rpx;
-  background: #FFFFFF;
+  background: transparent;
 }
 
 .scheme-col:nth-child(2n) {
@@ -253,7 +252,7 @@
 }
 
 .scheme-col.is-featured {
-  background: #FAF9F6;
+  background: rgba(232, 243, 255, 0.45);
 }
 
 .scheme-col-top {
@@ -266,52 +265,52 @@
 .scheme-tag {
   font-size: 22rpx;
   font-weight: 600;
-  color: #787882;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color: #6E6E73;
+  font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 .scheme-col.is-featured .scheme-tag {
-  color: #C83E2B;
+  color: #0071E3;
 }
 
 .scheme-score {
   font-size: 22rpx;
   font-weight: 500;
-  color: #787882;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color: #6E6E73;
+  font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-variant-numeric: tabular-nums;
 }
 
 .scheme-name {
   font-size: 27rpx;
   font-weight: 600;
-  color: #111113;
+  color: #1D1D1F;
   line-height: 1.4;
   margin-top: 8rpx;
 }
 
 .scheme-desc {
   font-size: 22rpx;
-  color: #787882;
+  color: #6E6E73;
   line-height: 1.55;
   margin-top: 6rpx;
 }
 
 .scheme-budget-row {
   padding-top: 18rpx;
-  border-top: 1rpx solid #E6E4DE;
+  border-top: 1rpx solid #E8E8ED;
   font-size: 30rpx;
   font-weight: 600;
-  color: #111113;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color: #1D1D1F;
+  font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-variant-numeric: tabular-nums;
 }
 
 .scheme-col.is-featured .scheme-budget-row {
-  color: #C83E2B;
+  color: #0071E3;
 }
 
-/* Room Inspector 3-Tab Segmented Bar & Hairline Ledger Rows */
+/* Room Inspector 3-Tab iOS Segmented Control */
 .inspector-head-block {
   padding: 32rpx 36rpx 22rpx;
   display: flex;
@@ -323,13 +322,13 @@
 .inspector-title {
   font-size: 31rpx;
   font-weight: 600;
-  color: #111113;
+  color: #1D1D1F;
 }
 
 .inspector-dims {
   font-size: 22rpx;
-  color: #787882;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color: #6E6E73;
+  font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-variant-numeric: tabular-nums;
   margin-top: 6rpx;
 }
@@ -341,8 +340,8 @@
 .inspector-tabs {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  background: #EFECE6;
-  border-radius: 14rpx;
+  background: #EBEBF0;
+  border-radius: 999rpx;
   padding: 6rpx;
   gap: 4rpx;
 }
@@ -350,27 +349,27 @@
 .inspector-tab {
   text-align: center;
   padding: 14rpx 6rpx;
-  border-radius: 10rpx;
+  border-radius: 999rpx;
   font-size: 22rpx;
   font-weight: 500;
-  color: #4A4A52;
+  color: #424245;
   line-height: 1.3;
 }
 
 .inspector-tab.active {
   background: #FFFFFF;
-  color: #111113;
+  color: #1D1D1F;
   font-weight: 600;
-  box-shadow: 0 2rpx 8rpx rgba(17, 17, 19, 0.06);
+  box-shadow: 0 2rpx 10rpx rgba(0, 0, 0, 0.08);
 }
 
 .ledger-panel {
-  border-top: 1rpx solid #E6E4DE;
+  border-top: 1rpx solid #E8E8ED;
 }
 
 .ledger-row {
   padding: 26rpx 36rpx;
-  border-bottom: 1rpx solid #E6E4DE;
+  border-bottom: 1rpx solid #E8E8ED;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -383,12 +382,12 @@
 }
 
 .ledger-k {
-  color: #787882;
+  color: #6E6E73;
   flex-shrink: 0;
 }
 
 .ledger-v {
-  color: #111113;
+  color: #1D1D1F;
   font-weight: 500;
   text-align: right;
   line-height: 1.55;
@@ -403,13 +402,13 @@
 .ledger-item-title {
   font-size: 26rpx;
   font-weight: 600;
-  color: #111113;
+  color: #1D1D1F;
   line-height: 1.45;
 }
 
 .ledger-item-sub {
   font-size: 23rpx;
-  color: #787882;
+  color: #6E6E73;
   margin-top: 6rpx;
   line-height: 1.55;
 }
@@ -417,8 +416,8 @@
 .ledger-price {
   font-size: 26rpx;
   font-weight: 600;
-  color: #111113;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color: #1D1D1F;
+  font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-variant-numeric: tabular-nums;
   text-align: right;
   flex-shrink: 0;
@@ -426,19 +425,19 @@
 
 .ledger-section-bar {
   padding: 16rpx 36rpx;
-  background: #FAF9F6;
-  border-bottom: 1rpx solid #E6E4DE;
+  background: #F5F5F7;
+  border-bottom: 1rpx solid #E8E8ED;
   display: flex;
   align-items: center;
   justify-content: space-between;
   font-size: 22rpx;
   font-weight: 600;
-  color: #4A4A52;
+  color: #424245;
 }
 
-/* Full-Bleed Architectural Render Gallery */
+/* Full-Bleed Architectural Render Gallery with Liquid Glass Pill */
 .render-list-item {
-  border-bottom: 1rpx solid #E6E4DE;
+  border-bottom: 1rpx solid #E8E8ED;
 }
 
 .render-list-item:last-child {
@@ -448,12 +447,12 @@
 .render-media-box {
   position: relative;
   overflow: hidden;
-  background: #1A1A1E;
+  background: #F2F2F7;
 }
 
 .render-image {
   width: 100%;
-  height: 400rpx;
+  height: 410rpx;
   display: block;
 }
 
@@ -461,30 +460,34 @@
   position: absolute;
   right: 24rpx;
   bottom: 24rpx;
-  font-size: 21rpx;
-  font-weight: 500;
-  color: #F8F7F4;
-  background: rgba(17, 17, 19, 0.72);
-  padding: 8rpx 18rpx;
+  font-size: 22rpx;
+  font-weight: 600;
+  color: #1D1D1F;
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  border: 1rpx solid rgba(255, 255, 255, 0.96);
+  padding: 10rpx 22rpx;
   border-radius: 999rpx;
+  box-shadow: 0 6rpx 18rpx rgba(0, 0, 0, 0.12);
 }
 
 .render-placeholder {
   padding: 40rpx 36rpx;
-  background: #111113;
-  color: #F8F7F4;
+  background: #E8F3FF;
+  color: #1D1D1F;
 }
 
 .render-placeholder-title {
   font-size: 28rpx;
   font-weight: 600;
-  color: #F8F7F4;
+  color: #1D1D1F;
   margin: 12rpx 0 8rpx;
 }
 
 .render-placeholder-desc {
   font-size: 23rpx;
-  color: #A1A1AA;
+  color: #424245;
   line-height: 1.6;
 }
 
@@ -501,17 +504,17 @@
 
 .highlight-chip {
   font-size: 22rpx;
-  color: #4A4A52;
-  background: #EFECE6;
-  padding: 6rpx 16rpx;
+  color: #424245;
+  background: #F2F2F7;
+  padding: 6rpx 18rpx;
   border-radius: 999rpx;
 }
 
 .render-feedback-box {
   font-size: 23rpx;
-  color: #945714;
-  background: #FCF5EB;
-  border-radius: 14rpx;
+  color: #B86200;
+  background: #FFF5E5;
+  border-radius: 20rpx;
   padding: 16rpx 20rpx;
   margin-bottom: 18rpx;
   line-height: 1.6;
@@ -520,54 +523,55 @@
 .render-actions {
   display: flex;
   align-items: center;
-  gap: 16rpx;
-  margin-top: 20rpx;
+  gap: 18rpx;
+  margin-top: 22rpx;
 }
 
 .render-btn-approve {
   flex: 1;
-  height: 80rpx;
-  line-height: 80rpx;
+  height: 82rpx;
+  line-height: 82rpx;
   font-size: 25rpx;
   font-weight: 600;
-  border-radius: 16rpx;
-  background: #111113;
-  color: #F8F7F4;
+  border-radius: 999rpx;
+  background: #0071E3;
+  color: #FFFFFF;
   margin: 0;
   padding: 0 20rpx;
   border: none;
+  box-shadow: 0 6rpx 18rpx rgba(0, 113, 227, 0.22);
 }
 
 .render-btn-revise {
   flex: 1;
-  height: 80rpx;
-  line-height: 78rpx;
+  height: 82rpx;
+  line-height: 80rpx;
   font-size: 25rpx;
   font-weight: 500;
-  border-radius: 16rpx;
+  border-radius: 999rpx;
   background: #FFFFFF;
-  color: #111113;
-  border: 1rpx solid #D4D1C8;
+  color: #1D1D1F;
+  border: 1rpx solid #D2D2D7;
   margin: 0;
   padding: 0 20rpx;
 }
 
 .render-approved-note {
   flex: 1;
-  height: 80rpx;
-  line-height: 80rpx;
+  height: 82rpx;
+  line-height: 82rpx;
   text-align: center;
   font-size: 25rpx;
   font-weight: 600;
-  color: #1E6B47;
-  background: #EEF6F1;
-  border-radius: 16rpx;
+  color: #1D8A3E;
+  background: #EAF9EE;
+  border-radius: 999rpx;
 }
 
 .feedback-drawer {
   margin-top: 20rpx;
   padding-top: 20rpx;
-  border-top: 1rpx solid #E6E4DE;
+  border-top: 1rpx solid #E8E8ED;
 }
 
 .feedback-textarea {
@@ -587,10 +591,10 @@
   height: 76rpx;
   line-height: 74rpx;
   font-size: 24rpx;
-  border-radius: 14rpx;
+  border-radius: 999rpx;
   background: #FFFFFF;
-  color: #4A4A52;
-  border: 1rpx solid #D4D1C8;
+  color: #424245;
+  border: 1rpx solid #D2D2D7;
   margin: 0;
 }
 
@@ -600,9 +604,9 @@
   line-height: 76rpx;
   font-size: 24rpx;
   font-weight: 600;
-  border-radius: 14rpx;
-  background: #111113;
-  color: #F8F7F4;
+  border-radius: 999rpx;
+  background: #0071E3;
+  color: #FFFFFF;
   margin: 0;
 }
 
@@ -624,25 +628,25 @@
 .gantt-label {
   font-size: 23rpx;
   font-weight: 500;
-  color: #787882;
+  color: #6E6E73;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .gantt-label.is-done {
-  color: #111113;
+  color: #1D1D1F;
 }
 
 .gantt-label.is-in_progress {
-  color: #C83E2B;
+  color: #0071E3;
   font-weight: 600;
 }
 
 .gantt-rail {
   position: relative;
   height: 12rpx;
-  background: #EFECE6;
+  background: #EBEBF0;
   border-radius: 999rpx;
   overflow: hidden;
 }
@@ -652,42 +656,42 @@
   top: 0;
   bottom: 0;
   border-radius: 999rpx;
-  background: #D4D1C8;
+  background: #D2D2D7;
 }
 
 .gantt-bar.is-done {
-  background: #111113;
+  background: #34C759;
 }
 
 .gantt-bar.is-in_progress {
-  background: #C83E2B;
+  background: #0071E3;
 }
 
 .gantt-days {
   font-size: 21rpx;
-  color: #787882;
+  color: #6E6E73;
   text-align: right;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .gantt-days.is-in_progress {
-  color: #C83E2B;
+  color: #0071E3;
   font-weight: 600;
 }
 
-/* Task Filter Tabs & Flat Task Ledger Rows */
+/* Task Filter Tabs & Clean Task Rows */
 .task-tabs-wrap {
   padding: 22rpx 36rpx 18rpx;
-  border-bottom: 1rpx solid #E6E4DE;
+  border-bottom: 1rpx solid #E8E8ED;
 }
 
 .task-tabs {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  background: #EFECE6;
-  border-radius: 14rpx;
+  background: #EBEBF0;
+  border-radius: 999rpx;
   padding: 6rpx;
   gap: 4rpx;
 }
@@ -697,19 +701,19 @@
   line-height: 60rpx;
   margin: 0;
   padding: 0;
-  border-radius: 10rpx;
+  border-radius: 999rpx;
   background: transparent;
   border: none;
-  color: #4A4A52;
+  color: #424245;
   font-size: 23rpx;
   font-weight: 500;
 }
 
 .task-tabs button.active {
   background: #FFFFFF;
-  color: #111113;
+  color: #1D1D1F;
   font-weight: 600;
-  box-shadow: 0 2rpx 8rpx rgba(17, 17, 19, 0.06);
+  box-shadow: 0 2rpx 10rpx rgba(0, 0, 0, 0.08);
 }
 
 .task-row {
@@ -717,7 +721,7 @@
   align-items: flex-start;
   gap: 20rpx;
   padding: 26rpx 36rpx;
-  border-bottom: 1rpx solid #E6E4DE;
+  border-bottom: 1rpx solid #E8E8ED;
 }
 
 .task-row:last-child {
@@ -728,9 +732,9 @@
   width: 34rpx;
   height: 34rpx;
   border-radius: 50%;
-  border: 2rpx solid #D4D1C8;
+  border: 2rpx solid #D2D2D7;
   background: #FFFFFF;
-  color: #F8F7F4;
+  color: #FFFFFF;
   font-size: 20rpx;
   font-weight: 700;
   display: flex;
@@ -741,18 +745,18 @@
 }
 
 .task-indicator.doing {
-  border-color: #C83E2B;
-  background: #FBF1EF;
+  border-color: #0071E3;
+  background: #E8F3FF;
 }
 
 .task-indicator.done {
-  border-color: #111113;
-  background: #111113;
+  border-color: #34C759;
+  background: #34C759;
 }
 
 .task-indicator.cancelled {
-  border-color: #E6E4DE;
-  background: #EFECE6;
+  border-color: #E8E8ED;
+  background: #F2F2F7;
 }
 
 .task-copy {
@@ -763,20 +767,20 @@
 .task-title {
   font-size: 27rpx;
   font-weight: 600;
-  color: #111113;
+  color: #1D1D1F;
   line-height: 1.45;
 }
 
 .task-meta {
   font-size: 22rpx;
-  color: #787882;
+  color: #6E6E73;
   margin-top: 6rpx;
 }
 
-/* Site Inspections (No Left Border Decoration) */
+/* Site Inspections */
 .inspection-row {
   padding: 28rpx 36rpx;
-  border-bottom: 1rpx solid #E6E4DE;
+  border-bottom: 1rpx solid #E8E8ED;
 }
 
 .inspection-row:last-child {
@@ -800,19 +804,19 @@
 .inspection-room-tag {
   font-size: 27rpx;
   font-weight: 600;
-  color: #111113;
+  color: #1D1D1F;
 }
 
 .inspection-meta {
   font-size: 22rpx;
-  color: #787882;
+  color: #6E6E73;
   margin-top: 8rpx;
   font-variant-numeric: tabular-nums;
 }
 
 .inspection-notes {
   font-size: 25rpx;
-  color: #4A4A52;
+  color: #424245;
   margin-top: 12rpx;
   line-height: 1.65;
 }
@@ -822,62 +826,62 @@
   margin-top: 14rpx;
   font-size: 24rpx;
   font-weight: 600;
-  color: #C83E2B;
+  color: #0071E3;
 }
 
 .ai-qa-block {
   margin-top: 16rpx;
   padding: 20rpx 24rpx;
-  background: #FAF9F6;
-  border-radius: 16rpx;
+  background: #F5F5F7;
+  border-radius: 20rpx;
 }
 
 .ai-qa-block.qa-warn {
-  background: #FCF5EB;
+  background: #FFF5E5;
 }
 
 .ai-qa-block.qa-fail {
-  background: #FDF1F0;
+  background: #FFF0EF;
 }
 
 .ai-qa-label {
   font-size: 22rpx;
   font-weight: 600;
-  color: #1E6B47;
+  color: #1D8A3E;
   margin-bottom: 6rpx;
 }
 
 .ai-qa-block.qa-warn .ai-qa-label {
-  color: #945714;
+  color: #B86200;
 }
 
 .ai-qa-block.qa-fail .ai-qa-label {
-  color: #B42318;
+  color: #D92D20;
 }
 
 .ai-qa-summary {
   font-size: 24rpx;
-  color: #111113;
+  color: #1D1D1F;
   line-height: 1.6;
 }
 
 .ai-sub-label {
   font-size: 21rpx;
   font-weight: 600;
-  color: #787882;
+  color: #6E6E73;
   margin-top: 12rpx;
 }
 
 .ai-defect-item {
   font-size: 23rpx;
-  color: #B42318;
+  color: #D92D20;
   line-height: 1.55;
   margin-top: 4rpx;
 }
 
 .ai-check-item {
   font-size: 23rpx;
-  color: #1E6B47;
+  color: #1D8A3E;
   line-height: 1.55;
   margin-top: 4rpx;
 }
@@ -885,8 +889,8 @@
 /* Pending Change Header Strip */
 .change-alert-head {
   padding: 24rpx 36rpx;
-  background: #111113;
-  color: #F8F7F4;
+  background: #0071E3;
+  color: #FFFFFF;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -898,17 +902,17 @@
 .change-row-impact {
   margin: 16rpx 0 20rpx;
   padding: 18rpx 24rpx;
-  background: #EFECE6;
-  border-radius: 14rpx;
+  background: #F2F2F7;
+  border-radius: 18rpx;
   font-size: 25rpx;
   font-weight: 600;
-  color: #111113;
+  color: #1D1D1F;
   font-variant-numeric: tabular-nums;
 }
 
 .change-row-impact.is-waiting {
-  background: #FBF1EF;
-  color: #C83E2B;
+  background: #FFF5E5;
+  color: #B86200;
 }
 
 /* Native 360° Horizontal Panorama Modal */
@@ -919,7 +923,9 @@
   top: 0;
   bottom: 0;
   z-index: 999;
-  background: rgba(17, 17, 19, 0.78);
+  background: rgba(29, 29, 31, 0.56);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -927,10 +933,12 @@
 
 .pano-sheet {
   width: 100%;
-  background: #111113;
-  color: #F8F7F4;
-  border-radius: 32rpx 32rpx 0 0;
-  padding: 32rpx 36rpx calc(32rpx + env(safe-area-inset-bottom));
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(26px) saturate(180%);
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
+  color: #1D1D1F;
+  border-radius: 40rpx 40rpx 0 0;
+  padding: 36rpx 36rpx calc(36rpx + env(safe-area-inset-bottom));
 }
 
 .pano-head {
@@ -944,16 +952,16 @@
 .pano-title {
   font-size: 32rpx;
   font-weight: 600;
-  color: #F8F7F4;
+  color: #1D1D1F;
   margin-bottom: 4rpx;
 }
 
 .pano-scroll {
   width: 100%;
   height: 520rpx;
-  border-radius: 20rpx;
+  border-radius: 26rpx;
   overflow: hidden;
-  background: #1A1A1E;
+  background: #F2F2F7;
 }
 
 .pano-strip {

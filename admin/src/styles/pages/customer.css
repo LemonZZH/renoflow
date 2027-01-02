@@ -2,7 +2,7 @@
 
 .customer-shell {
   min-height: 100dvh;
-  background: var(--canvas);
+  background: var(--ambient-canvas);
 }
 
 .customer-header {
@@ -98,11 +98,11 @@
   padding-top: 0;
   border-top: 0;
   flex-shrink: 0;
-  padding: 10px 18px;
-  border-radius: 10px;
-  background: #FDF2F0;
-  border: 1px solid #F3CCC6;
-  color: #A93222;
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--brand);
   font-weight: 600;
 }
 
@@ -314,18 +314,20 @@
 }
 
 .rf-customer-portal .customer-greeting {
-  background: var(--obsidian);
-  color: var(--obsidian-ink);
-  border: none;
-  box-shadow: var(--shadow-obsidian);
+  background:
+    radial-gradient(circle at 88% 20%, rgba(0, 113, 227, 0.07) 0%, rgba(255, 255, 255, 0) 52%),
+    var(--glass-strong);
+  color: var(--ink);
+  border: 1px solid var(--glass-rim);
+  box-shadow: var(--shadow-sm);
 }
 
 .rf-customer-portal .customer-greeting .overline {
-  color: var(--obsidian-muted);
+  color: var(--brand);
 }
 
 .rf-customer-portal .customer-greeting p {
-  color: var(--obsidian-muted);
+  color: var(--ink-secondary);
 }
 
 .rf-journey-step {
@@ -497,62 +499,64 @@
 }
 
 .customer-header, .rf-customer-portal .customer-header {
-  background: var(--canvas);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  border-bottom: 1px solid var(--line);
-  box-shadow: none;
+  background: var(--glass-header);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.8);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.04);
 }
 
 .rf-customer-portal .customer-name {
-  padding: 4px 12px;
+  padding: 5px 14px;
   border-radius: 999px;
-  background: var(--surface);
+  background: var(--glass-strong);
   color: var(--ink-secondary);
   font-size: 12px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--glass-rim);
 }
 
 .rf-customer-brand .brand-symbol {
-  background: var(--ink);
+  background: var(--brand);
   color: #FFFFFF;
 }
 
 .rf-customer-portal .ant-pro-card, .rf-customer-portal .customer-project-card, .rf-customer-portal .rf-journey-stepper {
-  background: var(--surface);
-  border: none;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--glass-rim);
   box-shadow: var(--shadow-sm);
 }
 
 .rf-customer-portal .customer-greeting .ant-btn-primary {
-  background: var(--surface);
-  color: var(--obsidian);
-  border-color: var(--surface);
+  background: var(--brand);
+  color: #FFFFFF;
+  border-color: var(--brand);
+  border-radius: 999px;
   font-weight: 600;
-  box-shadow: none;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
 }
 
 .rf-customer-portal .customer-greeting .ant-btn-primary:hover {
-  background: var(--surface-recessed);
-  color: var(--obsidian);
-  border-color: var(--surface-recessed);
+  background: var(--brand-hover);
+  color: #FFFFFF;
+  border-color: var(--brand-hover);
 }
 
 .rf-customer-portal .customer-project-card footer {
   border-top-color: var(--line);
-  color: var(--ink);
-  background: var(--surface-recessed);
+  color: var(--brand);
+  background: var(--accent-soft);
   border: none;
+  border-radius: 999px;
 }
 
 .rf-customer-portal .customer-project-card:hover footer {
-  background: var(--obsidian);
-  color: var(--obsidian-ink);
+  background: var(--brand);
+  color: #FFFFFF;
 }
 
 .rf-customer-nav-pill {
-  padding: 6px 14px;
-  border-radius: 8px;
+  padding: 6px 16px;
+  border-radius: 999px;
   font-size: 13.5px;
   font-weight: 500;
   color: var(--ink-secondary);
@@ -562,13 +566,13 @@
 }
 
 .rf-customer-nav-pill.is-active {
-  color: var(--ink);
-  background: var(--surface);
+  color: #FFFFFF;
+  background: var(--brand);
   font-weight: 600;
-  box-shadow: 0 2px 10px rgba(17, 17, 19, 0.05);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.1);
 }
 
-/* Sculptural Matte Obsidian Customer Hero Banner */
+/* Luminous Apple Home Liquid Glass Customer Hero Banner */
 .customer-greeting {
   display: flex;
   align-items: center;
@@ -576,19 +580,19 @@
   flex-wrap: wrap;
   gap: 20px;
   padding: 32px 36px;
-  border-radius: var(--radius-lg);
-  background: var(--obsidian);
-  color: var(--obsidian-ink);
-  border: none;
-  box-shadow: var(--shadow-obsidian);
-  margin-bottom: 28px;
+  border-radius: var(--radius-xl);
+  background: var(--glass-strong);
+  color: var(--ink);
+  border: 1px solid var(--glass-rim);
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 24px;
 }
 
 .customer-greeting h1 {
   font-size: 30px;
   font-weight: 600;
   letter-spacing: -0.03em;
-  color: var(--obsidian-ink);
+  color: var(--ink);
   margin-bottom: 8px;
   font-family: var(--font-sans);
   line-height: 1.22;
@@ -596,7 +600,7 @@
 
 .customer-greeting p {
   margin: 0;
-  color: var(--obsidian-muted);
+  color: var(--ink-secondary);
   font-size: 14px;
   max-width: 60ch;
 }

@@ -349,7 +349,7 @@ h1, h2, h3, .ant-page-header-heading-title, .login-story-copy h1, .login-card-he
 
 @media (hover: hover) and (pointer: fine) {
   .metric-card:hover {
-    background: var(--obsidian-elevated);
+    background: var(--glass-strong);
   }
 
   .rf-trace-pill-btn:hover {
@@ -358,13 +358,13 @@ h1, h2, h3, .ant-page-header-heading-title, .login-story-copy h1, .login-card-he
   }
 
   .customer-project-card:hover {
-    background: var(--surface);
+    background: var(--glass-strong);
     box-shadow: var(--shadow-md);
   }
 
   .customer-project-card:hover footer {
-    background: var(--obsidian);
-    color: var(--obsidian-ink);
+    background: var(--brand);
+    color: #FFFFFF;
   }
 }
 
@@ -378,8 +378,15 @@ h1, h2, h3, .ant-page-header-heading-title, .login-story-copy h1, .login-card-he
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  .ant-pro-layout .ant-layout-header, .customer-header {
-    background: var(--canvas) !important;
+  .ant-pro-layout .ant-layout-header,
+  .ant-pro-sider,
+  .ant-pro-card,
+  .ant-pro-table-search,
+  .metric-card,
+  .customer-greeting,
+  .login-card,
+  .customer-header {
+    background: #FFFFFF !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
   }

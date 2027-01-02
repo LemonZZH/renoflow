@@ -1,5 +1,5 @@
 /* ==========================================================================
-   RenoFlow Mini Program v2 · Intake, Result & Change (Obsidian Gallery)
+   RenoFlow Mini Program v3 · Intake, Result & Change (Apple Liquid Glass)
    ========================================================================== */
 
 .field {
@@ -13,17 +13,17 @@
 .label {
   font-size: 25rpx;
   font-weight: 500;
-  color: #4A4A52;
+  color: #424245;
   margin-bottom: 14rpx;
 }
 
 input,
 textarea {
   width: 100%;
-  background: #EFECE6;
-  border: none;
-  border-radius: 16rpx;
-  color: #111113;
+  background: #F2F2F7;
+  border: 1rpx solid transparent;
+  border-radius: 20rpx;
+  color: #1D1D1F;
   font-size: 28rpx;
 }
 
@@ -39,10 +39,10 @@ textarea {
 }
 
 .input-placeholder {
-  color: #787882;
+  color: #86868B;
 }
 
-/* Tactile Option Chips */
+/* Apple Tactile Option Chips */
 .chip-section {
   margin-bottom: 30rpx;
 }
@@ -71,11 +71,11 @@ textarea {
 
 .chip-btn {
   min-height: 76rpx;
-  padding: 0 20rpx;
-  border-radius: 16rpx;
-  border: none;
-  background: #EFECE6;
-  color: #4A4A52;
+  padding: 0 22rpx;
+  border-radius: 999rpx;
+  border: 1rpx solid transparent;
+  background: #F2F2F7;
+  color: #424245;
   font-size: 25rpx;
   font-weight: 500;
   display: flex;
@@ -89,7 +89,7 @@ textarea {
 
 .chip-wrap .chip-btn {
   min-height: 68rpx;
-  padding: 0 24rpx;
+  padding: 0 26rpx;
 }
 
 .chip-btn:active {
@@ -97,39 +97,41 @@ textarea {
 }
 
 .chip-btn.active {
-  background: #111113;
-  color: #F8F7F4;
+  background: #0071E3;
+  color: #FFFFFF;
 }
 
 .chip-input-gap {
   margin-top: 16rpx;
 }
 
-/* Voice Dictation Button */
+/* Apple Blue Voice Dictation Pill */
 .voice-pill {
   width: 100%;
   height: 92rpx;
-  padding: 0 28rpx;
+  padding: 0 32rpx;
   margin: 0 0 22rpx;
-  border-radius: 18rpx;
-  background: #111113;
-  border: none;
-  color: #F8F7F4;
+  border-radius: 999rpx;
+  background: #E8F3FF;
+  border: 1rpx solid #B8DAFF;
+  color: #0071E3;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 14rpx;
   line-height: 1.2;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .voice-pill.recording {
-  background: #C83E2B;
+  background: #FF3B30;
+  border-color: #FF3B30;
   color: #FFFFFF;
 }
 
 .voice-pill.transcribing {
-  background: #1E6B47;
+  background: #34C759;
+  border-color: #34C759;
   color: #FFFFFF;
 }
 
@@ -144,7 +146,7 @@ textarea {
   width: 12rpx;
   height: 12rpx;
   border-radius: 50%;
-  background: #C83E2B;
+  background: #0071E3;
   flex-shrink: 0;
 }
 
@@ -161,8 +163,8 @@ textarea {
 
 .voice-pill-meta {
   font-size: 22rpx;
-  color: #A1A1AA;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color: #0071E3;
+  font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   flex-shrink: 0;
@@ -170,12 +172,12 @@ textarea {
 
 .voice-pill.recording .voice-pill-meta,
 .voice-pill.transcribing .voice-pill-meta {
-  color: #F8F7F4;
+  color: #FFFFFF;
 }
 
 /* Attachment Rows */
 .attach-list {
-  border-top: 1rpx solid #E6E4DE;
+  border-top: 1rpx solid #E8E8ED;
 }
 
 .attach-row {
@@ -184,7 +186,7 @@ textarea {
   justify-content: space-between;
   gap: 16rpx;
   padding: 24rpx 36rpx;
-  border-bottom: 1rpx solid #E6E4DE;
+  border-bottom: 1rpx solid #E8E8ED;
 }
 
 .attach-row:last-child {
@@ -199,7 +201,7 @@ textarea {
 .file-name {
   font-size: 26rpx;
   font-weight: 500;
-  color: #111113;
+  color: #1D1D1F;
   overflow-wrap: anywhere;
 }
 
@@ -207,20 +209,20 @@ textarea {
   flex-shrink: 0;
   height: 54rpx;
   line-height: 54rpx;
-  padding: 0 20rpx;
+  padding: 0 22rpx;
   margin: 0;
   border-radius: 999rpx;
   font-size: 22rpx;
-  font-weight: 500;
-  color: #B42318;
-  background: #FDF1F0;
+  font-weight: 600;
+  color: #D92D20;
+  background: #FFF0EF;
   border: none;
 }
 
 .upload-actions-strip {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  border-top: 1rpx solid #E6E4DE;
+  border-top: 1rpx solid #E8E8ED;
 }
 
 .upload-action-btn {
@@ -228,13 +230,13 @@ textarea {
   line-height: 86rpx;
   margin: 0;
   padding: 0 16rpx;
-  background: #FFFFFF;
+  background: transparent;
   border: none;
-  border-right: 1rpx solid #E6E4DE;
+  border-right: 1rpx solid #E8E8ED;
   border-radius: 0;
   font-size: 25rpx;
-  font-weight: 500;
-  color: #4A4A52;
+  font-weight: 600;
+  color: #0071E3;
 }
 
 .upload-action-btn:last-child {
@@ -248,7 +250,7 @@ textarea {
   gap: 12rpx;
   font-size: 24rpx;
   line-height: 1.65;
-  color: #4A4A52;
+  color: #424245;
   margin-bottom: 18rpx;
 }
 
@@ -262,11 +264,11 @@ checkbox {
   display: inline-block;
   font-size: 24rpx;
   font-weight: 600;
-  color: #C83E2B;
+  color: #0071E3;
   margin-top: 6rpx;
 }
 
-/* Architectural Receipt Header (05-result) */
+/* Frosted Receipt Header (05-result) */
 .receipt-header-sheet {
   padding: 34rpx 36rpx;
   display: flex;
@@ -287,9 +289,9 @@ checkbox {
   width: 68rpx;
   height: 68rpx;
   border-radius: 50%;
-  background: #1A1A1E;
-  border: 1rpx solid #2A2A2F;
-  color: #C6E2D2;
+  background: #EAF9EE;
+  border: none;
+  color: #1D8A3E;
   font-size: 30rpx;
   font-weight: 700;
   display: flex;
@@ -303,7 +305,7 @@ checkbox {
   font-weight: 600;
   line-height: 1.24;
   letter-spacing: -0.02em;
-  color: #F8F7F4;
+  color: #1D1D1F;
 }
 
 /* Edge-to-Edge 2-Column Key-Value Grid */
@@ -314,8 +316,8 @@ checkbox {
 
 .brief-item {
   padding: 24rpx 32rpx;
-  border-right: 1rpx solid #E6E4DE;
-  border-bottom: 1rpx solid #E6E4DE;
+  border-right: 1rpx solid #E8E8ED;
+  border-bottom: 1rpx solid #E8E8ED;
 }
 
 .brief-item:nth-child(2n) {
@@ -328,13 +330,13 @@ checkbox {
 
 .brief-item-label {
   font-size: 22rpx;
-  color: #787882;
+  color: #6E6E73;
 }
 
 .brief-item-val {
   font-size: 28rpx;
   font-weight: 600;
-  color: #111113;
+  color: #1D1D1F;
   margin-top: 6rpx;
   line-height: 1.4;
   font-variant-numeric: tabular-nums;
@@ -343,37 +345,38 @@ checkbox {
 .summary-subsection {
   margin-top: 26rpx;
   padding-top: 26rpx;
-  border-top: 1rpx solid #E6E4DE;
+  border-top: 1rpx solid #E8E8ED;
 }
 
 .summary-sub-title {
   font-size: 24rpx;
   font-weight: 600;
-  color: #111113;
+  color: #1D1D1F;
   margin-bottom: 12rpx;
 }
 
 .summary-sub-title.is-vermilion {
-  color: #C83E2B;
+  color: #B86200;
 }
 
 .summary-bullet {
   font-size: 26rpx;
   line-height: 1.7;
-  color: #4A4A52;
+  color: #424245;
   padding: 6rpx 0;
 }
 
-/* Change Approval Impact Ledger (Obsidian Highlight Band) */
+/* Change Approval Impact Band (Soft Apple Tint) */
 .impact-ledger {
-  background: #111113;
-  color: #F8F7F4;
+  background: #FFF5E5;
+  color: #1D1D1F;
   padding: 30rpx 36rpx;
 }
 
 .impact-ledger-label {
   font-size: 23rpx;
-  color: #A1A1AA;
+  color: #B86200;
+  font-weight: 500;
   margin-bottom: 10rpx;
 }
 
@@ -381,13 +384,13 @@ checkbox {
   font-size: 40rpx;
   font-weight: 600;
   line-height: 1.3;
-  color: #F0CBC4;
+  color: #B86200;
   font-variant-numeric: tabular-nums;
 }
 
 .change-meta-row {
   padding: 24rpx 36rpx;
-  border-bottom: 1rpx solid #E6E4DE;
+  border-bottom: 1rpx solid #E8E8ED;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -400,12 +403,12 @@ checkbox {
 }
 
 .change-meta-k {
-  color: #787882;
+  color: #6E6E73;
   flex-shrink: 0;
 }
 
 .change-meta-v {
-  color: #111113;
+  color: #1D1D1F;
   font-weight: 500;
   text-align: right;
 }

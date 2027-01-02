@@ -480,22 +480,23 @@
 }
 
 .pulse-links a.pulse-primary-link {
-  background: var(--ink);
-  border-color: var(--ink);
+  background: var(--brand);
+  border-color: var(--brand);
   color: #FFFFFF;
+  border-radius: 999px;
 }
 
-/* Obsidian Executive Telemetry Band (Obsidian Gallery) */
+/* Apple Liquid Glass 4-Column Floating Squircle Metric Widgets */
 .metric-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0;
+  gap: 18px;
   margin-bottom: 24px;
-  background: var(--obsidian);
+  background: transparent;
   border: none;
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-obsidian);
-  overflow: hidden;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
 }
 
 .metric-card {
@@ -503,73 +504,87 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 26px 26px;
-  background: transparent;
-  border: none;
-  border-right: 1px solid var(--obsidian-line);
-  border-radius: 0;
-  color: var(--obsidian-ink);
+  padding: 22px 24px;
+  background: var(--glass-surface);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-rim);
+  border-radius: var(--radius-lg);
+  color: var(--ink);
   text-decoration: none;
   overflow: hidden;
-  transition: background-color var(--duration-ui) var(--ease-out);
-  box-shadow: none;
-  border-inline-end: 1px solid var(--obsidian-line);
+  transition: background-color var(--duration-ui) var(--ease-out), transform var(--duration-press) var(--ease-out), box-shadow var(--duration-ui) var(--ease-out);
+  box-shadow: var(--shadow-sm);
 }
 
 .metric-card:hover {
-  background: var(--obsidian-elevated);
+  background: var(--glass-strong);
+  box-shadow: var(--shadow-md);
 }
 
 .metric-card:last-child {
-  border-right: 0;
-  border-inline-end: none;
+  border-right: 1px solid var(--glass-rim);
+  border-inline-end: 1px solid var(--glass-rim);
 }
 
 .metric-card .metric-icon,
 .metric-card.tone-blue .metric-icon,
-.metric-card.tone-indigo .metric-icon,
-.metric-card.tone-amber .metric-icon,
+.metric-card.tone-indigo .metric-icon {
+  background: var(--accent-soft);
+  color: var(--brand);
+  border: none;
+  border-radius: 10px;
+}
+
+.metric-card.tone-amber .metric-icon {
+  background: var(--warning-soft);
+  color: var(--warning);
+  border: none;
+  border-radius: 10px;
+}
+
 .metric-card.tone-emerald .metric-icon {
-  background: var(--obsidian-elevated);
-  color: var(--obsidian-ink);
-  border: 1px solid var(--obsidian-line);
+  background: var(--success-soft);
+  color: var(--success);
+  border: none;
+  border-radius: 10px;
 }
 
 .metric-card .metric-arrow {
-  color: var(--obsidian-muted);
+  color: var(--muted);
 }
 
 .metric-card:hover .metric-arrow {
-  color: var(--obsidian-ink);
+  color: var(--brand);
 }
 
 .metric-card .ant-statistic-content,
 .metric-card .ant-statistic-content-value {
-  font-size: 36px;
+  font-size: 34px;
   font-weight: 600;
   line-height: 1.15;
   letter-spacing: -0.03em;
-  color: var(--obsidian-ink);
+  color: var(--ink);
 }
 
 .metric-card.is-zero .ant-statistic-content,
 .metric-card.is-zero .ant-statistic-content-value {
-  color: var(--obsidian-muted);
+  color: var(--muted);
 }
 
 .metric-card .ant-statistic-title {
   font-size: 13px;
   font-weight: 500;
-  color: var(--obsidian-muted);
+  color: var(--muted);
 }
 
 .metric-card .metric-note {
-  border-top: 1px solid var(--obsidian-line);
-  color: var(--obsidian-muted);
+  border-top: 1px solid var(--line);
+  color: var(--muted);
 }
 
 .metric-card.is-attention .ant-statistic-content-value {
-  color: var(--accent-border);
+  color: var(--warning);
 }
 
 .distribution-stacked-bar {
@@ -584,11 +599,11 @@
 }
 
 .distribution-stacked-bar .seg-done, .distribution-row.done .distribution-track i {
-  background: var(--success);
+  background: var(--success-fill);
 }
 
 .distribution-stacked-bar .seg-doing, .distribution-row.doing .distribution-track i {
-  background: var(--accent);
+  background: var(--brand);
 }
 
 .distribution-stacked-bar .seg-todo, .distribution-row.todo .distribution-track i {

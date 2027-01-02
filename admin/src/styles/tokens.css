@@ -1,49 +1,72 @@
-/* RenoFlow Design System v2 Tokens · Obsidian Gallery (Synced to root DESIGN.md) */
+/* RenoFlow Design System v3 Tokens · Apple Liquid Glass (Synced to root DESIGN.md) */
 
 :root {
-  --obsidian: #111113;
-  --obsidian-elevated: #1A1A1E;
-  --obsidian-hover: #232328;
-  --obsidian-line: #2A2A2F;
-  --obsidian-ink: #F8F7F4;
-  --obsidian-muted: #A1A1AA;
-  --ink: #111113;
-  --ink-secondary: #4A4A52;
-  --muted: #787882;
-  --brand: #111113;
-  --brand-hover: #232328;
-  --accent: #C83E2B;
-  --accent-hover: #A93222;
-  --accent-soft: #FBF1EF;
-  --accent-border: #F0CBC4;
-  --success: #1E6B47;
-  --success-soft: #EEF6F1;
-  --warning: #945714;
-  --warning-soft: #FCF5EB;
-  --danger: #B42318;
-  --danger-soft: #FDF1F0;
-  --rail: #EEEDE8;
+  --glass-surface: rgba(255, 255, 255, 0.74);
+  --glass-strong: rgba(255, 255, 255, 0.88);
+  --glass-rail: rgba(255, 255, 255, 0.72);
+  --glass-header: rgba(245, 245, 247, 0.78);
+  --glass-rim: rgba(255, 255, 255, 0.94);
+  --glass-blur: blur(24px) saturate(180%);
+  --ambient-canvas:
+    radial-gradient(circle at 16% 10%, rgba(255, 255, 255, 0.92) 0%, rgba(245, 245, 247, 0) 46%),
+    radial-gradient(circle at 86% 16%, rgba(232, 243, 255, 0.58) 0%, rgba(245, 245, 247, 0) 44%),
+    #F5F5F7;
+
+  /* Backward-compatible semantic aliases */
+  --obsidian: #1D1D1F;
+  --obsidian-elevated: #2C2C2E;
+  --obsidian-hover: #3A3A3C;
+  --obsidian-line: #E8E8ED;
+  --obsidian-ink: #FFFFFF;
+  --obsidian-muted: #6E6E73;
+
+  --ink: #1D1D1F;
+  --ink-secondary: #424245;
+  --muted: #6E6E73;
+  --brand: #0071E3;
+  --brand-hover: #0077ED;
+  --accent: #0071E3;
+  --accent-hover: #0077ED;
+  --accent-soft: #E8F3FF;
+  --accent-border: #B8DAFF;
+
+  --success: #1D8A3E;
+  --success-fill: #34C759;
+  --success-soft: #EAF9EE;
+  --warning: #B86200;
+  --warning-fill: #FF9500;
+  --warning-soft: #FFF5E5;
+  --danger: #D92D20;
+  --danger-fill: #FF3B30;
+  --danger-soft: #FFF0EF;
+
+  --rail: rgba(255, 255, 255, 0.72);
   --rail-elevated: #FFFFFF;
-  --rail-line: #E6E4DE;
+  --rail-line: rgba(232, 232, 237, 0.85);
   --surface: #FFFFFF;
-  --surface-subtle: #FAF9F6;
-  --surface-recessed: #EFECE6;
-  --canvas: #F5F4F1;
-  --line: #E6E4DE;
-  --line-strong: #D4D1C8;
-  --radius-sm: 10px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
+  --surface-subtle: #F9F9FB;
+  --surface-recessed: #EBEBF0;
+  --canvas: #F5F5F7;
+  --line: #E8E8ED;
+  --line-strong: #D2D2D7;
+
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 20px;
+  --radius-xl: 24px;
+
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --duration-press: 120ms;
   --duration-ui: 180ms;
   --duration-overlay: 220ms;
-  --shadow-xs: 0 1px 2px rgba(17, 17, 19, 0.03);
-  --shadow-sm: 0 4px 20px -4px rgba(17, 17, 19, 0.055);
-  --shadow-obsidian: 0 18px 40px -16px rgba(17, 17, 19, 0.36);
-  --shadow-md: 0 14px 36px -10px rgba(17, 17, 19, 0.14), 0 2px 6px rgba(17, 17, 19, 0.05);
-  --font-sans: "Plus Jakarta Sans", Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --shadow-xs: 0 2px 8px rgba(0, 0, 0, 0.035);
+  --shadow-sm: 0 10px 30px -6px rgba(0, 0, 0, 0.055), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  --shadow-obsidian: 0 16px 40px -12px rgba(0, 0, 0, 0.085), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  --shadow-md: 0 18px 42px -12px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Noto Sans SC", "Helvetica Neue", sans-serif;
+  --font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }

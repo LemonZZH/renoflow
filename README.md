@@ -11,12 +11,12 @@
 | 维度 | 已验证指标 | 证据与复现入口 |
 | --- | --- | --- |
 | **自动化测试与 CI** | **142 / 142** 后端 `pytest`（**11 领域 / 85 条路由**零冲突，含预算资金台账、整改闭环 RBAC、空间 Copilot 双轨、户型图建 3D、A/B 方案、MCP 7 工具）+ **微信小程序 11 页编译与 6 组业务/语音单测** + 前端 Biome / TypeScript / `unslop-anything` 0 findings | [`scripts/verify-local.sh`](scripts/verify-local.sh) · [`.github/workflows/ci.yml`](.github/workflows/ci.yml) |
-| **微信小程序全周期闭环（11 页 · 4 Tab）** | 基于 Gemini 深度竞品调研与 **Google Stitch 11 屏 + Obsidian Gallery v2 双端统一设计**（哑光黑曜石英雄锚点 × 暖石画廊纸白 × 零硬框卡片），覆盖：**AI 装修避坑与工艺顾问**（混合 RAG + `[文档 p.页码]` 引用核验）、**预算与资金台账**（合同基价 + 变更自动滚入 + 分期里程碑）、**验收与整改闭环 Snag List**（复验销项 / 退回重改 / 自拍上报）、**新家数字护照**（10 年隐蔽维保 + 6 规则校核 + 一键复制摘要） | [`miniprogram/app.json`](miniprogram/app.json) · [`docs/research/miniprogram-deep-research-20270102.md`](docs/research/miniprogram-deep-research-20270102.md) |
+| **微信小程序全周期闭环（11 页 · 4 Tab）** | 基于 Gemini 深度竞品调研与 **Google Stitch 11 屏 + Apple Liquid Glass v3 双端统一设计**（iOS 26 / Apple Home 液态毛玻璃 × 苹果蓝全圆角胶囊 × 零硬框卡片），覆盖：**AI 装修避坑与工艺顾问**（混合 RAG + `[文档 p.页码]` 引用核验）、**预算与资金台账**（合同基价 + 变更自动滚入 + 分期里程碑）、**验收与整改闭环 Snag List**（复验销项 / 退回重改 / 自拍上报）、**新家数字护照**（10 年隐蔽维保 + 6 规则校核 + 一键复制摘要） | [`miniprogram/app.json`](miniprogram/app.json) · [`docs/research/miniprogram-deep-research-20270102.md`](docs/research/miniprogram-deep-research-20270102.md) |
 | **3D/2D 空间孪生与 6 规则校核** | **23 款程序化 PBR 家具** + 第一人称漫游 & 06:00–18:00 日照/夜景灯光 + **6 种实时 PBR 地材（含 5% 损耗算量）** + **2D/3D 拆改隔墙（承重外墙保护）** + 2D 毫米拖拽调尺寸/测距 + 标准 **`.GLB` 3D 导出** & **BOQ CSV 报价表导出** + **6 规则确定性安全校核** + 多方案 **A/B 快照对比** | [`admin/src/components/SpatialTwin3D.tsx`](admin/src/components/SpatialTwin3D.tsx) · [`server/app/services/spatial_validator.py`](server/app/services/spatial_validator.py) |
 | **Spatial Copilot & 户型图建 3D** | **自然语言 3D 空间 Copilot**（`POST /spatial-plan/ai-command`，4 复合指令快路径 **`2.37 ms`** + 复杂口语 LLM 1-shot 修复兜底 + 6 规则安全闸门）；**户型图上传建 3D**（`POST /spatial-plan/import-floorplan`，VLM + 图幅比例模板双轨，防碰撞 SKU 装配评测 **5/5 均达 100 分**、面积误差 `0.0%–0.2%`） | [`server/app/services/spatial_copilot.py`](server/app/services/spatial_copilot.py) · [`docs/eval/floorplan-import-eval-20261229.md`](docs/eval/floorplan-import-eval-20261229.md) |
 | **效果图、甘特图与交付手册** | 效果图工作室支持 **3D 底图 ↔ 实景卷帘对比滑块** + **360° 全景环视**；任务页内置 **52 天标准施工工序甘特图与关键路径**；**《新家竣工交付与 10 年隐蔽工程维保手册》**（`GET /handover-dossier`）员工/业主双端可用 | [`admin/src/components/studio/BeforeAfterCompare.tsx`](admin/src/components/studio/BeforeAfterCompare.tsx) · [`admin/src/components/studio/ConstructionGantt.tsx`](admin/src/components/studio/ConstructionGantt.tsx) |
 | **多模态模型迭代闭环** | **Whisper ASR**（`large-v3-turbo` 5 场景热加载 `~0.5s`；内置家装热词+纠偏后术语命中 **`81.2% → 100%`**、字准 **`99.2%`**）；**工地 VLM 质检**（`qwen2.5-vl-7b` 1-shot 修复 + 分阶段上限 + 单调隐蔽状态机，复测 **`15/15` 零降级、0 状态倒退**）；**二阶段语义护栏**（20 题召回 **`41.7% → 91.7% → 100%`**、良性误杀 **`0%`**、F1 **`100%`**） | [`asr-eval`](docs/eval/asr-eval-20261217.md) · [`site-vision-eval`](docs/eval/site-vision-eval-20261217.md) · [`semantic-guardrail-eval`](docs/eval/semantic-guardrail-eval-20261217.md) |
-| **统一设计系统（SSoT）** | 根目录 [`DESIGN.md`](DESIGN.md) 确立 **Obsidian Gallery v2 黑曜石画廊风（`#111113` 哑光黑曜石 × `#F5F4F1` 暖石画廊纸白 × `#FFFFFF` 无框漂浮展卡 × `#C83E2B` 朱砂印章 ≤3%）** 规范，PC 与微信小程序共享单一 Token 源（0 off-spec hex / `unslop-anything` 0 findings） | [`DESIGN.md`](DESIGN.md) · [`admin/src/theme/tokens.ts`](admin/src/theme/tokens.ts) · [`miniprogram/utils/theme.ts`](miniprogram/utils/theme.ts) |
+| **统一设计系统（SSoT）** | 根目录 [`DESIGN.md`](DESIGN.md) 确立 **Apple Liquid Glass v3 苹果液态毛玻璃（`#F5F5F7` 日光浅灰底 × 磨砂液态玻璃浮层 × `#1D1D1F` 钛墨黑 × `#0071E3` 苹果蓝胶囊）** 规范，PC 与微信小程序共享单一 Token 源（0 off-spec hex / `unslop-anything` 0 findings） | [`DESIGN.md`](DESIGN.md) · [`admin/src/theme/tokens.ts`](admin/src/theme/tokens.ts) · [`miniprogram/utils/theme.ts`](miniprogram/utils/theme.ts) |
 | **RAG 混合检索评测** | **36 题**（18 篇 SOP / 70 切片，`pgvector` + `bge-m3` 1024d）总体 Recall@1 **97.2%** / Recall@3 **100.0%** / MRR@5 **0.986**；口语痛点 **94.4%**（vs BM25 `77.8%`，+16.6pp），均耗 **53.34 ms** | [`docs/eval/rag-eval-20261216.md`](docs/eval/rag-eval-20261216.md) · [`scripts/eval_rag.py`](scripts/eval_rag.py) |
 | **RAG 端到端生成评测** | **24 题**（14 可答 + 10 负样本，`qwen3.8-27b`）Citation Precision **100.0%**（`35/35` 零幻觉引用）、Key Fact Coverage **100.0%**（`43/43`）、Refusal Accuracy **100.0%**（`10/10`）、误拒率 **0.0%** | [`docs/eval/rag-gen-eval-20261216.md`](docs/eval/rag-gen-eval-20261216.md) |
 | **多模态视觉实测** | **6 张**真实家装图文样本（报价单/水电隐患/闭水表/户型图/变更单/验收单，`AI_VISION=true`）：`640px` 结构化解析 **100% (6/6)**，`768px` 已完成 5 图关键要点 **100% (21/21)** | [`docs/eval/vision-eval-20261216.md`](docs/eval/vision-eval-20261216.md) · [`scripts/eval_vision.py`](scripts/eval_vision.py) |
@@ -72,7 +72,7 @@ flowchart TB
 
 ### 1. 员工端建筑工作室 & Three.js PBR 3D/2D 空间装修孪生（`/projects/:id/spatial`）
 
-PC 员工端（**RenoFlow Pro Studio**）遵循 [`DESIGN.md`](DESIGN.md) **Obsidian Gallery v2 黑曜石画廊风（`#111113` 哑光黑曜石 × `#F5F4F1` 暖石画廊纸白 × `#C83E2B` 建筑朱砂印章）** 建筑工作室视觉语言，内置程序化 **Three.js PBR 3D/2D 空间孪生引擎**（23 款程序化 PBR 家具、第一人称漫游、日照/夜景灯光、6 种实时地材 + 5% 损耗算量、2D 拆改隔墙与四边毫米拖拽、自然语言 AI Copilot、多方案 A/B 对比、标准 `.GLB` 与 BOQ CSV 一键导出）：
+PC 员工端（**RenoFlow Pro Studio**）遵循 [`DESIGN.md`](DESIGN.md) **Apple Liquid Glass v3 苹果液态毛玻璃（macOS Sequoia 磨砂玻璃 × `#F5F5F7` 日光底 × `#0071E3` 苹果蓝胶囊）** 设计语言，内置程序化 **Three.js PBR 3D/2D 空间孪生引擎**（23 款程序化 PBR 家具、第一人称漫游、日照/夜景灯光、6 种实时地材 + 5% 损耗算量、2D 拆改隔墙与四边毫米拖拽、自然语言 AI Copilot、多方案 A/B 对比、标准 `.GLB` 与 BOQ CSV 一键导出）：
 
 | Swiss Graphite 3D PBR 空间沙盘 | 2D 拆改隔墙与承重外墙保护 |
 | :---: | :---: |
@@ -92,13 +92,13 @@ PC 员工端（**RenoFlow Pro Studio**）遵循 [`DESIGN.md`](DESIGN.md) **Obsid
 | **主卧（1.8m 原木床 + 通顶衣柜）** | **生活阳台（洗烘一体塔 + 实木摇椅）** |
 | ![主卧效果图样板](docs/assets/renders/bedroom-render.jpg) | ![生活阳台效果图样板](docs/assets/renders/balcony-render.jpg) |
 
-### 2. 业主端交付门户 & 原生微信小程序（11 页 · 4 Tab · Obsidian Gallery v2）
+### 2. 业主端交付门户 & 原生微信小程序（11 页 · 4 Tab · Apple Liquid Glass v3）
 
-PC 业主门户（`/customer/projects/:id`）与原生微信小程序（**RenoFlow · 我的家**）与员工端共享 [`DESIGN.md`](DESIGN.md) **Obsidian Gallery v2 黑曜石画廊风（`#111113` 哑光黑曜石英雄卡 × `#F5F4F1` 暖石画廊纸白 × `#FFFFFF` 无框漂浮展卡 × `#C83E2B` 朱砂印章 ≤ 3%）** 单一设计源，去除了零碎框线胶囊标签，以黑曜石制图台、全出血 AI 空间渲染图与极简排版呈现 **4 阶段装修旅程、6 房间黑曜石制图台、A/B 预算对比、效果图 360° 全景、AI 避坑顾问（RAG 引用溯源）、私人银行级资金台账、验收整改闭环（Snag List）与新家 10 年隐蔽维保护照**：
+PC 业主门户（`/customer/projects/:id`）与原生微信小程序（**RenoFlow · 我的家**）与员工端共享 [`DESIGN.md`](DESIGN.md) **Apple Liquid Glass v3 苹果液态毛玻璃（iOS 26 / Apple Home 液态磨砂浮层 × `#F5F5F7` 日光浅灰 × `#1D1D1F` 钛墨黑 × `#0071E3` 苹果蓝全圆角胶囊）** 单一设计源，覆盖 **4 阶段装修旅程、6 房间 HomeKit 风格平面制图台、A/B 预算对比、效果图 360° 全景、AI 避坑顾问（iMessage 风格 + RAG 引用溯源）、Apple Wallet 级资金台账、验收整改闭环（Snag List）与新家 10 年隐蔽维保护照**：
 
 ![业主端门户与 3D 施工沙盘](docs/assets/customer-home-3d-portal.png)
 
-| 小程序核心交付（我的家黑曜石英雄卡 / 项目黑曜石制图台 & 全出血渲染） | 小程序 v2 四大核心模块（AI 顾问 / 资金台账 / 验收整改 / 数字护照） |
+| 小程序核心交付（我的家液态玻璃英雄卡 / HomeKit 空间制图台 & 全出血渲染） | 小程序 v2 四大核心模块（AI 顾问 / 资金台账 / 验收整改 / 数字护照） |
 | :---: | :---: |
 | ![微信小程序核心交付屏](docs/assets/miniprogram-core-screens.jpg) | ![微信小程序 v2 四大核心模块](docs/assets/miniprogram-v2-screens.jpg) |
 
@@ -268,7 +268,7 @@ make help            # 查看全部快捷命令
 - **[家装业务规划与领域模型](docs/BUSINESS_DOMAIN.md)**（16 实体 ERD、审批与变更状态机、5 角色 RBAC 矩阵、3D 空间沙盘业务设计）
 - **[3D 拍板→效果图、隐蔽工程 X-Ray 与 AI 工地巡检架构](docs/RENDER_AND_INSPECTION_ARCHITECTURE.md)**（31 SKU 产品库 BOM、多房间风格一致性、6 大隐蔽系统 5–10 年维保档案、VIP 云监理分层与隐私脱敏）
 - **[开源 Fork 与垂直行业二开指南](docs/FORK_AND_CUSTOMIZE.md)**（6 步改造成齿科/律所/定制家具/工程监理等高信任 AI 协作系统）
-- **[统一设计系统规范（SSoT）](DESIGN.md)**（Obsidian Gallery v2 黑曜石画廊风：`#111113` 哑光黑曜石 × `#F5F4F1` 暖石画廊纸白 × `#C83E2B` 建筑朱砂红 ≤ 3%，PC 与微信小程序共享单一 Token 源）
+- **[统一设计系统规范（SSoT）](DESIGN.md)**（Apple Liquid Glass v3 苹果液态毛玻璃：`#F5F5F7` 日光浅灰 × 液态磨砂浮层 × `#1D1D1F` 钛墨黑 × `#0071E3` 苹果蓝胶囊，PC 与微信小程序共享单一 Token 源）
 - **[微信小程序竞品深度调研与功能演进方案](docs/research/miniprogram-deep-research-20270102.md)**（国内头部家装小程序 × 海外业主门户对标、4 大 P0 闭环架构、API 契约与 Stitch 设计简报）
 - **[双端 UI 设计系统与 3D 空间交互规范](docs/UI_DESIGN_SYSTEM.md)**（双端信息架构 + Three.js 3D 沙盘交互与 WebGL 降级）
 - [工程故障复盘与可观测性说明](docs/POSTMORTEM.md)（6 起真实故障闭环 + 已验证指标口径）

@@ -70,43 +70,41 @@
 .obs-metrics-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 0;
+  gap: 12px;
   border: none;
-  border-radius: var(--radius-lg);
-  background: var(--obsidian);
-  color: var(--obsidian-ink);
-  box-shadow: var(--shadow-obsidian);
-  overflow: hidden;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  box-shadow: none;
+  overflow: visible;
 }
 
 .obs-metric-tile {
-  padding: 22px 24px;
-  border-right: 1px solid var(--obsidian-line);
-  background: transparent;
+  padding: 18px 20px;
+  background: var(--surface-subtle);
   min-width: 0;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  border: none;
-  border-inline-end: 1px solid var(--obsidian-line);
-  border-radius: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
 }
 
 .obs-metric-tile .ant-statistic-title,
 .obs-metric-tile .metric-note,
 .obs-metric-tile .obs-budget-value span {
-  color: var(--obsidian-muted);
+  color: var(--muted);
 }
 
 .obs-metric-tile .ant-statistic-content,
 .obs-metric-tile .ant-statistic-content-value,
 .obs-metric-tile .obs-budget-value strong {
-  color: var(--obsidian-ink);
+  color: var(--ink);
 }
 
 .obs-metric-tile:last-child {
-  border-right: 0;
-  border-inline-end: none;
+  border-right: 1px solid var(--line);
+  border-inline-end: 1px solid var(--line);
 }
 
 .obs-health-pills {

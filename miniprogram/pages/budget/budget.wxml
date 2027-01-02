@@ -108,7 +108,7 @@
       <view wx:else>
         <block wx:if="{{roomEstimates.length}}">
           <view class="ledger-row" wx:for="{{roomEstimates}}" wx:key="room_id">
-            <view class="ledger-k" style="color: #111113; font-weight: 500;">
+            <view class="ledger-k" style="color: #1D1D1F; font-weight: 500;">
               {{item.room_name}}（{{item.area_sqm}}㎡）
             </view>
             <view class="ledger-v mono">{{item.budgetLabel}}</view>

@@ -1,10 +1,10 @@
-/* Login Folio · Obsidian Gallery (Matte Obsidian Monograph Left × Warm Gallery Paper Right) */
+/* Login Folio · Apple Liquid Glass (macOS Sequoia Frosted Daylight Split) */
 
 .login-page {
   min-height: 100dvh;
   display: grid;
   grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.96fr);
-  background: var(--canvas);
+  background: var(--ambient-canvas);
   transition: background-color 0.28s var(--ease-out);
 }
 
@@ -14,10 +14,11 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 48px 56px;
-  background: var(--obsidian);
-  color: var(--obsidian-ink);
-  border-inline-end: 1px solid var(--obsidian-line);
+  padding: 52px 60px;
+  background:
+    radial-gradient(circle at 20% 18%, rgba(255, 255, 255, 0.95) 0%, rgba(232, 243, 255, 0.35) 55%, rgba(245, 245, 247, 0.65) 100%);
+  color: var(--ink);
+  border-inline-end: 1px solid rgba(255, 255, 255, 0.85);
 }
 
 .login-story > * {
@@ -26,41 +27,42 @@
 }
 
 .login-story .brand {
-  color: var(--obsidian-ink) !important;
+  color: var(--ink) !important;
 }
 
 .login-story .brand strong {
-  color: var(--obsidian-ink);
-  letter-spacing: -0.02em;
+  color: var(--ink);
+  letter-spacing: -0.025em;
 }
 
 .login-story .brand small {
-  color: var(--obsidian-muted);
+  color: var(--muted);
 }
 
 .login-story .brand-symbol {
-  background: var(--obsidian-elevated);
-  border: 1px solid var(--obsidian-line);
-  color: var(--obsidian-ink);
+  background: var(--brand);
+  border: none;
+  border-radius: 10px;
+  color: #FFFFFF;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
 }
 
 .login-page.is-customer .login-story .brand-symbol {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--obsidian-ink);
+  background: var(--brand);
+  color: #FFFFFF;
 }
 
 .login-story-copy {
-  max-width: 500px;
+  max-width: 520px;
   margin-block: 36px;
 }
 
 .login-story-copy h1 {
-  font-size: clamp(30px, 3.2vw, 42px);
+  font-size: clamp(32px, 3.3vw, 44px);
   font-weight: 600;
-  line-height: 1.22;
+  line-height: 1.2;
   letter-spacing: -0.03em;
-  color: var(--obsidian-ink);
+  color: var(--ink);
   margin-bottom: 18px;
   font-family: var(--font-sans);
 }
@@ -68,28 +70,34 @@
 .login-story-copy > p {
   font-size: 15px;
   line-height: 1.75;
-  color: var(--obsidian-muted);
-  margin-bottom: 36px;
+  color: var(--ink-secondary);
+  margin-bottom: 32px;
 }
 
 .login-pillars {
   display: flex;
   flex-direction: column;
-  margin: 36px 0 0;
+  gap: 12px;
+  margin: 28px 0 0;
   padding: 0;
-  border-top: 1px solid var(--obsidian-line);
+  border: none;
 }
 
 .login-pillar {
-  padding: 18px 0;
-  border-bottom: 1px solid var(--obsidian-line);
+  padding: 18px 20px;
+  border-radius: var(--radius-md);
+  background: var(--glass-surface);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-rim);
+  box-shadow: var(--shadow-xs);
 }
 
 .login-pillar strong {
   display: block;
   font-size: 14px;
   font-weight: 600;
-  color: var(--obsidian-ink);
+  color: var(--ink);
   margin-bottom: 4px;
 }
 
@@ -97,33 +105,35 @@
   display: block;
   font-size: 13px;
   line-height: 1.6;
-  color: var(--obsidian-muted);
+  color: var(--muted);
 }
 
 .login-story footer {
   font-size: 12px;
-  color: var(--obsidian-muted);
+  color: var(--muted);
   padding-top: 20px;
 }
 
-/* Right Warm Gallery Paper Form Canvas */
+/* Right Floating Liquid Glass Login Card */
 .login-form-area {
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
   padding: 44px 32px;
-  background: var(--canvas);
+  background: transparent;
 }
 
 .login-card {
   width: 100%;
-  max-width: 440px;
-  padding: 36px 32px;
-  background: var(--surface);
-  border: none;
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
+  max-width: 444px;
+  padding: 38px 34px;
+  background: var(--glass-strong);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-rim);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-obsidian);
 }
 
 .login-card-head {
@@ -150,19 +160,24 @@
   margin-bottom: 24px;
   padding: 4px;
   background: var(--surface-recessed);
-  border-radius: var(--radius-sm);
+  border-radius: 999px;
   border: none;
 }
 
+.login-card .ant-segmented-item {
+  border-radius: 999px;
+}
+
 .login-card .ant-segmented-item-selected {
-  box-shadow: 0 2px 8px rgba(17, 17, 19, 0.06);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
   font-weight: 600;
   color: var(--ink);
   background: var(--surface);
+  border-radius: 999px;
 }
 
 .login-page.is-customer .login-card .ant-segmented-item-selected {
-  color: var(--accent);
+  color: var(--brand);
 }
 
 .login-or-divider {
@@ -182,7 +197,7 @@
   align-items: flex-start;
   gap: 10px;
   margin: 6px 0 20px;
-  padding: 13px 16px;
+  padding: 14px 16px;
   border-radius: var(--radius-sm);
   background: var(--surface-recessed);
   border: none;
@@ -207,6 +222,6 @@
 
 .ant-input-affix-wrapper:focus-within {
   outline: none;
-  border-color: var(--ink);
-  box-shadow: 0 0 0 2px rgba(17, 17, 19, 0.08);
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.14);
 }

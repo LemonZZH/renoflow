@@ -1,8 +1,8 @@
 /* ==========================================================================
-   RenoFlow Mini Program v2 · Home & Projects (Obsidian Gallery)
+   RenoFlow Mini Program v3 · Home & Projects (Apple Liquid Glass)
    ========================================================================== */
 
-/* Top Editorial Brand Header */
+/* Top Apple Home Brand Header */
 .app-header {
   display: flex;
   align-items: center;
@@ -21,22 +21,22 @@
 .brand-seal-dot {
   width: 14rpx;
   height: 14rpx;
-  background: #C83E2B;
-  border-radius: 3rpx;
+  background: #0071E3;
+  border-radius: 50%;
   flex-shrink: 0;
 }
 
 .brand {
   font-size: 46rpx;
   font-weight: 600;
-  line-height: 1.22;
+  line-height: 1.2;
   letter-spacing: -0.025em;
-  color: #111113;
+  color: #1D1D1F;
 }
 
 .brand-sub {
   font-size: 24rpx;
-  color: #787882;
+  color: #6E6E73;
   margin-top: 6rpx;
 }
 
@@ -44,54 +44,55 @@
   width: 76rpx;
   height: 76rpx;
   flex-shrink: 0;
-  background: #111113;
-  color: #F8F7F4;
+  background: #0071E3;
+  color: #FFFFFF;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 28rpx;
   font-weight: 600;
+  box-shadow: 0 8rpx 20rpx rgba(0, 113, 227, 0.25);
 }
 
-/* Sculptural Obsidian Hero Card Internals */
+/* Luminous Apple Liquid Glass Hero Card Internals */
 .hero-sheet-top {
   padding: 38rpx 36rpx 34rpx;
   display: flex;
   flex-direction: column;
-  gap: 28rpx;
+  gap: 26rpx;
 }
 
 .hero-title {
-  font-size: 34rpx;
+  font-size: 35rpx;
   font-weight: 600;
-  line-height: 1.36;
+  line-height: 1.34;
   letter-spacing: -0.02em;
-  color: #111113;
+  color: #1D1D1F;
   overflow-wrap: break-word;
 }
 
 .hero-address {
   font-size: 24rpx;
   line-height: 1.55;
-  color: #787882;
+  color: #6E6E73;
   margin-top: 6rpx;
 }
 
 .obsidian-card .hero-title {
-  color: #F8F7F4;
+  color: #1D1D1F;
 }
 
 .obsidian-card .hero-address {
-  color: #A1A1AA;
+  color: #6E6E73;
 }
 
-/* Minimalist Architectural 4-Stage Stepper (Dark & Light Compatible) */
+/* Apple Home 4-Stage Segmented Stepper */
 .stepper {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 10rpx;
-  padding: 6rpx 0;
+  padding: 4rpx 0;
 }
 
 .stepper-item {
@@ -102,63 +103,37 @@
 }
 
 .stepper-dot {
-  width: 14rpx;
-  height: 14rpx;
-  border-radius: 50%;
-  background: #D4D1C8;
+  width: 100%;
+  height: 8rpx;
+  border-radius: 999rpx;
+  background: #E8E8ED;
 }
 
 .stepper-dot.done {
-  background: #111113;
+  background: #34C759;
 }
 
 .stepper-dot.active {
-  background: #C83E2B;
+  background: #0071E3;
 }
 
 .stepper-label {
   font-size: 22rpx;
   line-height: 1.3;
-  color: #787882;
+  color: #86868B;
   font-weight: 500;
 }
 
 .stepper-label.done {
-  color: #111113;
+  color: #1D8A3E;
 }
 
 .stepper-label.active {
-  color: #C83E2B;
+  color: #0071E3;
   font-weight: 600;
 }
 
-/* Obsidian Card Stepper Overrides */
-.obsidian-card .stepper-dot {
-  background: #2A2A2F;
-}
-
-.obsidian-card .stepper-dot.done {
-  background: #F8F7F4;
-}
-
-.obsidian-card .stepper-dot.active {
-  background: #C83E2B;
-}
-
-.obsidian-card .stepper-label {
-  color: #A1A1AA;
-}
-
-.obsidian-card .stepper-label.done {
-  color: #F8F7F4;
-}
-
-.obsidian-card .stepper-label.active {
-  color: #F0CBC4;
-  font-weight: 600;
-}
-
-/* Oversized Optical Progress Readout */
+/* Optical Progress Readout */
 .progress-block {
   display: flex;
   flex-direction: column;
@@ -177,61 +152,52 @@
   font-weight: 600;
   line-height: 1;
   letter-spacing: -0.03em;
-  color: #111113;
+  color: #1D1D1F;
   font-variant-numeric: tabular-nums;
 }
 
 .progress-unit {
   font-size: 32rpx;
   font-weight: 500;
-  color: #787882;
+  color: #6E6E73;
   margin-left: 4rpx;
 }
 
 .obsidian-card .progress-number {
-  color: #F8F7F4;
+  color: #1D1D1F;
 }
 
 .obsidian-card .progress-unit,
 .obsidian-card .muted {
-  color: #A1A1AA;
+  color: #6E6E73;
 }
 
 .progress-track {
   width: 100%;
-  height: 6rpx;
-  background: #EFECE6;
+  height: 10rpx;
+  background: #EBEBF0;
   border-radius: 999rpx;
   overflow: hidden;
 }
 
 .progress-fill {
   height: 100%;
-  background: #111113;
+  background: #0071E3;
   border-radius: 999rpx;
   transition: width 260ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .progress-fill.done {
-  background: #1E6B47;
+  background: #34C759;
 }
 
-.obsidian-card .progress-track {
-  background: #2A2A2F;
-  height: 4rpx;
-}
-
-.obsidian-card .progress-fill {
-  background: #F8F7F4;
-}
-
-/* Edge-to-Edge 3-Column Hairline KPI Strip */
+/* Edge-to-Edge 3-Column Frosted Hairline KPI Strip */
 .kpi-strip {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  border-top: 1rpx solid #E6E4DE;
-  border-bottom: 1rpx solid #E6E4DE;
-  background: #FFFFFF;
+  border-top: 1rpx solid #E8E8ED;
+  border-bottom: 1rpx solid #E8E8ED;
+  background: rgba(255, 255, 255, 0.56);
 }
 
 .kpi-cell {
@@ -239,7 +205,7 @@
   display: flex;
   flex-direction: column;
   gap: 8rpx;
-  border-right: 1rpx solid #E6E4DE;
+  border-right: 1rpx solid #E8E8ED;
 }
 
 .kpi-cell:first-child {
@@ -253,7 +219,7 @@
 
 .kpi-label {
   font-size: 22rpx;
-  color: #787882;
+  color: #6E6E73;
   font-weight: 500;
 }
 
@@ -261,54 +227,33 @@
   font-size: 36rpx;
   font-weight: 600;
   line-height: 1.2;
-  color: #111113;
+  color: #1D1D1F;
   font-variant-numeric: tabular-nums;
 }
 
 .kpi-cell.is-alert .kpi-label,
 .kpi-cell.is-alert .kpi-value {
-  color: #C83E2B;
-}
-
-/* Dark Obsidian KPI Strip */
-.obsidian-card .kpi-strip {
-  background: #111113;
-  border-top-color: #2A2A2F;
-  border-bottom-color: #2A2A2F;
-}
-
-.obsidian-card .kpi-cell {
-  border-right-color: #2A2A2F;
-}
-
-.obsidian-card .kpi-label {
-  color: #A1A1AA;
-}
-
-.obsidian-card .kpi-value {
-  color: #F8F7F4;
-}
-
-.obsidian-card .kpi-cell.is-alert .kpi-label,
-.obsidian-card .kpi-cell.is-alert .kpi-value {
-  color: #F0CBC4;
+  color: #B86200;
 }
 
 .obsidian-foot {
   padding: 28rpx 36rpx 36rpx;
-  border-top: 1rpx solid #2A2A2F;
+  border-top: none;
 }
 
-/* Whisper Vermilion Confirmation Banner */
+/* Soft Glass Apple Orange Pending Confirmation Banner */
 .confirmation-callout {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 18rpx;
   padding: 28rpx 34rpx;
-  background: #FBF1EF;
-  border: none;
-  border-radius: 26rpx;
+  background: rgba(255, 245, 229, 0.88);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1rpx solid rgba(255, 255, 255, 0.94);
+  border-radius: 32rpx;
+  box-shadow: 0 10rpx 28rpx rgba(255, 149, 0, 0.08);
   margin-bottom: 28rpx;
 }
 
@@ -320,26 +265,26 @@
 .callout-title {
   font-size: 28rpx;
   font-weight: 600;
-  color: #111113;
+  color: #1D1D1F;
   line-height: 1.4;
 }
 
 .callout-num {
-  color: #C83E2B;
+  color: #B86200;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
 .callout-sub {
   font-size: 23rpx;
-  color: #4A4A52;
+  color: #6E6E73;
   margin-top: 4rpx;
 }
 
 .callout-action {
   font-size: 24rpx;
   font-weight: 600;
-  color: #C83E2B;
+  color: #0071E3;
   flex-shrink: 0;
   white-space: nowrap;
 }
@@ -364,13 +309,9 @@
 .archive-code {
   font-size: 22rpx;
   font-weight: 500;
-  color: #787882;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color: #6E6E73;
+  font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-variant-numeric: tabular-nums;
-}
-
-.obsidian-card .archive-code {
-  color: #A1A1AA;
 }
 
 .project-progress-row {
@@ -383,13 +324,9 @@
 
 .project-progress-val {
   font-weight: 600;
-  color: #111113;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color: #1D1D1F;
+  font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-variant-numeric: tabular-nums;
-}
-
-.obsidian-card .project-progress-val {
-  color: #F8F7F4;
 }
 
 .project-alert-strip {
@@ -397,10 +334,10 @@
   align-items: center;
   justify-content: space-between;
   padding: 22rpx 36rpx;
-  background: #FBF1EF;
+  background: #FFF5E5;
   font-size: 24rpx;
   font-weight: 500;
-  color: #C83E2B;
+  color: #B86200;
 }
 
 .receipt-row-head {
@@ -413,8 +350,8 @@
 
 .receipt-id {
   font-size: 22rpx;
-  color: #787882;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color: #6E6E73;
+  font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
