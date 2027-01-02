@@ -427,9 +427,9 @@ export function TaskPanel({ d, reload }: { d: Detail; reload: () => void }) {
                 <Select
                   virtual={false}
                   aria-label={'状态：' + t.title}
-                  value={t.status}
+                  value={t.status === 'in_progress' ? 'doing' : t.status}
                   disabled={busy}
-                  style={{ width: 110 }}
+                  style={{ width: 116 }}
                   options={['todo', 'doing', 'done', 'cancelled'].map(
                     (value) => ({ value, label: label(value) }),
                   )}
@@ -473,9 +473,9 @@ export function TaskPanel({ d, reload }: { d: Detail; reload: () => void }) {
               <Select
                 virtual={false}
                 aria-label={'状态：' + t.title}
-                value={t.status}
+                value={t.status === 'in_progress' ? 'doing' : t.status}
                 disabled={busy}
-                style={{ width: 110 }}
+                style={{ width: 116 }}
                 options={['todo', 'doing', 'done', 'cancelled'].map(
                   (value) => ({ value, label: label(value) }),
                 )}

@@ -46,12 +46,13 @@
   justify-content: center;
   font-size: 15px;
   color: #FFFFFF;
-  background: #141416;
+  background: var(--brand);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
   flex-shrink: 0;
 }
 
 .spatial-twin-shell.is-customer .spatial-twin-emblem {
-  background: #141416;
+  background: var(--brand);
 }
 
 .spatial-twin-title-row {
@@ -932,10 +933,11 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 9px;
-  border-radius: 6px;
-  background: #141416;
-  color: #FFFFFF;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--brand);
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;

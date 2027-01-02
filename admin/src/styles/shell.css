@@ -694,10 +694,32 @@
   transition: background-color var(--duration-ui) var(--ease-out), border-color var(--duration-ui) var(--ease-out), color var(--duration-ui) var(--ease-out), transform var(--duration-press) var(--ease-out);
 }
 
-.ant-btn-default {
+.ant-btn-default:not(.ant-btn-variant-solid):not(.ant-btn-primary) {
   background: var(--glass-strong);
   border-color: var(--glass-rim);
+  color: var(--ink);
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+}
+
+.ant-input-search .ant-input-search-button {
+  background: var(--brand) !important;
+  border-color: var(--brand) !important;
+  color: #FFFFFF !important;
+}
+
+.ant-input-search .ant-input-search-button:hover {
+  background: var(--brand-hover) !important;
+  border-color: var(--brand-hover) !important;
+  color: #FFFFFF !important;
+}
+
+.ant-modal-close {
+  border-radius: 999px !important;
+}
+
+.ant-modal-close:focus-visible {
+  outline: 2px solid var(--brand) !important;
+  outline-offset: 2px !important;
 }
 
 .ant-btn-primary {

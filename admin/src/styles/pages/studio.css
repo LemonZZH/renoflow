@@ -215,15 +215,21 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 18px 16px;
-  border-radius: 12px;
-  background: #141416;
-  color: #F6F6F7;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #F5F7FA 0%, #EBF3FE 100%);
+  border: 1px solid #D4E4FA;
+  color: #1D1D1F;
+}
+
+.studio-prompt-visual-banner .anticon {
+  color: #0071E3;
 }
 
 .studio-panel-shell.is-customer .studio-prompt-visual-banner {
-  background: linear-gradient(135deg, #E4E4E7 0%, #F3D9B6 100%);
-  color: #141416;
+  background: linear-gradient(135deg, #F5F7FA 0%, #EBF3FE 100%);
+  border: 1px solid #D4E4FA;
+  color: #1D1D1F;
 }
 
 .studio-prompt-visual-banner strong {

@@ -446,8 +446,10 @@ export default function SmartProposalPanel({
           </div>
 
           <div className="proposal-field" style={{ marginTop: 12 }}>
-            <span>业主灵感诉求与现场约束备注</span>
+            <label htmlFor="proposal-style-note">业主灵感诉求与现场约束备注</label>
             <Input.TextArea
+              id="proposal-style-note"
+              aria-label="业主灵感诉求与现场约束备注"
               rows={2}
               value={styleNote}
               onChange={(e) => setStyleNote(e.target.value)}

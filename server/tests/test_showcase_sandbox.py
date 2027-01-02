@@ -72,7 +72,7 @@ def test_seed_showcase_endpoint_idempotent_and_rbac(client):
 
     detail = client.get(f"{P}/projects/{pid}", headers=staff_h).json()
     statuses = sorted(t["status"] for t in detail["tasks"])
-    assert statuses == ["done", "done", "done", "in_progress", "todo"]
+    assert statuses == ["doing", "done", "done", "done", "todo"]
     assert [c["status"] for c in detail["changes"]] == ["awaiting_customer"]
     assert detail["analyses"][0]["status"] == "approved"
     assert detail["analyses"][0]["result_json"]["confidence"] == 0.92

@@ -10,7 +10,7 @@ const settings: ProLayoutProps = {
   fixSiderbar: true,
   title: 'RenoFlow',
   logo: '/logo.svg',
-  colorPrimary: COLORS.graphiteInk,
+  colorPrimary: COLORS.appleBlue,
   siderWidth: 228,
   token: {
     header: {
