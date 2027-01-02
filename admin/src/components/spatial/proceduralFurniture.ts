@@ -523,33 +523,34 @@ function addPlate(
   );
 }
 
-function defaultColorForModel(modelId: ModelId, isStaff: boolean): string {
+function defaultColorForModel(modelId: ModelId, _isStaff: boolean): string {
+  // Unified warm architectural material palette for Staff & Customer studio
   const map: Record<ModelId, string> = {
-    sofa: isStaff ? '#6b7585' : '#cfc2b2',
-    armchair: isStaff ? '#4b637e' : '#b87654',
-    coffee_table: isStaff ? '#8c7a69' : '#c8a98a',
-    tv_cabinet: isStaff ? '#545b66' : '#c5ae93',
-    tv: '#18181a',
-    dining_table: isStaff ? '#8e745c' : '#c59e77',
-    dining_chair: isStaff ? '#5b6675' : '#a89684',
-    floor_lamp: '#b6a58e',
-    plant: '#5f8f4e',
-    plant_small: '#689a56',
-    kitchen_cabinet: isStaff ? '#8b95a3' : '#e4ded5',
-    kitchen_stove: '#141416',
-    kitchen_sink: '#c7ccd1',
-    fridge: isStaff ? '#b9c2cc' : '#dce1e6',
-    bathroom_sink: isStaff ? '#7c8796' : '#d6cfc4',
-    toilet: '#fbfbf9',
-    bathtub: '#fbfbf9',
-    bed_double: isStaff ? '#6a788c' : '#c7a48a',
-    nightstand: isStaff ? '#78685a' : '#c4a482',
-    desk: isStaff ? '#8c7863' : '#c9a682',
-    desk_chair: isStaff ? '#475569' : '#6b6560',
-    bookcase: isStaff ? '#78685a' : '#c09c77',
-    washer: '#e8ecef',
+    sofa: '#DED4C6',
+    armchair: '#C48157',
+    coffee_table: '#C8A57E',
+    tv_cabinet: '#C6A37D',
+    tv: '#18181A',
+    dining_table: '#C8A47C',
+    dining_chair: '#9C8772',
+    floor_lamp: '#C8A978',
+    plant: '#4E7A5B',
+    plant_small: '#588766',
+    kitchen_cabinet: '#EAE3D8',
+    kitchen_stove: '#27272A',
+    kitchen_sink: '#C7CCD1',
+    fridge: '#E3E6EA',
+    bathroom_sink: '#DCD5CA',
+    toilet: '#FBFBF9',
+    bathtub: '#FBFBF9',
+    bed_double: '#C9AA8E',
+    nightstand: '#C6A684',
+    desk: '#CBA884',
+    desk_chair: '#6F6861',
+    bookcase: '#C29E79',
+    washer: '#ECEFF2',
   };
-  return map[modelId] || '#c8bcae';
+  return map[modelId] || '#C8BCAE';
 }
 
 export function buildProceduralFurniture(

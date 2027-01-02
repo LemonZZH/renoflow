@@ -1,5 +1,6 @@
 import {
   ExperimentOutlined,
+  EyeInvisibleOutlined,
   EyeOutlined,
   MoonOutlined,
   SunOutlined,
@@ -32,12 +33,14 @@ export interface SpatialToolbarProps {
   wallMode: WallMode;
   sunHour: number;
   nightMode: boolean;
+  showLabels?: boolean;
   roomIssueCount: (roomId: string) => number;
   setViewLayer: (v: ViewLayerMode) => void;
   setLayerFilter: (v: LayerFilter) => void;
   setWallMode: (v: WallMode) => void;
   setSunHour: (v: number) => void;
   setNightMode: (updater: (prev: boolean) => boolean) => void;
+  setShowLabels?: (updater: (prev: boolean) => boolean) => void;
   selectRoomWithFocus: (roomId: string) => void;
 }
 
@@ -52,12 +55,14 @@ export default function SpatialToolbar({
   wallMode,
   sunHour,
   nightMode,
+  showLabels = true,
   roomIssueCount,
   setViewLayer,
   setLayerFilter,
   setWallMode,
   setSunHour,
   setNightMode,
+  setShowLabels,
   selectRoomWithFocus,
 }: SpatialToolbarProps) {
   return (
@@ -128,6 +133,23 @@ export default function SpatialToolbar({
               >
                 {nightMode ? '夜景灯光' : '日间采光'}
               </Button>
+              {setShowLabels && (
+                <Button
+                  size="small"
+                  data-testid="toggle-3d-labels-btn"
+                  type={showLabels ? 'default' : 'primary'}
+                  icon={
+                    showLabels ? (
+                      <EyeOutlined aria-hidden="true" />
+                    ) : (
+                      <EyeInvisibleOutlined aria-hidden="true" />
+                    )
+                  }
+                  onClick={() => setShowLabels((v) => !v)}
+                >
+                  {showLabels ? '隐藏标签' : '纯净实景'}
+                </Button>
+              )}
             </div>
           </>
         )}

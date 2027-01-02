@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { SpatialRoom, SpatialRoomType } from '@/services/api';
+import { getWallPlasterBumpMap } from './textures';
 import {
   type Disposable,
   type EdgeAnalysis,
@@ -121,35 +122,26 @@ export function buildArchitecturalWalls(
   const xrayWallOpacity =
     viewLayer === 'concealed' ? 0.2 : viewLayer === 'all' ? 0.42 : 1;
 
-  const plasterColor = isXray
-    ? isStaff
-      ? 0x71717a
-      : 0xd4d4d8
-    : isStaff
-      ? 0x2c2c31
-      : 0xf6f6f7;
-  const baseboardColor = isStaff ? 0x1c1c20 : 0xe4e4e7;
-  const capColor = isSelected
-    ? 0xc83e2b
-    : isXray
-      ? 0xa1a1aa
-      : isStaff
-        ? 0x3f3f46
-        : 0xd4d4d8;
-  const frameColor = isStaff ? 0x18181b : 0x52525b;
+  const plasterColor = isXray ? 0xd4d4d8 : 0xf7f4ef;
+  const baseboardColor = 0xeae3d7;
+  const capColor = isSelected ? 0x0071e3 : isXray ? 0xa1a1aa : 0xdad6ce;
+  const frameColor = 0x3a3a3e;
 
+  const wallBump = getWallPlasterBumpMap();
   const wallMat = new THREE.MeshStandardMaterial({
     color: plasterColor,
-    roughness: isXray ? 0.16 : isStaff ? 0.62 : 0.84,
-    metalness: isXray ? 0.14 : isStaff ? 0.1 : 0.02,
+    bumpMap: isXray ? null : wallBump,
+    bumpScale: 0.004,
+    roughness: isXray ? 0.16 : 0.86,
+    metalness: isXray ? 0.12 : 0.01,
     transparent: !active || isXray,
     opacity: active ? xrayWallOpacity : 0.12,
     depthWrite: active && !isXray,
   });
   const baseboardMat = new THREE.MeshStandardMaterial({
     color: baseboardColor,
-    roughness: 0.68,
-    metalness: 0.06,
+    roughness: 0.56,
+    metalness: 0.04,
     transparent: !active || isXray,
     opacity: active ? (isXray ? 0.3 : 1) : 0.12,
     depthWrite: active && !isXray,
@@ -157,29 +149,29 @@ export function buildArchitecturalWalls(
   const capMat = new THREE.MeshStandardMaterial({
     color: capColor,
     roughness: 0.42,
-    metalness: isSelected ? 0.25 : 0.08,
+    metalness: isSelected ? 0.18 : 0.06,
     emissive: isSelected
-      ? new THREE.Color(0xc83e2b)
+      ? new THREE.Color(0x0071e3)
       : isXray
         ? new THREE.Color(0x71717a)
         : new THREE.Color(0x000000),
-    emissiveIntensity: isSelected && active ? 0.32 : isXray && active ? 0.15 : 0,
+    emissiveIntensity: isSelected && active ? 0.24 : isXray && active ? 0.12 : 0,
     transparent: !active || isXray,
     opacity: active ? (isXray ? 0.7 : 1) : 0.14,
   });
   const frameMat = new THREE.MeshStandardMaterial({
     color: frameColor,
-    roughness: 0.38,
-    metalness: 0.55,
+    roughness: 0.34,
+    metalness: 0.58,
     transparent: !active || isXray,
     opacity: active ? (isXray ? 0.45 : 1) : 0.16,
   });
   const glassMat = new THREE.MeshStandardMaterial({
-    color: isStaff ? 0x7dd3fc : 0xdff2ec,
-    roughness: 0.08,
-    metalness: 0.12,
+    color: 0xdff2ec,
+    roughness: 0.06,
+    metalness: 0.14,
     transparent: true,
-    opacity: active ? (isXray ? 0.16 : isStaff ? 0.26 : 0.34) : 0.08,
+    opacity: active ? (isXray ? 0.16 : 0.32) : 0.08,
     depthWrite: false,
   });
   disposables.push(wallMat, baseboardMat, capMat, frameMat, glassMat);

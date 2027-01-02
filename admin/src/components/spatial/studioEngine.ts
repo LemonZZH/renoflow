@@ -36,17 +36,17 @@ export function computePresetCamera(
   const { cx, cz, radius } = metrics;
   if (preset === 'top') {
     return {
-      position: new THREE.Vector3(cx, Math.max(13.5, radius * 1.44), cz + 0.01),
+      position: new THREE.Vector3(cx, Math.max(12.2, radius * 1.32), cz + 0.01),
       lookAt: new THREE.Vector3(cx, 0, cz),
     };
   }
   return {
     position: new THREE.Vector3(
-      cx + radius * 0.82,
-      radius * 0.78,
-      cz + radius * 0.88,
+      cx + radius * 0.75,
+      radius * 0.72,
+      cz + radius * 0.81,
     ),
-    lookAt: new THREE.Vector3(cx, 0.4, cz),
+    lookAt: new THREE.Vector3(cx, 0.35, cz),
   };
 }
 
@@ -124,7 +124,7 @@ export function createStudioEngine(
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = isStaff ? 1.05 : 1.08;
+  renderer.toneMappingExposure = 0.98;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   container.innerHTML = '';
@@ -137,23 +137,23 @@ export function createStudioEngine(
   renderer.domElement.addEventListener('webglcontextlost', handleContextLost);
 
   const scene = new THREE.Scene();
-  const bgTexture = createStudioBackdropTexture(isStaff);
+  const bgTexture = createStudioBackdropTexture(false);
   scene.background = bgTexture;
-  scene.fog = new THREE.Fog(isStaff ? 0x141416 : 0xf6f6f7, 24, 52);
+  scene.fog = new THREE.Fog(0xe6e6ec, 28, 62);
 
   // Studio IBL PBR Environment via RoomEnvironment + PMREMGenerator
   const pmrem = new THREE.PMREMGenerator(renderer);
   const roomEnv = new RoomEnvironment();
   const envRT = pmrem.fromScene(roomEnv, 0.04);
   scene.environment = envRT.texture;
-  scene.environmentIntensity = isStaff ? 0.62 : 0.82;
+  scene.environmentIntensity = 0.66;
 
   const { cx, cz, radius } = initialMetrics;
-  const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 140);
+  const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 140);
   camera.position.set(
-    cx + radius * 0.82,
-    radius * 0.78,
-    cz + radius * 0.88,
+    cx + radius * 0.75,
+    radius * 0.72,
+    cz + radius * 0.81,
   );
 
   const controls = new OrbitControls(camera, renderer.domElement);
@@ -161,9 +161,9 @@ export function createStudioEngine(
   controls.dampingFactor = 0.07;
   controls.maxPolarAngle = Math.PI / 2.12;
   controls.minPolarAngle = 0.08;
-  controls.minDistance = 4.6;
-  controls.maxDistance = Math.max(26, radius * 2.5);
-  controls.target.set(cx, 0.4, cz);
+  controls.minDistance = 4.2;
+  controls.maxDistance = Math.max(24, radius * 2.4);
+  controls.target.set(cx, 0.35, cz);
   controls.update();
 
   const stopLerp = () => {
@@ -172,18 +172,11 @@ export function createStudioEngine(
   };
   controls.addEventListener('start', stopLerp);
 
-  // Three-point Architectural Studio Lighting
-  const hemiLight = new THREE.HemisphereLight(
-    isStaff ? 0xdbeafe : 0xfffaf2,
-    isStaff ? 0x1e293b : 0xdccbb6,
-    isStaff ? 0.78 : 0.96,
-  );
+  // Three-point Sculptural Architectural Daylight Lighting (rich shadow depth + warm bounce)
+  const hemiLight = new THREE.HemisphereLight(0xfcfcfd, 0xd8cbb8, 0.74);
   scene.add(hemiLight);
 
-  const sunLight = new THREE.DirectionalLight(
-    isStaff ? 0xeef6ff : 0xfff2de,
-    isStaff ? 1.32 : 1.55,
-  );
+  const sunLight = new THREE.DirectionalLight(0xfff1dc, 1.42);
   sunLight.position.set(cx + 12, 18, cz + 10);
   sunLight.target.position.set(cx, 0, cz);
   scene.add(sunLight.target);
@@ -192,21 +185,18 @@ export function createStudioEngine(
   sunLight.shadow.mapSize.height = 2048;
   sunLight.shadow.camera.near = 2;
   sunLight.shadow.camera.far = 42;
-  const shadowExtent = 10.5;
+  const shadowExtent = 9.5;
   sunLight.shadow.camera.left = -shadowExtent;
   sunLight.shadow.camera.right = shadowExtent;
   sunLight.shadow.camera.top = shadowExtent;
   sunLight.shadow.camera.bottom = -shadowExtent;
-  sunLight.shadow.bias = -0.0005;
-  sunLight.shadow.normalBias = 0.025;
-  sunLight.shadow.radius = 2.6;
+  sunLight.shadow.bias = -0.0004;
+  sunLight.shadow.normalBias = 0.022;
+  sunLight.shadow.radius = 3.2;
   scene.add(sunLight);
 
-  const rimLight = new THREE.DirectionalLight(
-    isStaff ? 0x60a5fa : 0xffdfb8,
-    isStaff ? 0.42 : 0.36,
-  );
-  rimLight.position.set(cx - 11, 9, cz - 9);
+  const rimLight = new THREE.DirectionalLight(0xdbeafe, 0.42);
+  rimLight.position.set(cx - 11, 10, cz - 9);
   scene.add(rimLight);
 
   const contentRoot = new THREE.Group();
@@ -258,7 +248,7 @@ export function createStudioEngine(
     if (!itemId) return;
     const grp = findFurnitureGroup(itemId);
     if (grp) {
-      selHelper = new THREE.BoxHelper(grp, 0xc83e2b);
+      selHelper = new THREE.BoxHelper(grp, 0x0071e3);
       scene.add(selHelper);
     }
   };
@@ -277,29 +267,25 @@ export function createStudioEngine(
       cz - Math.sin(az) * 9 + 8,
     );
     sunLight.target.position.set(cx, 0, cz);
-    sunLight.color.setHSL(0.09, 0.42 + warm * 0.4, 0.92 - warm * 0.12);
-    sunLight.intensity = nightMode ? 0.08 : 1.15 + Math.sin(Math.PI * t) * 1.2;
-    hemiLight.intensity = nightMode ? 0.18 : isStaff ? 0.78 : 0.96;
-    rimLight.intensity = nightMode ? 0.12 : isStaff ? 0.42 : 0.36;
-    scene.environmentIntensity = nightMode ? 0.16 : isStaff ? 0.62 : 0.82;
-    renderer.toneMappingExposure = nightMode ? 1.22 : isStaff ? 1.05 : 1.08;
-    scene.background = nightMode ? new THREE.Color(0x141416) : bgTexture;
-    scene.fog = new THREE.Fog(
-      nightMode ? 0x141416 : isStaff ? 0x141416 : 0xf6f6f7,
-      24,
-      52,
-    );
+    sunLight.color.setHSL(0.09, 0.34 + warm * 0.36, 0.93 - warm * 0.1);
+    sunLight.intensity = nightMode ? 0.09 : 1.05 + Math.sin(Math.PI * t) * 0.85;
+    hemiLight.intensity = nightMode ? 0.22 : 0.74;
+    rimLight.intensity = nightMode ? 0.14 : 0.34;
+    scene.environmentIntensity = nightMode ? 0.2 : 0.66;
+    renderer.toneMappingExposure = nightMode ? 1.2 : 0.98;
+    scene.background = nightMode ? new THREE.Color(0x16161a) : bgTexture;
+    scene.fog = new THREE.Fog(nightMode ? 0x16161a : 0xe6e6ec, 28, 62);
 
     contentRoot.traverse((obj) => {
       if (obj instanceof THREE.PointLight && obj.userData?.roomLamp) {
-        obj.intensity = nightMode ? 5.0 : 0;
+        obj.intensity = nightMode ? 5.6 : 0.28;
       }
       if (obj instanceof THREE.Mesh) {
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
         for (const m of mats) {
           if (m instanceof THREE.MeshStandardMaterial && m.userData?.lampGlow) {
             const base = (m.userData.baseEmissive as number) || 0.45;
-            m.emissiveIntensity = nightMode ? base * 2.4 : base;
+            m.emissiveIntensity = nightMode ? base * 2.5 : base;
           }
         }
       }

@@ -124,6 +124,7 @@ export default function SpatialTwin3D({
   const [wallMode, setWallMode] = useState<WallMode>('cutaway');
   const [sunHour, setSunHour] = useState<number>(11);
   const [nightMode, setNightMode] = useState<boolean>(false);
+  const [showLabels, setShowLabels] = useState<boolean>(true);
   const [webglFailed, setWebglFailed] = useState(false);
   const [glbStatus, setGlbStatus] = useState<'loading' | 'ready' | 'fallback'>(
     'loading',
@@ -722,6 +723,7 @@ export default function SpatialTwin3D({
       viewLayer,
       wallMode,
       nightMode,
+      showLabels,
       selectedRoomId,
       interactiveMeshesRef,
       pinMeshesRef,
@@ -738,6 +740,7 @@ export default function SpatialTwin3D({
     viewLayer,
     wallMode,
     nightMode,
+    showLabels,
     selectedRoomId,
     viewMode,
     webglFailed,
@@ -1107,12 +1110,14 @@ export default function SpatialTwin3D({
         wallMode={wallMode}
         sunHour={sunHour}
         nightMode={nightMode}
+        showLabels={showLabels}
         roomIssueCount={roomIssueCount}
         setViewLayer={setViewLayer}
         setLayerFilter={setLayerFilter}
         setWallMode={setWallMode}
         setSunHour={setSunHour}
         setNightMode={setNightMode}
+        setShowLabels={setShowLabels}
         selectRoomWithFocus={selectRoomWithFocus}
       />
 

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { SpatialPlan } from '@/services/api';
 import { addArchitecturalAccents, buildConcealedSystemsLayer } from './concealedBuilder';
 import { populateRoomFurnitureAsync } from './glbLoader';
-import { createLabelSprite, getFloorTexture } from './textures';
+import { createLabelSprite, getFloorPbrMaps } from './textures';
 import {
   type Disposable,
   FLOOR_SLAB_HEIGHT,
@@ -43,6 +43,7 @@ export function buildSpatialSceneContent(options: {
   viewLayer: ViewLayerMode;
   wallMode?: WallMode;
   nightMode?: boolean;
+  showLabels?: boolean;
   selectedRoomId: string;
   interactiveMeshesRef: MutableRefObject<THREE.Object3D[]>;
   pinMeshesRef: MutableRefObject<FloatingPinRef[]>;
@@ -57,6 +58,7 @@ export function buildSpatialSceneContent(options: {
     viewLayer,
     wallMode = 'cutaway',
     nightMode = false,
+    showLabels = true,
     selectedRoomId,
     interactiveMeshesRef,
     pinMeshesRef,
@@ -74,10 +76,10 @@ export function buildSpatialSceneContent(options: {
 
   const { cx, cz, minX, maxX, minZ, maxZ, spanX, spanZ, radius } = planMetrics;
 
-  // Subtle studio floor shadow-catcher & architectural plinth
+  // Soft studio floor shadow-catcher & architectural museum maquette plinth
   const shadowPlaneGeo = new THREE.PlaneGeometry(radius * 4.5, radius * 4.5);
   const shadowPlaneMat = new THREE.ShadowMaterial({
-    opacity: isStaff ? 0.34 : 0.16,
+    opacity: nightMode ? 0.38 : 0.26,
   });
   const shadowPlane = new THREE.Mesh(shadowPlaneGeo, shadowPlaneMat);
   shadowPlane.rotation.x = -Math.PI / 2;
@@ -86,13 +88,13 @@ export function buildSpatialSceneContent(options: {
   contentRoot.add(shadowPlane);
   disposables.push(shadowPlaneGeo, shadowPlaneMat);
 
-  // Subtle architectural grid
+  // Whisper-subtle architectural drafting grid
   const gridSize = Math.ceil(Math.max(22, radius * 2.1));
   const gridHelper = new THREE.GridHelper(
     gridSize,
     gridSize,
-    isStaff ? 0x2c2c31 : 0xe4e4e7,
-    isStaff ? 0x1e1e22 : 0xededf0,
+    nightMode ? 0x2c2c31 : 0xe2e2e7,
+    nightMode ? 0x1e1e22 : 0xededf2,
   );
   gridHelper.position.set(cx, -0.135, cz);
   contentRoot.add(gridHelper);
@@ -103,16 +105,16 @@ export function buildSpatialSceneContent(options: {
     disposables.push(gridHelper.material);
   }
 
-  // Two-tier architectural display plinth beneath the apartment
+  // Two-tier architectural presentation plinth beneath the apartment
   const plinthBaseGeo = new THREE.BoxGeometry(
     spanX + 0.36,
     0.16,
     spanZ + 0.36,
   );
   const plinthBaseMat = new THREE.MeshStandardMaterial({
-    color: isStaff ? 0x1c1c20 : 0xe4e4e7,
-    roughness: 0.78,
-    metalness: isStaff ? 0.12 : 0.02,
+    color: nightMode ? 0x232328 : 0xebebef,
+    roughness: 0.72,
+    metalness: 0.03,
   });
   const plinthBase = new THREE.Mesh(plinthBaseGeo, plinthBaseMat);
   plinthBase.position.set(cx, -0.08, cz);
@@ -122,14 +124,14 @@ export function buildSpatialSceneContent(options: {
   disposables.push(plinthBaseGeo, plinthBaseMat);
 
   const plinthTrimGeo = new THREE.BoxGeometry(
-    spanX + 0.42,
+    spanX + 0.44,
     0.035,
-    spanZ + 0.42,
+    spanZ + 0.44,
   );
   const plinthTrimMat = new THREE.MeshStandardMaterial({
-    color: isStaff ? 0x27272a : 0xd4d4d8,
-    roughness: 0.55,
-    metalness: 0.08,
+    color: nightMode ? 0x303036 : 0xdcdce2,
+    roughness: 0.52,
+    metalness: 0.06,
   });
   const plinthTrim = new THREE.Mesh(plinthTrimGeo, plinthTrimMat);
   plinthTrim.position.set(cx, -0.145, cz);
@@ -152,48 +154,38 @@ export function buildSpatialSceneContent(options: {
     const isSelected = room.id === selectedRoomId;
     const phaseInfo = PHASE_META[room.phase] || PHASE_META.mep;
     const phaseHex = isStaff ? phaseInfo.staffHex : phaseInfo.customerHex;
-    const phaseColorNum = isStaff
-      ? phaseInfo.staffFloor
-      : phaseInfo.customerFloor;
 
-    // PBR Textured Floor Slab (live-synced to room.hard_finish.floor_material)
+    // True PBR Textured Floor Slab (Diffuse + Bump + Roughness live-synced to hard_finish)
     const floorStyle = resolveFloorStyleForRoom(room);
-    const baseTex = getFloorTexture(floorStyle, isStaff);
-    const floorTex = baseTex.clone();
+    const basePbr = getFloorPbrMaps(floorStyle, false);
+    const repeatX = Math.max(1, room.width / 2.2);
+    const repeatY = Math.max(1, room.depth / 2.2);
+    const floorTex = basePbr.map.clone();
+    floorTex.repeat.set(repeatX, repeatY);
     floorTex.needsUpdate = true;
-    floorTex.repeat.set(
-      Math.max(1, room.width / 2.2),
-      Math.max(1, room.depth / 2.2),
-    );
-    disposables.push(floorTex);
+    const floorBump = basePbr.bumpMap.clone();
+    floorBump.repeat.set(repeatX, repeatY);
+    floorBump.needsUpdate = true;
+    const floorRough = basePbr.roughnessMap.clone();
+    floorRough.repeat.set(repeatX, repeatY);
+    floorRough.needsUpdate = true;
+    disposables.push(floorTex, floorBump, floorRough);
 
     const floorW = Math.max(0.8, room.width - 0.04);
     const floorD = Math.max(0.8, room.depth - 0.04);
     const floorGeo = new THREE.BoxGeometry(floorW, FLOOR_SLAB_HEIGHT, floorD);
     const floorMat = new THREE.MeshStandardMaterial({
       map: floorTex,
-      color: isSelected
-        ? isStaff
-          ? 0xf4f4f5
-          : 0xffffff
-        : isStaff
-          ? 0xe4e4e7
-          : 0xfafafb,
-      roughness:
-        floorStyle === 'marble'
-          ? 0.24
-          : floorStyle === 'porcelain' || floorStyle === 'terrazzo'
-            ? 0.42
-            : floorStyle === 'microcement'
-              ? 0.56
-              : 0.72,
-      metalness: floorStyle === 'marble' ? 0.12 : floorStyle === 'porcelain' ? 0.08 : 0.02,
+      bumpMap: floorBump,
+      bumpScale: floorStyle === 'oak' ? 0.012 : floorStyle === 'marble' ? 0.005 : 0.015,
+      roughnessMap: floorRough,
+      roughness: 0.92,
+      metalness: floorStyle === 'marble' ? 0.1 : floorStyle === 'porcelain' ? 0.06 : 0.02,
+      color: isSelected ? 0xffffff : 0xfbfbfa,
       transparent: !active,
       opacity: active ? 1 : 0.22,
-      emissive: isSelected
-        ? new THREE.Color(0xc83e2b)
-        : new THREE.Color(0x000000),
-      emissiveIntensity: isSelected && active ? 0.06 : 0,
+      emissive: isSelected ? new THREE.Color(0x0071e3) : new THREE.Color(0x000000),
+      emissiveIntensity: isSelected && active ? 0.03 : 0,
     });
     const floorMesh = new THREE.Mesh(floorGeo, floorMat);
     floorMesh.position.y = FLOOR_SLAB_HEIGHT / 2;
@@ -203,54 +195,35 @@ export function buildSpatialSceneContent(options: {
     interactiveMeshes.push(floorMesh);
     disposables.push(floorGeo, floorMat);
 
-    // Subtle Phase-Progress Perimeter Accent Rim & Embedded Floor Progress Bar
-    const rimThickness = 0.065;
-    const rimInset = 0.12;
-    const rimW = Math.max(0.4, room.width - rimInset * 2);
-    const rimD = Math.max(0.4, room.depth - rimInset * 2);
-    const rimMat = new THREE.MeshStandardMaterial({
-      color: phaseColorNum,
-      emissive: new THREE.Color(phaseColorNum),
-      emissiveIntensity: isSelected && active ? 0.48 : active ? 0.14 : 0.02,
-      roughness: 0.35,
-      metalness: 0.15,
-      transparent: true,
-      opacity: !active ? 0.14 : isSelected ? 0.95 : 0.52,
-    });
-    disposables.push(rimMat);
-
-    const rimStrips: [number, number, number, number][] = [
-      [rimW, rimThickness, 0, -rimD / 2],
-      [rimW, rimThickness, 0, rimD / 2],
-      [rimThickness, rimD, -rimW / 2, 0],
-      [rimThickness, rimD, rimW / 2, 0],
-    ];
-    for (const [rw, rd, rx, rz] of rimStrips) {
-      const sGeo = new THREE.BoxGeometry(rw, 0.008, rd);
-      const sMesh = new THREE.Mesh(sGeo, rimMat);
-      sMesh.position.set(rx, FLOOR_TOP_Y + 0.004, rz);
-      roomGroup.add(sMesh);
-      disposables.push(sGeo);
+    // Subtle Wall-Floor Ambient Occlusion crease & clean selection hairline (no gaudy neon rims)
+    if (isSelected && active) {
+      const rimThickness = 0.036;
+      const rimInset = 0.1;
+      const rimW = Math.max(0.4, room.width - rimInset * 2);
+      const rimD = Math.max(0.4, room.depth - rimInset * 2);
+      const rimMat = new THREE.MeshStandardMaterial({
+        color: 0x0071e3,
+        emissive: new THREE.Color(0x0071e3),
+        emissiveIntensity: 0.25,
+        roughness: 0.4,
+        transparent: true,
+        opacity: 0.72,
+      });
+      disposables.push(rimMat);
+      const rimStrips: [number, number, number, number][] = [
+        [rimW, rimThickness, 0, -rimD / 2],
+        [rimW, rimThickness, 0, rimD / 2],
+        [rimThickness, rimD, -rimW / 2, 0],
+        [rimThickness, rimD, rimW / 2, 0],
+      ];
+      for (const [rw, rd, rx, rz] of rimStrips) {
+        const sGeo = new THREE.BoxGeometry(rw, 0.006, rd);
+        const sMesh = new THREE.Mesh(sGeo, rimMat);
+        sMesh.position.set(rx, FLOOR_TOP_Y + 0.003, rz);
+        roomGroup.add(sMesh);
+        disposables.push(sGeo);
+      }
     }
-
-    const progRatio = Math.max(0.05, Math.min(1, room.progress_pct / 100));
-    const progGeo = new THREE.BoxGeometry(rimW * progRatio, 0.012, 0.075);
-    const progMat = new THREE.MeshStandardMaterial({
-      color: phaseColorNum,
-      emissive: new THREE.Color(phaseColorNum),
-      emissiveIntensity: active ? 0.35 : 0.05,
-      roughness: 0.3,
-      transparent: !active,
-      opacity: active ? 0.95 : 0.15,
-    });
-    const progMesh = new THREE.Mesh(progGeo, progMat);
-    progMesh.position.set(
-      -rimW / 2 + (rimW * progRatio) / 2,
-      FLOOR_TOP_Y + 0.007,
-      rimD / 2,
-    );
-    roomGroup.add(progMesh);
-    disposables.push(progGeo, progMat);
 
     // Architectural Cutaway / Full Walls, Doorways, Windows & Glass Balustrades (X-Ray aware)
     const maxWallH = buildArchitecturalWalls(
@@ -318,26 +291,29 @@ export function buildSpatialSceneContent(options: {
       ),
     );
 
-    // Floating HiDPI Room Pill Badge
-    const labelSprite = createLabelSprite(
-      room.name,
-      `${phaseInfo.short} · ${room.progress_pct}%`,
-      phaseHex,
-      isStaff,
-      isSelected,
-    );
-    labelSprite.position.set(
-      0,
-      FLOOR_TOP_Y + maxWallH + (room.room_type === 'balcony' ? 0.72 : 0.52),
-      0,
-    );
-    labelSprite.material.opacity = active ? 1 : 0.28;
-    roomGroup.add(labelSprite);
-    disposables.push(labelSprite.material);
-    if (labelSprite.material.map) disposables.push(labelSprite.material.map);
+    // Floating HiDPI Room Pill Badge (compact frosted pill, cleanly toggleable for pure architectural view)
+    if (showLabels) {
+      const labelSprite = createLabelSprite(
+        room.name,
+        `${phaseInfo.short} ${room.progress_pct}%`,
+        phaseHex,
+        isStaff,
+        isSelected,
+      );
+      labelSprite.position.set(
+        0,
+        FLOOR_TOP_Y + maxWallH + (room.room_type === 'balcony' ? 0.68 : 0.56),
+        0,
+      );
+      labelSprite.material.opacity = active ? 0.96 : 0.28;
+      roomGroup.add(labelSprite);
+      disposables.push(labelSprite.material);
+      if (labelSprite.material.map) disposables.push(labelSprite.material.map);
+    }
 
-    // Floating Architectural 3D Status / Risk / Change Pins
-    room.pins.forEach((pin, pIdx) => {
+    // Floating Architectural 3D Status / Risk / Change Pins (only when labels enabled or non-surface layer)
+    if (showLabels || viewLayer !== 'surface') {
+      room.pins.forEach((pin, pIdx) => {
       const pinMeta = PIN_META[pin.category] || PIN_META.checkpoint;
       const pinColor = new THREE.Color(pinMeta.hex);
       const pinGroup = new THREE.Group();
@@ -400,12 +376,13 @@ export function buildSpatialSceneContent(options: {
       disposables.push(stemGeo, stemMat);
 
       roomGroup.add(pinGroup);
-      pinMeshes.push({
-        mesh: pinGroup,
-        baseY,
-        phase: roomIdx * 0.9 + pIdx * 1.4,
+        pinMeshes.push({
+          mesh: pinGroup,
+          baseY,
+          phase: roomIdx * 0.9 + pIdx * 1.4,
+        });
       });
-    });
+    }
 
     contentRoot.add(roomGroup);
   });

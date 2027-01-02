@@ -52,6 +52,123 @@ export function addArchitecturalAccents(
       0.04,
       'living',
     );
+
+    // Architectural Fluted Oak Accent Panel + Minimalist Framed Artwork + 3500K Cove Glow on north back wall
+    const wallZ = -room.depth / 2 + 0.095;
+    const panelW = Math.min(2.4, innerW * 0.38);
+    const panelH = 1.48;
+    const oakSlatMat = new THREE.MeshStandardMaterial({
+      color: 0xcba983,
+      roughness: 0.58,
+      metalness: 0.03,
+      transparent: !active,
+      opacity: active ? 1 : 0.18,
+    });
+    const coveGlowMat = new THREE.MeshStandardMaterial({
+      color: 0xfff5e0,
+      emissive: new THREE.Color(0xffd28e),
+      emissiveIntensity: active ? 0.78 : 0.08,
+      roughness: 0.3,
+      transparent: !active,
+      opacity: active ? 0.95 : 0.15,
+    });
+    coveGlowMat.userData.lampGlow = true;
+    coveGlowMat.userData.baseEmissive = 0.78;
+    disposables.push(oakSlatMat, coveGlowMat);
+
+    // Fluted wood vertical slats behind sofa
+    const slatCount = 11;
+    const slatSpan = panelW * 0.52;
+    for (let i = 0; i < slatCount; i++) {
+      const sx = loungeX - panelW * 0.5 + (i / (slatCount - 1)) * slatSpan;
+      const sg = new THREE.BoxGeometry(0.036, panelH, 0.022);
+      const sm = new THREE.Mesh(sg, oakSlatMat);
+      sm.position.set(sx, FLOOR_TOP_Y + 0.85, wallZ + 0.012);
+      sm.castShadow = active;
+      sm.receiveShadow = true;
+      roomGroup.add(sm);
+      disposables.push(sg);
+    }
+
+    // Minimalist framed warm abstract gallery canvas
+    const artFrameMat = new THREE.MeshStandardMaterial({
+      color: 0x4b4239,
+      roughness: 0.45,
+      metalness: 0.2,
+      transparent: !active,
+      opacity: active ? 1 : 0.18,
+    });
+    const artCanvasMat = new THREE.MeshStandardMaterial({
+      color: 0xf4eee4,
+      roughness: 0.85,
+      transparent: !active,
+      opacity: active ? 1 : 0.18,
+    });
+    const artAccentMat = new THREE.MeshStandardMaterial({
+      color: 0xc99c74,
+      roughness: 0.8,
+      transparent: !active,
+      opacity: active ? 1 : 0.18,
+    });
+    disposables.push(artFrameMat, artCanvasMat, artAccentMat);
+
+    const artX = loungeX + panelW * 0.24;
+    const artY = FLOOR_TOP_Y + 1.18;
+    const frameGeo = new THREE.BoxGeometry(0.76, 0.56, 0.026);
+    const frameMesh = new THREE.Mesh(frameGeo, artFrameMat);
+    frameMesh.position.set(artX, artY, wallZ + 0.016);
+    roomGroup.add(frameMesh);
+    const canvasGeo = new THREE.BoxGeometry(0.69, 0.49, 0.012);
+    const canvasMesh = new THREE.Mesh(canvasGeo, artCanvasMat);
+    canvasMesh.position.set(artX, artY, wallZ + 0.028);
+    roomGroup.add(canvasMesh);
+    const shapeGeo = new THREE.CircleGeometry(0.14, 24);
+    const shapeMesh = new THREE.Mesh(shapeGeo, artAccentMat);
+    shapeMesh.position.set(artX - 0.06, artY + 0.02, wallZ + 0.036);
+    roomGroup.add(shapeMesh);
+    disposables.push(frameGeo, canvasGeo, shapeGeo);
+
+    // 3500K Recessed Cove Glow Strip along upper north wall
+    const coveGeo = new THREE.BoxGeometry(Math.min(innerW * 0.82, 4.8), 0.022, 0.018);
+    const coveMesh = new THREE.Mesh(coveGeo, coveGlowMat);
+    coveMesh.position.set(0, FLOOR_TOP_Y + 1.54, wallZ + 0.018);
+    roomGroup.add(coveMesh);
+    disposables.push(coveGeo);
+
+    // Sheer Linen Drapery Curtains framing south patio sliding doors
+    const sheerMat = new THREE.MeshStandardMaterial({
+      color: 0xefe7dc,
+      roughness: 0.92,
+      metalness: 0.0,
+      transparent: true,
+      opacity: active ? 0.82 : 0.14,
+      side: THREE.DoubleSide,
+    });
+    const rodMat = new THREE.MeshStandardMaterial({
+      color: 0x3a3a3e,
+      roughness: 0.32,
+      metalness: 0.7,
+      transparent: !active,
+      opacity: active ? 1 : 0.18,
+    });
+    disposables.push(sheerMat, rodMat);
+    const curtainZ = room.depth / 2 - 0.24;
+    const rodGeo = new THREE.CylinderGeometry(0.012, 0.012, innerW * 0.86, 10);
+    rodGeo.rotateZ(Math.PI / 2);
+    const rodMesh = new THREE.Mesh(rodGeo, rodMat);
+    rodMesh.position.set(0, FLOOR_TOP_Y + 1.94, curtainZ);
+    roomGroup.add(rodMesh);
+    disposables.push(rodGeo);
+    for (const sideSign of [-1, 1]) {
+      const baseX = sideSign * (innerW * 0.39);
+      for (let f = 0; f < 4; f++) {
+        const foldGeo = new THREE.CylinderGeometry(0.032, 0.036, 1.88, 10);
+        const fold = new THREE.Mesh(foldGeo, sheerMat);
+        fold.position.set(baseX - sideSign * f * 0.068, FLOOR_TOP_Y + 0.98, curtainZ + (f % 2 === 0 ? 0.015 : -0.015));
+        roomGroup.add(fold);
+        disposables.push(foldGeo);
+      }
+    }
   } else if (room.room_type === 'bedroom') {
     addRug(
       Math.min(2.55, innerW * 0.68),
@@ -65,9 +182,9 @@ export function addArchitecturalAccents(
     const wardH = 1.92;
     const wardGeo = new THREE.BoxGeometry(wardW, wardH, wardD);
     const wardMat = new THREE.MeshStandardMaterial({
-      color: isStaff ? 0x3b4d66 : 0xe9dfd1,
-      roughness: 0.62,
-      metalness: 0.04,
+      color: 0xede5d9,
+      roughness: 0.58,
+      metalness: 0.03,
       transparent: !active,
       opacity: active ? 1 : 0.18,
     });
@@ -85,11 +202,11 @@ export function addArchitecturalAccents(
     disposables.push(wardGeo, wardMat);
 
     const seamMat = new THREE.MeshStandardMaterial({
-      color: isStaff ? 0x64748b : 0xb39476,
+      color: 0xb79a7b,
       roughness: 0.35,
-      metalness: 0.5,
+      metalness: 0.45,
       transparent: !active,
-      opacity: active ? 0.9 : 0.16,
+      opacity: active ? 0.92 : 0.16,
     });
     disposables.push(seamMat);
     for (let i = -1; i <= 1; i++) {
@@ -103,6 +220,23 @@ export function addArchitecturalAccents(
       roomGroup.add(pull);
       disposables.push(pullGeo);
     }
+
+    // Bedroom warm headboard cove glow strip on north wall
+    const bedCoveMat = new THREE.MeshStandardMaterial({
+      color: 0xfff5e0,
+      emissive: new THREE.Color(0xffd28e),
+      emissiveIntensity: active ? 0.72 : 0.08,
+      roughness: 0.3,
+      transparent: !active,
+      opacity: active ? 0.92 : 0.15,
+    });
+    bedCoveMat.userData.lampGlow = true;
+    bedCoveMat.userData.baseEmissive = 0.72;
+    const bedCoveGeo = new THREE.BoxGeometry(Math.min(2.2, innerW * 0.56), 0.02, 0.016);
+    const bedCove = new THREE.Mesh(bedCoveGeo, bedCoveMat);
+    bedCove.position.set(0.28, FLOOR_TOP_Y + 1.18, -room.depth / 2 + 0.105);
+    roomGroup.add(bedCove);
+    disposables.push(bedCoveGeo, bedCoveMat);
   } else if (room.room_type === 'study') {
     addRug(
       Math.min(1.85, innerW * 0.56),
@@ -119,11 +253,11 @@ export function addArchitecturalAccents(
 
     const glassGeo = new THREE.BoxGeometry(partW, partH, 0.028);
     const glassMat = new THREE.MeshStandardMaterial({
-      color: isStaff ? 0x7dd3fc : 0xd5ece6,
-      roughness: 0.16,
-      metalness: 0.08,
+      color: 0xd8eee8,
+      roughness: 0.12,
+      metalness: 0.1,
       transparent: true,
-      opacity: active ? 0.42 : 0.1,
+      opacity: active ? 0.4 : 0.1,
       depthWrite: false,
     });
     const glass = new THREE.Mesh(glassGeo, glassMat);
@@ -133,9 +267,9 @@ export function addArchitecturalAccents(
     disposables.push(glassGeo, glassMat);
 
     const frameMat = new THREE.MeshStandardMaterial({
-      color: isStaff ? 0x94a3b8 : 0x5c534a,
+      color: 0x4b4640,
       roughness: 0.28,
-      metalness: 0.75,
+      metalness: 0.72,
       transparent: !active,
       opacity: active ? 1 : 0.18,
     });
@@ -152,14 +286,16 @@ export function addArchitecturalAccents(
 
     const mirrorGeo = new THREE.BoxGeometry(0.03, 0.68, 0.78);
     const mirrorMat = new THREE.MeshStandardMaterial({
-      color: 0xe6f2f8,
-      emissive: new THREE.Color(isStaff ? 0x38bdf8 : 0xffe8c2),
-      emissiveIntensity: active ? 0.28 : 0.04,
-      roughness: 0.08,
+      color: 0xedf4f8,
+      emissive: new THREE.Color(0xffe8c2),
+      emissiveIntensity: active ? 0.34 : 0.04,
+      roughness: 0.06,
       metalness: 0.85,
       transparent: !active,
       opacity: active ? 0.95 : 0.18,
     });
+    mirrorMat.userData.lampGlow = true;
+    mirrorMat.userData.baseEmissive = 0.34;
     const mirror = new THREE.Mesh(mirrorGeo, mirrorMat);
     mirror.position.set(-innerW / 2 + 0.04, FLOOR_TOP_Y + 1.24, 0.28);
     roomGroup.add(mirror);

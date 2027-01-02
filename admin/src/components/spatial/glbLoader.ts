@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { RoomCatalogItem, SpatialRoom } from '@/services/api';
 import { buildProceduralFurniture } from './proceduralFurniture';
+import { getContactShadowTexture } from './textures';
 import {
   type Disposable,
   FLOOR_TOP_Y,
@@ -828,6 +829,29 @@ export async function populateRoomFurnitureAsync(
     });
 
     furnitureGroup.add(built.group);
+
+    // Soft grounded radial Contact Shadow under every floor-resting piece (zero floating feel)
+    if (!spec.stackOn && !dimmed) {
+      const fW = Math.max(0.32, spec.width * 1.24);
+      const fD = Math.max(
+        0.32,
+        (spec.fallbackSize?.[2] ?? spec.width * 0.72) * 1.24,
+      );
+      const shGeo = new THREE.PlaneGeometry(fW, fD);
+      const shMat = new THREE.MeshBasicMaterial({
+        map: getContactShadowTexture(),
+        transparent: true,
+        opacity: nightMode ? 0.42 : 0.52,
+        depthWrite: false,
+      });
+      const shMesh = new THREE.Mesh(shGeo, shMat);
+      shMesh.rotation.x = -Math.PI / 2;
+      shMesh.rotation.z = -(spec.rotY || 0);
+      shMesh.position.set(spec.x, FLOOR_TOP_Y + 0.004, spec.z);
+      furnitureGroup.add(shMesh);
+      disposables.push(shGeo, shMat);
+    }
+
     if (spec.stackKey) {
       stackTopHeights.set(spec.stackKey, baseY + built.height);
     }
