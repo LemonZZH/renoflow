@@ -51,7 +51,7 @@
    Obsidian Architectural Blueprint Floorplan Grid (6 Rooms)
    ========================================================================== */
 .blueprint-head {
-  padding: 34rpx 36rpx 26rpx;
+  padding: 36rpx 36rpx 28rpx;
   border-bottom: 1rpx solid #2A2A2F;
 }
 
@@ -85,8 +85,8 @@
 }
 
 .room-cell {
-  min-height: 176rpx;
-  padding: 24rpx 22rpx;
+  min-height: 180rpx;
+  padding: 24rpx 24rpx;
   background: #1A1A1E;
   border-right: 1rpx solid #2A2A2F;
   border-bottom: 1rpx solid #2A2A2F;
@@ -489,7 +489,7 @@
 }
 
 .render-item-body {
-  padding: 28rpx 36rpx 34rpx;
+  padding: 32rpx 36rpx 36rpx;
 }
 
 .render-highlights {

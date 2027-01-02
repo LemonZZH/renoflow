@@ -8,7 +8,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 20rpx;
-  margin-bottom: 32rpx;
+  padding: 6rpx 4rpx 0;
+  margin-bottom: 34rpx;
 }
 
 .brand-mark-row {
@@ -55,10 +56,10 @@
 
 /* Sculptural Obsidian Hero Card Internals */
 .hero-sheet-top {
-  padding: 36rpx 36rpx 32rpx;
+  padding: 38rpx 36rpx 34rpx;
   display: flex;
   flex-direction: column;
-  gap: 26rpx;
+  gap: 28rpx;
 }
 
 .hero-title {
@@ -234,15 +235,20 @@
 }
 
 .kpi-cell {
-  padding: 24rpx 28rpx;
+  padding: 26rpx 24rpx;
   display: flex;
   flex-direction: column;
   gap: 8rpx;
   border-right: 1rpx solid #E6E4DE;
 }
 
+.kpi-cell:first-child {
+  padding-left: 36rpx;
+}
+
 .kpi-cell:last-child {
   border-right: none;
+  padding-right: 36rpx;
 }
 
 .kpi-label {
